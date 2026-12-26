@@ -443,7 +443,7 @@ def test_private_loopback_urls_and_deny_sources_skipped(tmp_path):
         "CREATE TABLE IF NOT EXISTS list_state (fingerprint TEXT PRIMARY KEY, state TEXT, reason TEXT, updated_at TEXT)"
     )
     con.execute(
-        "INSERT INTO list_state VALUES ('fp_denied', 'deny', 'test', '2026-01-01T00:00:00Z')"
+        "INSERT OR REPLACE INTO list_state VALUES ('fp_denied', 'deny', 'test', '2026-01-01T00:00:00Z')"
     )
     con.commit()
     con.close()
