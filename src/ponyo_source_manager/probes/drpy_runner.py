@@ -129,7 +129,15 @@ def _backoff_fingerprints(
         con = sqlite3.connect(str(db_path))
         try:
             rows = con.execute(
-                "SELECT fingerprint, run_id, MAX(success), MAX(tested_at) "
+                "SELECT fingerprint, run_id, "
+                "CASE "
+                "  WHEN MAX(CASE WHEN test_type='playback' AND success=1 THEN 1 ELSE 0 END) = 1 "
+                "       AND MIN(CASE WHEN test_type='ffprobe' THEN success ELSE 1 END) = 1 "
+                "  THEN 1 "
+                "  WHEN MIN(success) = 1 THEN 1 "
+                "  ELSE 0 "
+                "END AS run_ok, "
+                "MAX(tested_at) "
                 "FROM drpy_test_result "
                 "WHERE run_id IS NOT NULL AND run_id <> '' "
                 "GROUP BY fingerprint, run_id "
@@ -864,6 +872,7 @@ def run_batch_test(
     routing_samples: dict[str, list[str]] = {}
     rows = []
     skipped_backoff = 0
+    route_by_fp: dict[str, str] = {}
     for row in discovered_rows:
         fp, api, ext, name, origin, raw_id, site_key, source_type, raw_json = row
         routing = classify_drpy_route(
@@ -888,6 +897,7 @@ def run_batch_test(
             if fp in backoff_fps:
                 skipped_backoff += 1
                 continue
+            route_by_fp[str(fp)] = route
             content_lane = routing["content_lane"]
             keyword_profile_counts[content_lane] += 1
             rows.append(
@@ -932,18 +942,46 @@ def run_batch_test(
                     json.dumps(summary["keyword_profile_counts"], ensure_ascii=False),
                 ),
             )
-    # 优先测未测过或历史通过的源，避免截止时间把新源饿死在老失败源后面
-    last_ok_by_fp: dict[str, int] = {}
+    # 4 级公平优先级队列：
+    # 0 = allow 白名单或历史端到端可播（playback=1 且 ffprobe!=0）
+    # 1 = 本地 drpy-node 规则（DRPY_EXECUTION_ROUTE）
+    # 2 = 从未测试过的新源
+    # 3 = 历史失败源（按最久未测时间升序轮转，避免每晚重复卡死在同一批规则）
+    allow_fps: set[str] = set()
+    playback_ok_fps: set[str] = set()
+    last_tested_by_fp: dict[str, str] = {}
     try:
         with sqlite3.connect(str(db_path)) as hist_con:
-            for hfp, hok in hist_con.execute(
-                "SELECT fingerprint, MAX(success) FROM drpy_test_result "
-                "GROUP BY fingerprint"
+            for (afp,) in hist_con.execute(
+                "SELECT fingerprint FROM list_state WHERE state='allow'"
             ).fetchall():
-                last_ok_by_fp[str(hfp)] = int(bool(hok))
+                if afp:
+                    allow_fps.add(str(afp))
+            for hfp, pb_ok, ff_min, latest_at in hist_con.execute(
+                "SELECT fingerprint, "
+                "MAX(CASE WHEN test_type='playback' AND success=1 THEN 1 ELSE 0 END), "
+                "MIN(CASE WHEN test_type='ffprobe' THEN success ELSE 1 END), "
+                "MAX(tested_at) "
+                "FROM drpy_test_result GROUP BY fingerprint"
+            ).fetchall():
+                sfp = str(hfp)
+                if pb_ok == 1 and ff_min == 1:
+                    playback_ok_fps.add(sfp)
+                last_tested_by_fp[sfp] = str(latest_at or "")
     except sqlite3.OperationalError:
         pass
-    rows.sort(key=lambda r: 1 if last_ok_by_fp.get(str(r[0])) == 0 else 0)
+
+    def _drpy_priority(r: tuple) -> tuple[int, str]:
+        sfp = str(r[0])
+        if sfp in allow_fps or sfp in playback_ok_fps:
+            return (0, last_tested_by_fp.get(sfp, ""))
+        if route_by_fp.get(sfp) == DRPY_EXECUTION_ROUTE:
+            return (1, last_tested_by_fp.get(sfp, ""))
+        if sfp not in last_tested_by_fp:
+            return (2, "")
+        return (3, last_tested_by_fp.get(sfp, ""))
+
+    rows.sort(key=_drpy_priority)
 
     all_results = []
 

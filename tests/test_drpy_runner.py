@@ -113,3 +113,48 @@ def test_select_rule_path_uses_resolved_drpy2_ext():
 def test_select_rule_path_keeps_drpys_endpoint():
     endpoint = "http://127.0.0.1:5757/api/影视?pwd=secret"
     assert select_rule_path(endpoint, "./unused.js", endpoint) == endpoint
+
+
+def test_backoff_marks_search_ok_with_failed_playback_as_failed(tmp_path):
+    """连续 3 轮出现 search=1 但 playback=0/ffprobe=0 时，必须进入退避集合。"""
+    import sqlite3
+    from datetime import datetime, timezone
+    from ponyo_source_manager.probes.drpy_runner import _backoff_fingerprints
+
+    db = tmp_path / "drpy.db"
+    now = datetime.now(timezone.utc).isoformat()
+    con = sqlite3.connect(str(db))
+    con.execute(
+        "CREATE TABLE drpy_test_result ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, fingerprint TEXT, test_type TEXT, "
+        "keyword TEXT, success INT, result_count INT, latency_ms INT, error TEXT, "
+        "tested_at TEXT, failure_stage TEXT, run_id TEXT, adapter_version TEXT, evidence_json TEXT)"
+    )
+    for run_id in ("r1", "r2", "r3"):
+        con.execute(
+            "INSERT INTO drpy_test_result (fingerprint,test_type,success,tested_at,run_id) VALUES (?,?,?,?,?)",
+            ("fp_bad_pb", "search", 1, now, run_id),
+        )
+        con.execute(
+            "INSERT INTO drpy_test_result (fingerprint,test_type,success,tested_at,run_id) VALUES (?,?,?,?,?)",
+            ("fp_bad_pb", "playback", 0, now, run_id),
+        )
+        # 端到端通过（playback=1 且 ffprobe=1）不应进入退避
+        con.execute(
+            "INSERT INTO drpy_test_result (fingerprint,test_type,success,tested_at,run_id) VALUES (?,?,?,?,?)",
+            ("fp_good", "search", 1, now, run_id),
+        )
+        con.execute(
+            "INSERT INTO drpy_test_result (fingerprint,test_type,success,tested_at,run_id) VALUES (?,?,?,?,?)",
+            ("fp_good", "playback", 1, now, run_id),
+        )
+        con.execute(
+            "INSERT INTO drpy_test_result (fingerprint,test_type,success,tested_at,run_id) VALUES (?,?,?,?,?)",
+            ("fp_good", "ffprobe", 1, now, run_id),
+        )
+    con.commit()
+    con.close()
+
+    backed_off = _backoff_fingerprints(db, min_fails=3, hours=72)
+    assert "fp_bad_pb" in backed_off
+    assert "fp_good" not in backed_off

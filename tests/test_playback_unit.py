@@ -275,3 +275,30 @@ def test_inspect_hls_duration_allows_unreadable_or_non_hls():
     assert is_short_vod_media("https://cdn.test/timeout.m3u8", fetch=boom) is False
     assert is_short_vod_media("https://cdn.test/clip.mp4") is False
     assert is_short_vod_media("") is False
+
+
+def test_verify_playback_resolves_segments_against_redirected_final_url(monkeypatch):
+    """302 重定向后的相对 TS 分片必须基于最终 URL 拼接，不能用重定向前入口地址。"""
+    requested = []
+
+    def fake_fetch_text_with_final(url, headers, timeout=8.0, max_bytes=2 * 1024 * 1024):
+        requested.append(url)
+        return (
+            "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\ncctv1/seg1.ts\n",
+            "http://63.141.230.178:88/applive/cctv1.m3u8?t=1",
+        )
+
+    def fake_fetch_with_headers(url, headers, timeout=8.0, is_bytes=False, max_bytes=8388608):
+        requested.append(url)
+        if is_bytes:
+            return b"\x47" + b"\x00" * 187 + b"\x47" + b"\x00" * 187
+        raise AssertionError("manifest should go through fetch_text_with_final_url")
+
+    monkeypatch.setattr(playback, "fetch_text_with_final_url", fake_fetch_text_with_final)
+    monkeypatch.setattr(playback, "fetch_with_headers", fake_fetch_with_headers)
+    monkeypatch.setattr(playback, "_DEFAULT_FETCH_WITH_HEADERS", fake_fetch_with_headers)
+
+    res = playback.verify_playback("http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv1hd")
+    assert res["success"] == 1
+    assert res["final_url"] == "http://63.141.230.178:88/applive/cctv1.m3u8?t=1"
+    assert requested[-1] == "http://63.141.230.178:88/applive/cctv1/seg1.ts"

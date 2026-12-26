@@ -415,3 +415,55 @@ def test_fetch_deadline_stops_new_network_requests(tmp_path, monkeypatch):
     assert report.is_file()
     payload = json.loads(report.read_text(encoding="utf-8"))
     assert payload["summary"]["skipped_fetch_deadline"] >= 1
+
+
+def test_text_fetch_candidates_rewrites_github_raw():
+    raw = "https://raw.githubusercontent.com/foo/bar/main/js/a.js"
+    assert ss._text_fetch_candidates(raw) == [
+        "https://gh-proxy.com/" + raw,
+        raw,
+    ]
+    other = "https://cdn.example.com/a.js"
+    assert ss._text_fetch_candidates(other) == [other]
+
+
+def test_private_loopback_urls_and_deny_sources_skipped(tmp_path):
+    """scope=all 跳过 deny 源与私有/回环地址；同域名连续失败触发熔断。"""
+    db = tmp_path / "s.db"
+    dead_urls = [f"https://dead.example.test/r{i}.js" for i in range(8)]
+    _seed(
+        db,
+        [
+            (1, "fp_alive", dead_urls + ["http://192.168.1.9:8080/a.js"], ""),
+            (2, "fp_denied", ["https://denied.example.test/x.js"], ""),
+        ],
+    )
+    con = sqlite3.connect(str(db))
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS list_state (fingerprint TEXT PRIMARY KEY, state TEXT, reason TEXT, updated_at TEXT)"
+    )
+    con.execute(
+        "INSERT INTO list_state VALUES ('fp_denied', 'deny', 'test', '2026-01-01T00:00:00Z')"
+    )
+    con.commit()
+    con.close()
+
+    rules, allow, report = _scan_files(tmp_path)
+    called = []
+
+    def fake_fetch_text(url):
+        called.append(url)
+        raise TimeoutError("dead host")
+
+    res = ss.run_scan(
+        str(db),
+        str(rules),
+        str(allow),
+        str(report),
+        fetch_text=fake_fetch_text,
+    )
+    assert res["candidate_fingerprints"] == 1
+    assert all("denied.example.test" not in u for u in called)
+    assert all("192.168.1.9" not in u for u in called)
+    assert len(called) == ss.HOST_FAIL_CIRCUIT_THRESHOLD
+    assert res["skipped_host_circuit"] == len(dead_urls) - ss.HOST_FAIL_CIRCUIT_THRESHOLD
