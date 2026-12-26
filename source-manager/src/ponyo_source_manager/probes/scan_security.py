@@ -55,6 +55,9 @@ JAR_SINGLE_CANDIDATE_AFTER_FAILURES = 2
 SCAN_FETCH_WORKERS = 16
 # 单批预抓取的 URL 上限，控制内存（并发持有多个 JAR 字节，单个最大 32MB）。
 SCAN_PREFETCH_BATCH = 100
+# 单轮扫描内同域名连续失败达到阈值后触发熔断，避免死域名占满 25 分钟预算。
+HOST_FAIL_CIRCUIT_THRESHOLD = 5
+TEXT_FETCH_TIMEOUT_SECONDS = 8.0
 
 # 已批准并物化的 jar 本地缓存（materialize_approved_assets 输出）,
 # 按 content_sha256 命名。命中缓存的 jar 无需重复下载（无代理环境下
@@ -342,6 +345,52 @@ def _fetch_jar(
     raise RuntimeError("; ".join(failures))
 
 
+def _text_fetch_candidates(url: str) -> list[str]:
+    """Rewrite GitHub raw URLs to try gh-proxy.com first (matching JAR fetch)."""
+    raw = re.match(
+        r"^https://raw\.githubusercontent\.com/([^/]+/[^/]+)/([^/]+)/(.+)$", url
+    )
+    if raw:
+        return list(dict.fromkeys([_GH_PROXY_PREFIX + url, url]))
+    return [url]
+
+
+def _fetch_text_asset(fetch_text, url: str) -> str:
+    """Fetch static text asset with GitHub mirror fallback when using default net.fetch_text."""
+    if fetch_text is not net.fetch_text:
+        return fetch_text(url)
+    failures = []
+    for candidate in _text_fetch_candidates(url):
+        try:
+            try:
+                return fetch_text(candidate, timeout=TEXT_FETCH_TIMEOUT_SECONDS)
+            except TypeError:
+                return fetch_text(candidate)
+        except Exception as exc:
+            if isinstance(exc, urllib.error.HTTPError) and exc.code in (404, 410):
+                raise RuntimeError(f"{candidate}: HTTP {exc.code} (asset does not exist)")
+            failures.append(f"{candidate}: {type(exc).__name__}: {str(exc)[:120]}")
+    raise RuntimeError("; ".join(failures))
+
+
+def _is_private_or_loopback_host(url: str) -> bool:
+    """Skip private/loopback URLs during static asset security scans."""
+    try:
+        host = (urlsplit(strip_md5(url)).hostname or "").lower().strip("[]")
+    except ValueError:
+        return False
+    if not host:
+        return False
+    if host in {"localhost", "127.0.0.1", "::1"} or host.startswith(
+        ("127.", "10.", "192.168.", "169.254.")
+    ):
+        return True
+    m = re.match(r"^172\.(\d+)\.", host)
+    if m and 16 <= int(m.group(1)) <= 31:
+        return True
+    return False
+
+
 _TEXT_EXT = (".js", ".py", ".txt", ".json")
 
 
@@ -522,11 +571,22 @@ def _prefetch_concurrent(
         if _url_fail_count(con, u, "jar") >= JAR_SINGLE_CANDIDATE_AFTER_FAILURES:
             single_candidate_urls.add(u)
 
-    def _fetch_host(host_urls: list[str]) -> list[tuple[str, str, object]]:
+    def _fetch_host(host: str, host_urls: list[str]) -> list[tuple[str, str, object]]:
         out: list[tuple[str, str, object]] = []
+        consecutive_fails = 0
         for u in host_urls:
             if time.monotonic() >= deadline:
                 break
+            if consecutive_fails >= HOST_FAIL_CIRCUIT_THRESHOLD:
+                summary["skipped_host_circuit"] = summary.get("skipped_host_circuit", 0) + 1
+                out.append(
+                    (
+                        u,
+                        "jar" if _asset_type(u) == "jar" else "text",
+                        RuntimeError(f"host circuit open: {host}"),
+                    )
+                )
+                continue
             atype = _asset_type(u)
             try:
                 if atype == "jar":
@@ -537,9 +597,11 @@ def _prefetch_concurrent(
                     )
                     out.append((u, "jar", payload))
                 else:
-                    payload = fetch_text(u)
+                    payload = _fetch_text_asset(fetch_text, u)
                     out.append((u, "text", payload))
+                consecutive_fails = 0
             except Exception as exc:  # noqa: BLE001 - 失败回填缓存供主线程统一持久化
+                consecutive_fails += 1
                 out.append((u, "jar" if atype == "jar" else "text", exc))
         return out
 
@@ -554,7 +616,10 @@ def _prefetch_concurrent(
             by_host.setdefault(host, []).append(u)
         workers = max(1, min(SCAN_FETCH_WORKERS, len(by_host)))
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(_fetch_host, host_urls) for host_urls in by_host.values()]
+            futures = [
+                pool.submit(_fetch_host, host, host_urls)
+                for host, host_urls in by_host.items()
+            ]
             for fut in as_completed(futures):
                 try:
                     results = fut.result()
@@ -630,11 +695,23 @@ def run_scan(
         """).fetchall()
         rows = [r for r in all_rows if r[0] in active_fps]
     else:
-        rows = con.execute("""
-            SELECT n.fingerprint, n.required_urls, n.jar_md5, r.raw_json
-            FROM norm_source n
-            JOIN raw_source r ON n.raw_id = r.id
-        """).fetchall()
+        has_list_state = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='list_state'"
+        ).fetchone()
+        if has_list_state:
+            rows = con.execute("""
+                SELECT n.fingerprint, n.required_urls, n.jar_md5, r.raw_json
+                FROM norm_source n
+                JOIN raw_source r ON n.raw_id = r.id
+                LEFT JOIN list_state ls ON n.fingerprint = ls.fingerprint
+                WHERE COALESCE(ls.state, 'candidate') != 'deny'
+            """).fetchall()
+        else:
+            rows = con.execute("""
+                SELECT n.fingerprint, n.required_urls, n.jar_md5, r.raw_json
+                FROM norm_source n
+                JOIN raw_source r ON n.raw_id = r.id
+            """).fetchall()
     fps = {}
     for fp, req, jar_md5, raw_json in rows:
         fps.setdefault(
@@ -709,6 +786,7 @@ def run_scan(
         # 方案E：退避与候选递减统计，便于诊断预算去向
         "skipped_backoff_jar": 0,
         "skipped_backoff_text": 0,
+        "skipped_host_circuit": 0,
         "jar_single_candidate_fetches": 0,
     }
     seen_issues = set()
@@ -769,12 +847,28 @@ def run_scan(
     recorded_url_states: set[tuple[str, str]] = set()
 
     if not jar_only:
-        prefetch_urls: list[str] = []
+        priority_fps: set[str] = set()
+        cutoff_7d = utc_cutoff_iso(days=7)
+        for sql, params in (
+            ("SELECT fingerprint FROM list_state WHERE state='allow'", ()),
+            ("SELECT DISTINCT fingerprint FROM conn_probe WHERE ok=1 AND probed_at >= ?", (cutoff_7d,)),
+            ("SELECT DISTINCT fingerprint FROM drpy_test_result WHERE success=1 AND tested_at >= ?", (cutoff_7d,)),
+        ):
+            try:
+                for (pfp,) in con.execute(sql, params).fetchall():
+                    if pfp:
+                        priority_fps.add(str(pfp))
+            except sqlite3.OperationalError:
+                continue
+
+        priority_urls: list[str] = []
+        other_urls: list[str] = []
         for _fp, _info in fps.items():
+            target_bucket = priority_urls if _fp in priority_fps else other_urls
             for _u in sorted(_info["urls"]):
                 if net.classify_url(_u) == "template":
                     continue
-                if _is_dynamic_local_api(_u):
+                if _is_dynamic_local_api(_u) or _is_private_or_loopback_host(_u):
                     continue
                 if _u in binary_cache or _u in text_cache:
                     continue
@@ -787,8 +881,8 @@ def run_scan(
                 _prior = _recent_url_fetch_status(con, _u, _atype)
                 if _prior in ("failed", "fetched"):
                     continue
-                prefetch_urls.append(_u)
-        prefetch_urls = list(dict.fromkeys(prefetch_urls))
+                target_bucket.append(_u)
+        prefetch_urls = list(dict.fromkeys(priority_urls + other_urls))
         if prefetch_urls:
             _prefetch_concurrent(
                 prefetch_urls,
@@ -823,7 +917,7 @@ def run_scan(
         for url in sorted(info["urls"]):
             if net.classify_url(url) == "template":
                 continue
-            if _is_dynamic_local_api(url):
+            if _is_dynamic_local_api(url) or _is_private_or_loopback_host(url):
                 summary["skipped_dynamic_urls"] += 1
                 continue
             atype = _asset_type(url)
@@ -939,7 +1033,7 @@ def run_scan(
                             continue
                         con.commit()  # 网络抓取前释放写锁
                         try:
-                            text_cache[url] = fetch_text(url)
+                            text_cache[url] = _fetch_text_asset(fetch_text, url)
                         except Exception as fetch_exc:
                             text_cache[url] = fetch_exc
                     cached_text = text_cache[url]

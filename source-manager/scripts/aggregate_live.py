@@ -107,9 +107,7 @@ TRUSTED_HOSTS = {
     "119.32.12.17",
     "122.228.73.138",
     "58.19.38.162",
-    "101.35.240.114",
     "111.22.153.159",
-    "8.138.7.223",
 }
 
 # 明确屏蔽的直播域名/IP：校园内网、Android 11 Conscrypt 握手失败节点、海外慢节点与死节点
@@ -210,6 +208,21 @@ EXTRA_SOURCES = [
         "key": "vbskycn_iptv4",
         "name": "vbskycn IPv4",
         "url": "https://gh-proxy.com/https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u",
+    },
+    {
+        "key": "guovin_ipv4",
+        "name": "Guovin IPv4",
+        "url": "https://gh-proxy.com/https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/ipv4/result.m3u",
+    },
+    {
+        "key": "peterh_cntv4",
+        "name": "peterhchina CNTV IPv4",
+        "url": "https://gh-proxy.com/https://raw.githubusercontent.com/peterhchina/iptv/main/CNTV-V4.m3u",
+    },
+    {
+        "key": "ibert_o_cn",
+        "name": "iBert CN",
+        "url": "https://m3u.ibert.me/txt/o_cn.txt",
     },
 ]
 
@@ -575,6 +588,26 @@ def _probe_stream_header(url: str, timeout: int = 5) -> tuple[bool, str]:
     return True, ""
 
 
+_DEFAULT_NET_FETCH_TEXT = net.fetch_text
+
+
+def _fetch_playlist_with_final_url(url: str, timeout: int = 5) -> tuple[str, str]:
+    """Fetch HLS playlist text while preserving post-redirect final_url for relative segments."""
+    if net.fetch_text is not _DEFAULT_NET_FETCH_TEXT:
+        return (net.fetch_text(url, timeout=timeout, limiter=None) or "", url)
+    import urllib.request
+
+    safe_url = net.check_public_url(url, timeout)
+    req = urllib.request.Request(safe_url, headers={"User-Agent": "okhttp/3.15"})
+    resp = net._ssrf_opener.open(req, timeout=timeout)
+    try:
+        data = net._read_and_decompress(resp, 2 * 1024 * 1024)
+        final_url = str(getattr(resp, "geturl", lambda: url)() or url)
+        return data.decode("utf-8", errors="replace"), final_url
+    finally:
+        getattr(resp, "close", lambda: None)()
+
+
 def _probe_segment_realtime_ok(
     playlist_url: str,
     playlist_text: str,
@@ -598,12 +631,14 @@ def _probe_segment_realtime_ok(
         if "#EXT-X-STREAM-INF" in text:
             sub_url = urllib.parse.urljoin(cur_url, entries[0])
             try:
-                sub_text = net.fetch_text(sub_url, timeout=int(min(5, timeout)), limiter=None) or ""
+                sub_text, final_sub_url = _fetch_playlist_with_final_url(
+                    sub_url, timeout=int(min(5, timeout))
+                )
             except Exception:
                 return False, "sub_playlist_fetch_failed"
             if not sub_text:
                 return False, "sub_playlist_empty"
-            cur_url = sub_url
+            cur_url = final_sub_url or sub_url
             text = sub_text
             continue
         break
@@ -666,7 +701,7 @@ def probe_route(url: str, extinf: str, timeout: int = 8,
     if ok and max_latency_ms > 0 and latency > int(max_latency_ms * 1.5):
         return None
 
-    target_url = (res.get("sniffed_url") or url) if ok else url
+    target_url = (res.get("sniffed_url") or res.get("final_url") or url) if ok else url
     # 拒绝伪装成 php/api 的静态 MP4 或非直播流（如 hnws4k 返回 video/mp4 ftypisom）
     if ok:
         stream_ok, _reason = _probe_stream_header(target_url, timeout=5)
@@ -676,13 +711,15 @@ def probe_route(url: str, extinf: str, timeout: int = 8,
     # 分辨率优先级：M3U8 清单 > EXTINF 标记 > URL 推断 > ffprobe
     tier = None
     playlist_text = ""
+    playlist_base_url = target_url
     if ok:
         try:
-            playlist_text = net.fetch_text(url, timeout=5, limiter=None) or ""
+            playlist_text, playlist_final_url = _fetch_playlist_with_final_url(target_url, timeout=5)
+            playlist_base_url = playlist_final_url or target_url
             if playlist_text:
                 if _is_stale_or_vod_playlist(playlist_text):
                     return None
-                seg_ok, _seg_reason = _probe_segment_realtime_ok(url, playlist_text, timeout=6.0)
+                seg_ok, _seg_reason = _probe_segment_realtime_ok(playlist_base_url, playlist_text, timeout=6.0)
                 if not seg_ok:
                     return None
                 tier = parse_m3u8_resolution(playlist_text)
@@ -690,20 +727,21 @@ def probe_route(url: str, extinf: str, timeout: int = 8,
             playlist_text = ""
 
         # 裸 IP / :9901 中转流二次连续探测防抖，剔除偶发超时节点
-        if _is_raw_ip_or_relay_stream(target_url) and not is_official_cdn(target_url):
+        if _is_raw_ip_or_relay_stream(playlist_base_url) and not is_official_cdn(playlist_base_url):
             if stability_sleep > 0:
                 time.sleep(stability_sleep)
-            stream_ok2, _reason2 = _probe_stream_header(target_url, timeout=5)
+            stream_ok2, _reason2 = _probe_stream_header(playlist_base_url, timeout=5)
             if not stream_ok2:
                 return None
             if "#EXTM3U" in playlist_text:
                 try:
-                    playlist_text2 = net.fetch_text(url, timeout=5, limiter=None) or ""
+                    playlist_text2, playlist_final_url2 = _fetch_playlist_with_final_url(playlist_base_url, timeout=5)
+                    playlist_base_url2 = playlist_final_url2 or playlist_base_url
                 except Exception:
                     return None
                 if not playlist_text2:
                     return None
-                seg_ok2, _seg_reason2 = _probe_segment_realtime_ok(url, playlist_text2, timeout=6.0)
+                seg_ok2, _seg_reason2 = _probe_segment_realtime_ok(playlist_base_url2, playlist_text2, timeout=6.0)
                 if not seg_ok2:
                     return None
 
@@ -783,7 +821,7 @@ def ffprobe_resolution(url: str, timeout: int) -> int | None:
 def sample_routes(
     routes: list[tuple[str, str, str]],
     max_probe: int,
-    per_source: int = 2,
+    per_source: int = 4,
 ) -> list[tuple[str, str, str]]:
     """对一个频道的线路做来源多样化采样。
 
@@ -837,7 +875,7 @@ def sample_routes(
 
 def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   max_keep: int, workers: int,
-                  max_probe: int = 40, per_source: int = 2,
+                  max_probe: int = 40, per_source: int = 4,
                   global_fp: dict | None = None,
                   prev_included: set | frozenset = frozenset(),
                   max_latency_ms: int = 5000,
@@ -1016,7 +1054,7 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=12)
     p.add_argument("--max-probe", type=int, default=40,
                    help="每频道最多测速多少条线路(0=全部)")
-    p.add_argument("--per-source", type=int, default=2,
+    p.add_argument("--per-source", type=int, default=4,
                    help="采样时每个源最多贡献几条线路")
     p.add_argument("--epg", default="http://epg.51zmt.top:8000/api/diyp/")
     p.add_argument("--extra-sources", default=None,

@@ -287,6 +287,40 @@ def fetch_with_headers(url: str, headers: dict, timeout: float = 8.0, is_bytes=F
     raise last_error  # pragma: no cover
 
 
+_DEFAULT_FETCH_WITH_HEADERS = fetch_with_headers
+
+
+def fetch_text_with_final_url(
+    url: str, headers: dict, timeout: float = 8.0, max_bytes: int = 2 * 1024 * 1024
+) -> tuple[str, str]:
+    """Fetch UTF-8 text while returning the post-redirect final URL."""
+    safe_url = net.check_public_url(url, timeout)
+    last_error = None
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(safe_url, headers=headers)
+            resp = net._ssrf_opener.open(req, timeout=timeout)
+            try:
+                data = net._read_and_decompress(resp, max_bytes)
+                final_url = str(getattr(resp, "geturl", lambda: url)() or url)
+                return data.decode("utf-8", errors="replace"), final_url
+            finally:
+                getattr(resp, "close", lambda: None)()
+        except HTTPError:
+            raise
+        except (URLError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if attempt == 1:
+                raise
+    raise last_error  # pragma: no cover
+
+
+def _fetch_hls_manifest(url: str, headers: dict) -> tuple[str, str]:
+    if fetch_with_headers is _DEFAULT_FETCH_WITH_HEADERS:
+        return fetch_text_with_final_url(url, headers)
+    return fetch_with_headers(url, headers, is_bytes=False), url
+
+
 def fetch_direct_sample(url: str, headers: dict, timeout: float = 8.0,
                         max_bytes: int = 65536) -> dict:
     """Fetch a bounded sample together with non-secret response metadata."""
@@ -477,7 +511,8 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         m3u8_text = preloaded_m3u8
     else:
         try:
-            m3u8_text = fetch_with_headers(play_url, headers, is_bytes=False)
+            m3u8_text, final_m3u8_url = _fetch_hls_manifest(play_url, headers)
+            play_url = final_m3u8_url or play_url
         except Exception as e:
             result["error"] = f"m3u8 fetch failed: {e}"
             result["latency_ms"] = int((time.monotonic() - t0) * 1000)
@@ -512,7 +547,8 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         variant_url = best["url"]
         variant_url = resolve_hls_child_url(play_url, variant_url)
         try:
-            m3u8_text = fetch_with_headers(variant_url, headers, is_bytes=False)
+            m3u8_text, final_var_url = _fetch_hls_manifest(variant_url, headers)
+            variant_url = final_var_url or variant_url
         except Exception as e:
             result["error"] = f"variant m3u8 fetch failed: {e}"
             result["latency_ms"] = int((time.monotonic() - t0) * 1000)
@@ -523,6 +559,8 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
             result["latency_ms"] = int((time.monotonic() - t0) * 1000)
             return result
         play_url = variant_url
+
+    result["final_url"] = play_url
 
     segments = parsed.get("segments", [])
     result["segments_total"] = len(segments)

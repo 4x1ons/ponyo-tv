@@ -137,8 +137,9 @@ def main() -> None:
     do_push = "--push" in sys.argv
     t0 = time.time()
     ensure_repo()
-    # 先同步远端（工作树干净时执行，避免后续 push 被拒）
-    sh(["git", "-C", str(PUBLISH_REPO), "pull", "--ff-only", "origin", "main"])
+    # 先硬对齐远端（PUBLISH_REPO 为只写发布镜像，避免历史分叉导致 fast-forward 失败）
+    sh(["git", "-C", str(PUBLISH_REPO), "fetch", "--depth", "1", "origin", "main"])
+    sh(["git", "-C", str(PUBLISH_REPO), "reset", "--hard", "origin/main"])
     n = count_approved_vod()
     limit = TARGET_VOD if n >= TARGET_VOD else TEMP_LIMIT
     mode = "正式版" if limit == TARGET_VOD else "临时版"
