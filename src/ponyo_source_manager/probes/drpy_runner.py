@@ -128,21 +128,31 @@ def _backoff_fingerprints(
     try:
         con = sqlite3.connect(str(db_path))
         try:
-            rows = con.execute(
-                "SELECT fingerprint, run_id, "
-                "CASE "
-                "  WHEN MAX(CASE WHEN test_type='playback' AND success=1 THEN 1 ELSE 0 END) = 1 "
-                "       AND MIN(CASE WHEN test_type='ffprobe' THEN success ELSE 1 END) = 1 "
-                "  THEN 1 "
-                "  WHEN MIN(success) = 1 THEN 1 "
-                "  ELSE 0 "
-                "END AS run_ok, "
-                "MAX(tested_at) "
-                "FROM drpy_test_result "
-                "WHERE run_id IS NOT NULL AND run_id <> '' "
-                "GROUP BY fingerprint, run_id "
-                "ORDER BY fingerprint, MAX(tested_at) DESC"
-            ).fetchall()
+            cols = {r[1] for r in con.execute("PRAGMA table_info(drpy_test_result)").fetchall()}
+            if "test_type" in cols:
+                rows = con.execute(
+                    "SELECT fingerprint, run_id, "
+                    "CASE "
+                    "  WHEN MAX(CASE WHEN test_type='playback' AND success=1 THEN 1 ELSE 0 END) = 1 "
+                    "       AND COALESCE(MIN(CASE WHEN test_type='ffprobe' THEN success ELSE NULL END), 1) = 1 "
+                    "  THEN 1 "
+                    "  WHEN MIN(success) = 1 THEN 1 "
+                    "  ELSE 0 "
+                    "END AS run_ok, "
+                    "MAX(tested_at) "
+                    "FROM drpy_test_result "
+                    "WHERE run_id IS NOT NULL AND run_id <> '' "
+                    "GROUP BY fingerprint, run_id "
+                    "ORDER BY fingerprint, MAX(tested_at) DESC"
+                ).fetchall()
+            else:
+                rows = con.execute(
+                    "SELECT fingerprint, run_id, MAX(success), MAX(tested_at) "
+                    "FROM drpy_test_result "
+                    "WHERE run_id IS NOT NULL AND run_id <> '' "
+                    "GROUP BY fingerprint, run_id "
+                    "ORDER BY fingerprint, MAX(tested_at) DESC"
+                ).fetchall()
         finally:
             con.close()
     except sqlite3.OperationalError:
@@ -960,7 +970,7 @@ def run_batch_test(
             for hfp, pb_ok, ff_min, latest_at in hist_con.execute(
                 "SELECT fingerprint, "
                 "MAX(CASE WHEN test_type='playback' AND success=1 THEN 1 ELSE 0 END), "
-                "MIN(CASE WHEN test_type='ffprobe' THEN success ELSE 1 END), "
+                "COALESCE(MIN(CASE WHEN test_type='ffprobe' THEN success ELSE NULL END), 1), "
                 "MAX(tested_at) "
                 "FROM drpy_test_result GROUP BY fingerprint"
             ).fetchall():

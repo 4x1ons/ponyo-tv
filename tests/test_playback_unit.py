@@ -279,6 +279,8 @@ def test_inspect_hls_duration_allows_unreadable_or_non_hls():
 
 def test_verify_playback_resolves_segments_against_redirected_final_url(monkeypatch):
     """302 重定向后的相对 TS 分片必须基于最终 URL 拼接，不能用重定向前入口地址。"""
+    from ponyo_source_manager.probes import playback
+
     requested = []
 
     def fake_fetch_text_with_final(url, headers, timeout=8.0, max_bytes=2 * 1024 * 1024):
