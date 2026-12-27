@@ -102,3 +102,21 @@ def test_aggregate_live_host_fail_tracker_and_latency_filter(monkeypatch):
         lambda url: {"success": 1, "latency_ms": 12000},
     )
     assert agg.probe_route("https://slow.example.net/live.m3u8", "", max_latency_ms=5000) is None
+
+
+def test_content_fingerprint_keeps_dir_for_generic_ts_segments():
+    agg = _load_script("aggregate_live.py")
+    fp1 = agg.content_fingerprint("#EXTM3U\ncctv1/segment_2148.ts\n")
+    fp2 = agg.content_fingerprint("#EXTM3U\ncctv2/segment_2148.ts\n")
+    fp1_dup = agg.content_fingerprint("#EXTM3U\ncctv1/segment_2150.ts\n")
+    assert fp1 == "ts:cctv1/segment"
+    assert fp2 == "ts:cctv2/segment"
+    assert fp1 != fp2
+    assert fp1 == fp1_dup
+    assert agg.content_fingerprint("#EXTM3U\nsegment_1.ts\n") == ""
+    assert (
+        agg.content_fingerprint(
+            "#EXTM3U\nsegment_1.ts\n", "http://cdn.test/live/cctv1/index.m3u8"
+        )
+        == "ts:cdn.test/live/cctv1/segment"
+    )
