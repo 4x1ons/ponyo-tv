@@ -416,12 +416,19 @@ def parse_m3u8_resolution(playlist_text: str) -> int | None:
     return best
 
 
-def content_fingerprint(playlist_text: str) -> str:
+_GENERIC_TS_PREFIXES = frozenset({
+    "segment", "seg", "chunk", "index", "live", "media",
+    "stream", "playlist", "video", "ts", "hls", "part", "frag",
+})
+
+
+def content_fingerprint(playlist_text: str, base_url: str = "") -> str:
     """从 m3u8 播放列表提取内容指纹，用于识别"同源中转串台"。
 
     优先取腾讯云 txspiseq（同一后端流该值相同）；
-    否则取首个 ts 分片文件名前缀（去掉末尾序号）。
-    取不到返回空串（不参与同源判定）。
+    否则取首个 ts 分片前缀；遇到 segment/index/chunk 等通用前缀时
+    保留父目录（或基于 base_url 解析 host+目录），避免把 cctv1/segment 与
+    cctv2/segment 误判为同一频道而批量丢弃。
     """
     if not playlist_text:
         return ""
@@ -432,12 +439,33 @@ def content_fingerprint(playlist_text: str) -> str:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        seg = line.split("?")[0].rsplit("/", 1)[-1]
+        raw_path = line.split("?", 1)[0].strip()
+        parts = [p for p in raw_path.split("/") if p]
+        if not parts:
+            continue
+        seg = parts[-1]
+        if not seg.endswith(".ts"):
+            continue
+        parent = parts[-2] if len(parts) >= 2 else ""
         m2 = re.match(r"([A-Za-z0-9_-]*?)[-.]?\d+\.ts$", seg)
-        if m2 and m2.group(1):
-            return "ts:" + m2.group(1)
-        if seg.endswith(".ts"):
-            return "ts:" + seg
+        prefix = m2.group(1) if m2 else ""
+        norm_prefix = prefix.lower().rstrip("_-")
+        is_abs = raw_path.startswith(("http://", "https://"))
+        if prefix and norm_prefix not in _GENERIC_TS_PREFIXES:
+            if parent and not is_abs:
+                return f"ts:{parent}/{prefix}"
+            return f"ts:{prefix}"
+        if parent and not is_abs:
+            return f"ts:{parent}/{norm_prefix or 'num'}"
+        if base_url:
+            from urllib.parse import urljoin
+
+            full = urljoin(base_url, raw_path)
+            parsed = urlparse(full)
+            if parsed.hostname:
+                dir_path = (parsed.path or "").rsplit("/", 1)[0]
+                return f"ts:{parsed.hostname.lower()}{dir_path}/{norm_prefix or 'num'}"
+        return ""
     return ""
 
 
@@ -763,7 +791,7 @@ def probe_route(url: str, extinf: str, timeout: int = 8,
             "status": status,
             "sniffed_url": sniffed_url,
             "official_cdn": is_official_cdn(target_url),
-            "fingerprint": content_fingerprint(playlist_text),
+            "fingerprint": content_fingerprint(playlist_text, playlist_base_url),
         }
 
     if is_trusted_host(url):
@@ -879,7 +907,8 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   global_fp: dict | None = None,
                   prev_included: set | frozenset = frozenset(),
                   max_latency_ms: int = 5000,
-                  host_tracker: HostFailTracker | None = None) -> dict | None:
+                  host_tracker: HostFailTracker | None = None,
+                  channel_timeout: float = 35.0) -> dict | None:
     """测一个频道的采样线路。
 
     收录裁决（无永久黑名单）：
@@ -890,15 +919,24 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
     sampled = sample_routes(routes, max_probe=max_probe, per_source=per_source)
     uniq = list(dict.fromkeys((u, e) for u, _k, e in sampled))
     results = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
+    try:
         futures = {
             ex.submit(probe_route, u, e, 8, 6, max_latency_ms, host_tracker): u
             for u, e in uniq
         }
-        for fut in concurrent.futures.as_completed(futures):
-            r = fut.result()
-            if r:
-                results.append(r)
+        try:
+            for fut in concurrent.futures.as_completed(futures, timeout=channel_timeout):
+                try:
+                    r = fut.result()
+                except Exception:
+                    continue
+                if r:
+                    results.append(r)
+        except concurrent.futures.TimeoutError:
+            pass
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
     if not results:
         return None
 
