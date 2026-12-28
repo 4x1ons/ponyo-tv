@@ -849,7 +849,7 @@ def ffprobe_resolution(url: str, timeout: int) -> int | None:
 def sample_routes(
     routes: list[tuple[str, str, str]],
     max_probe: int,
-    per_source: int = 4,
+    per_source: int = 6,
 ) -> list[tuple[str, str, str]]:
     """对一个频道的线路做来源多样化采样。
 
@@ -903,7 +903,7 @@ def sample_routes(
 
 def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   max_keep: int, workers: int,
-                  max_probe: int = 40, per_source: int = 4,
+                  max_probe: int = 40, per_source: int = 6,
                   global_fp: dict | None = None,
                   prev_included: set | frozenset = frozenset(),
                   max_latency_ms: int = 5000,
@@ -951,11 +951,12 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
             return None
 
     def sort_key(r: dict) -> tuple:
-        # verified 直连最优先；官方国内 CDN 优先于中转 IP；sniffed 其次；candidate 最后
+        # verified 直连最优先；官方国内 CDN 优先于中转 IP；>3s 高延迟降权；sniffed 其次；candidate 最后
         status_rank = {"verified": 0, "sniffed": 1, "candidate": 2, "relay": 3}.get(r["status"], 2)
         official_rank = 0 if (r["status"] == "verified" and r.get("official_cdn")) else 1
+        high_latency_penalty = 1 if r["latency_ms"] > 3000 else 0
         slow_penalty = 1 if (max_latency_ms > 0 and r["latency_ms"] > max_latency_ms) else 0
-        return (status_rank, official_rank, slow_penalty, -r["res_tier"], r["latency_ms"])
+        return (status_rank, official_rank, slow_penalty, high_latency_penalty, -r["res_tier"], r["latency_ms"])
 
     results.sort(key=sort_key)
 
@@ -1092,7 +1093,7 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=12)
     p.add_argument("--max-probe", type=int, default=40,
                    help="每频道最多测速多少条线路(0=全部)")
-    p.add_argument("--per-source", type=int, default=4,
+    p.add_argument("--per-source", type=int, default=6,
                    help="采样时每个源最多贡献几条线路")
     p.add_argument("--epg", default="http://epg.51zmt.top:8000/api/diyp/")
     p.add_argument("--extra-sources", default=None,

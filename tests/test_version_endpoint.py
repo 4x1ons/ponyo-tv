@@ -35,3 +35,26 @@ def test_version_json_endpoint_404_when_missing(tmp_path: Path, monkeypatch: pyt
     with pytest.raises(HTTPException) as exc:
         asyncio.run(children.app_version_manifest())
     assert exc.value.status_code == 404
+
+
+def test_release_apk_endpoint_serves_valid_apk_and_blocks_traversal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rel_dir = tmp_path / "releases"
+    rel_dir.mkdir()
+    apk = rel_dir / "PonyoTV-3.0.4-20261228-java64-release.apk"
+    apk.write_bytes(b"PK\x03\x04dummy")
+    monkeypatch.setattr(children, "SUB_DIR", tmp_path)
+
+    resp = asyncio.run(children.download_release_apk(apk.name))
+    assert resp.status_code == 200
+    assert resp.media_type == "application/vnd.android.package-archive"
+    assert Path(resp.path) == apk
+
+    with pytest.raises(HTTPException) as exc_bad:
+        asyncio.run(children.download_release_apk("../ponyo.json"))
+    assert exc_bad.value.status_code == 400
+
+    with pytest.raises(HTTPException) as exc_404:
+        asyncio.run(children.download_release_apk("PonyoTV-9.9.9-missing.apk"))
+    assert exc_404.value.status_code == 404

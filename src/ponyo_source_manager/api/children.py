@@ -316,6 +316,28 @@ async def app_version_manifest():
     )
 
 
+_RELEASE_APK_RE = re.compile(r"^PonyoTV-[A-Za-z0-9._-]+\.apk$")
+
+
+@app.get("/releases/{filename}")
+async def download_release_apk(filename: str):
+    """Android TV 客户端直连 APK 下载（自有托管，仅允许白名单命名 APK）。"""
+    if not _RELEASE_APK_RE.match(filename):
+        raise HTTPException(status_code=400, detail="invalid release filename")
+    releases_root = (SUB_DIR / "releases").resolve()
+    target = (releases_root / filename).resolve()
+    if not target.is_relative_to(releases_root):
+        raise HTTPException(status_code=400, detail="invalid path")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="release not found")
+    return FileResponse(
+        target,
+        media_type="application/vnd.android.package-archive",
+        filename=filename,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
 @app.get("/aggregated-live.m3u")
 async def aggregated_live_m3u():
     """聚合直播 M3U（自有托管，无 CDN 缓存，发布即时生效）。"""

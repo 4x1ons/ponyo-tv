@@ -486,6 +486,9 @@ class MacCMSMediaBridge:
                     final_quality["error"] = (
                         f"via_playback_{'ffprobe' if _pb.get('video_width') else 'm3u8_label'}"
                     )
+                    if final_quality.get("duration_pass"):
+                        result["success"] = True
+                        result["failure_stage"] = None
 
         # HLS #EXTINF 时长兜底：优先复用 playback 已解析的 hls_duration_s（零额外 HTTP 请求）
         if final_quality.get("duration_s") is None and _pb.get("success") and _is_hls(final_url):
@@ -502,6 +505,15 @@ class MacCMSMediaBridge:
                     final_quality["error"] = None
                     result["success"] = True
                     result["failure_stage"] = None
+        if (
+            not result["success"]
+            and _pb.get("success")
+            and final_quality.get("quality_tier")
+            and final_quality.get("duration_pass")
+        ):
+            final_quality["success"] = 1
+            result["success"] = True
+            result["failure_stage"] = None
         self._save_media_probe(candidate, final_url, final_quality)
         self._save_test_rows(
             candidate, run_id, final_playback, final_quality, result["failure_stage"]
