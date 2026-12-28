@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -99,6 +100,7 @@ public class SearchActivity extends BaseActivity {
     private static final int SEARCH_MAX_THREAD_COUNT = Build.VERSION.SDK_INT >= 30 ? 18 : 12;
     private static final int SEARCH_NEXT_BATCH_SECONDS = 3;
     private static final int SEARCH_SITE_TIMEOUT_SECONDS = 10;
+    private static final int REQUEST_VOICE_SEARCH = 2026;
     private static final String[] DEFAULT_HOT_WORDS = {
             "\u5bb6\u4e1a",
             "\u4e3b\u89d2",
@@ -124,6 +126,7 @@ public class SearchActivity extends BaseActivity {
     private TextView tvSearch;
     private TextView tvClear;
     private TextView tvKeyBackspace;
+    private TextView btnVoiceSearch;
     private TextView btnRemoteSearch;
     private ImageView tvHistoryClear;
     private SearchKeyboard keyboard;
@@ -201,6 +204,7 @@ public class SearchActivity extends BaseActivity {
         }
         tvClear = findViewById(R.id.tvClear);
         tvKeyBackspace = findViewById(R.id.tvKeyBackspace);
+        btnVoiceSearch = findViewById(R.id.btnVoiceSearch);
         btnRemoteSearch = findViewById(R.id.btnRemoteSearch);
         rvSearchHotPosters = findViewById(R.id.rvSearchHotPosters);
         mGridView = findViewById(R.id.mGridView);
@@ -379,6 +383,24 @@ public class SearchActivity extends BaseActivity {
                 }
             });
             tvKeyBackspace.setOnKeyListener(confirmClickListener);
+        }
+        if (btnVoiceSearch != null) {
+            Intent voiceProbe = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            boolean hasVoice = false;
+            try {
+                hasVoice = !getPackageManager().queryIntentActivities(voiceProbe, 0).isEmpty();
+            } catch (Throwable ignored) {
+            }
+            if (hasVoice) {
+                btnVoiceSearch.setVisibility(View.VISIBLE);
+                btnVoiceSearch.setOnClickListener(v -> {
+                    FastClickCheckUtil.check(v);
+                    launchVoiceSearch();
+                });
+                btnVoiceSearch.setOnKeyListener(confirmClickListener);
+            } else {
+                btnVoiceSearch.setVisibility(View.GONE);
+            }
         }
         if (btnRemoteSearch != null) {
             btnRemoteSearch.setOnClickListener(v -> {
@@ -1338,6 +1360,40 @@ public class SearchActivity extends BaseActivity {
             th.printStackTrace();
         }
         EventBus.getDefault().unregister(this);
+    }
+
+    private void launchVoiceSearch() {
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "请说出片名或演员");
+            startActivityForResult(intent, REQUEST_VOICE_SEARCH);
+        } catch (Throwable th) {
+            ToastUtil.error(mContext, "当前设备不支持语音搜索");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_VOICE_SEARCH && resultCode == Activity.RESULT_OK && data != null) {
+            ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (results != null) {
+                for (String candidate : results) {
+                    if (candidate != null) {
+                        String spoken = candidate.trim();
+                        if (!spoken.isEmpty()) {
+                            if (etSearch != null) {
+                                etSearch.setText(spoken);
+                                etSearch.setSelection(spoken.length());
+                            }
+                            startSearch(spoken);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private void hiddenImm()

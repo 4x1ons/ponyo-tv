@@ -1089,7 +1089,9 @@ public class VodController extends BaseController {
                     speed += 0.25f;
                     if (speed > 3)
                         speed = 0.5f;
+                    speed = com.github.tvbox.osc.util.PlaybackPrefsHelper.clampSpeed(speed);
                     mPlayerConfig.put("sp", speed);
+                    Hawk.put(HawkConfig.PLAY_SPEED, speed);
                     updatePlayerCfgView();
                     listener.updatePlayerCfg();
                     speed_old = speed;
@@ -1105,6 +1107,7 @@ public class VodController extends BaseController {
             public boolean onLongClick(View view) {
                 try {
                     mPlayerConfig.put("sp", 1.0f);
+                    Hawk.put(HawkConfig.PLAY_SPEED, 1.0f);
                     updatePlayerCfgView();
                     listener.updatePlayerCfg();
                     speed_old = 1.0f;

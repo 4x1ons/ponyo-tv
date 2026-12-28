@@ -148,6 +148,74 @@ public final class CrashLogHandler implements Thread.UncaughtExceptionHandler {
         return root.toString();
     }
 
+    public static final class CrashSummary {
+        public final int count;
+        public final String latestException;
+        public final String latestMessage;
+
+        public CrashSummary(int count, String latestException, String latestMessage) {
+            this.count = count;
+            this.latestException = latestException == null ? "" : latestException;
+            this.latestMessage = latestMessage == null ? "" : latestMessage;
+        }
+    }
+
+    public static CrashSummary summarizeCrashesJson(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            return new CrashSummary(0, "", "");
+        }
+        try {
+            JsonElement parsed = JsonParser.parseString(json);
+            if (parsed == null || !parsed.isJsonObject()) {
+                return new CrashSummary(0, "", "");
+            }
+            JsonObject obj = parsed.getAsJsonObject();
+            JsonArray crashes = obj.has("crashes") && obj.get("crashes").isJsonArray()
+                    ? obj.getAsJsonArray("crashes") : new JsonArray();
+            int count = crashes.size();
+            if (count == 0 && obj.has("count")) {
+                try {
+                    count = Math.max(0, obj.get("count").getAsInt());
+                } catch (Throwable ignored) {
+                }
+            }
+            String exc = "";
+            String msg = "";
+            if (crashes.size() > 0 && crashes.get(0).isJsonObject()) {
+                JsonObject latest = crashes.get(0).getAsJsonObject();
+                if (latest.has("exception") && !latest.get("exception").isJsonNull()) {
+                    exc = latest.get("exception").getAsString();
+                }
+                if (latest.has("message") && !latest.get("message").isJsonNull()) {
+                    msg = latest.get("message").getAsString();
+                }
+            }
+            return new CrashSummary(count, exc, msg);
+        } catch (Throwable ignored) {
+            return new CrashSummary(0, "", "");
+        }
+    }
+
+    public static int clearCrashLogs(Context context) {
+        int deleted = 0;
+        if (context == null) {
+            return 0;
+        }
+        try {
+            File dir = new File(context.getApplicationContext().getFilesDir(), CRASH_DIR_NAME);
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (file != null && file.isFile() && file.delete()) {
+                        deleted++;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return deleted;
+    }
+
     private static void writeCrashFile(File dir, long timestampMs, String threadName, Throwable throwable) {
         if (dir == null) {
             return;

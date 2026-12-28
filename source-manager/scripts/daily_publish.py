@@ -133,9 +133,46 @@ def log(limit: int, desc: str, pushed: bool, changed: bool) -> None:
         f.write(line)
 
 
+def refresh_children_cache() -> None:
+    """日更前刷新儿童缓存库（非致命，失败仅告警不阻塞订阅发布）。"""
+    try:
+        sh(
+            [
+                str(SM_DIR / ".venv/bin/python"),
+                "-m",
+                "ponyo_source_manager.publishing.children_aggregate",
+                "--db",
+                str(DB),
+            ],
+            timeout=180,
+        )
+        print("[children] children_cache.db refreshed")
+    except Exception as exc:
+        print(f"WARN: children_aggregate skipped: {exc}", file=sys.stderr)
+
+
+def run_daily_health_summary() -> None:
+    """生成每日健康摘要并触发阈值告警（无论订阅是否有变更均执行）。"""
+    try:
+        import sys as _sys
+        if str(SM_DIR / "scripts") not in _sys.path:
+            _sys.path.insert(0, str(SM_DIR / "scripts"))
+        import daily_health_summary
+        summary = daily_health_summary.build_health_summary(DB)
+        summary_path = SM_DIR / "reports" / "daily-health-summary.json"
+        summary_path.parent.mkdir(parents=True, exist_ok=True)
+        summary_path.write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        daily_health_summary.check_health_alerts(summary)
+    except Exception as summary_exc:
+        print(f"WARN: health summary skipped: {summary_exc}", file=sys.stderr)
+
+
 def main() -> None:
     do_push = "--push" in sys.argv
     t0 = time.time()
+    refresh_children_cache()
     ensure_repo()
     # 先硬对齐远端（PUBLISH_REPO 为只写发布镜像，避免历史分叉导致 fast-forward 失败）
     sh(["git", "-C", str(PUBLISH_REPO), "fetch", "--depth", "1", "origin", "main"])
@@ -199,6 +236,7 @@ def main() -> None:
     ).strip()
     if not changed:
         print("订阅内容无变化，跳过提交/推送")
+        run_daily_health_summary()
         log(limit, desc, False, False)
         print(f"完成，耗时 {time.time() - t0:.1f}s")
         return
@@ -211,18 +249,7 @@ def main() -> None:
         status = purge_cdn()
         print(f"CDN purge: {status}")
         pushed = True
-    try:
-        import sys as _sys
-        if str(SM_DIR / "scripts") not in _sys.path:
-            _sys.path.insert(0, str(SM_DIR / "scripts"))
-        import daily_health_summary
-        summary = daily_health_summary.build_health_summary(DB)
-        summary_path = SM_DIR / "reports" / "daily-health-summary.json"
-        summary_path.parent.mkdir(parents=True, exist_ok=True)
-        summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        daily_health_summary.check_health_alerts(summary)
-    except Exception as summary_exc:
-        print(f"WARN: health summary skipped: {summary_exc}", file=sys.stderr)
+    run_daily_health_summary()
     log(limit, desc, pushed, True)
     print(
         f"完成，耗时 {time.time() - t0:.1f}s；{'已推送+已刷新CDN' if pushed else '未推送'}"

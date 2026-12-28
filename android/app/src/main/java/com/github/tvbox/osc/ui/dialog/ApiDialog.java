@@ -121,11 +121,12 @@ public class ApiDialog extends BaseDialog {
         findViewById(R.id.storagePermission).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (XXPermissions.isGranted(getContext(), Permission.Group.STORAGE)) {
+                String[] perms = com.github.tvbox.osc.util.StoragePermissionHelper.getMediaReadPermissions();
+                if (XXPermissions.isGranted(getContext(), perms)) {
                     ToastUtil.info(getContext(), "已获得存储权限");
                 } else {
                     XXPermissions.with(getContext())
-                            .permission(Permission.Group.STORAGE)
+                            .permission(perms)
                             .request(new OnPermissionCallback() {
                                 @Override
                                 public void onGranted(List<String> permissions, boolean all) {

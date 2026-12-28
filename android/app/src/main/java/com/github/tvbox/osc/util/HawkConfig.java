@@ -27,6 +27,7 @@ public class HawkConfig {
     public static final int DEFAULT_PLAY_RENDER = 1; // 0 texture 1 surface (TV default SurfaceView)
     public static final String PLAY_RENDER = "play_render"; //0 texture 1 surface
     public static final String PLAY_SCALE = "play_scale"; //0 texture 2
+    public static final String PLAY_SPEED = "play_speed"; // 默认播放倍速记忆
     public static final String LIVE_PLAY_SCALE = "live_play_scale";
     public static final String PLAY_TIME_STEP = "play_time_step"; //0 texture 2
     public static final String DOH_URL = "doh_url";

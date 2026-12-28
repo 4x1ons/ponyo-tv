@@ -1197,7 +1197,7 @@ def main() -> None:
         "playerType": 2,
         "ua": "okhttp/3.8.1",
         "timeout": 20,
-        "epg": "http://epg.51zmt.top:8000/api/diyp/",
+        "epg": "https://api.ponyo.fun/epg",
     }
     injected_live = False
     existing_lives = _filter_lives(list(template.get("lives", [])))
@@ -1211,7 +1211,7 @@ def main() -> None:
             "type": 0,
             "url": agg_cdn_url,
             "playerType": 1,
-            "epg": "http://epg.51zmt.top:8000/api/diyp/",
+            "epg": "https://api.ponyo.fun/epg",
         }
         primary_urls = {MIGU_LIVE_ENTRY["url"], agg_cdn_url}
         head_lives = [MIGU_LIVE_ENTRY, live_entry] if migu_healthy else [live_entry]
@@ -1233,7 +1233,7 @@ def main() -> None:
                     "type": 0,
                     "url": official_url,
                     "playerType": 1,
-                    "epg": "http://epg.51zmt.top:8000/api/diyp/",
+                    "epg": "https://api.ponyo.fun/epg",
                 }
                 primary_urls = {MIGU_LIVE_ENTRY["url"], official_url}
                 head_lives = [MIGU_LIVE_ENTRY, live_entry] if migu_healthy else [live_entry]

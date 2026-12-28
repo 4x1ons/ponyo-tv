@@ -649,8 +649,9 @@ public class PlayFragment extends BaseLazyFragment {
                     }
                     mediaPlayer.pause();
                     long progress = mediaPlayer.getCurrentPosition();//保存当前进度，ijk 切换轨道 会有快进几秒
-                    if (mediaPlayer instanceof IjkMediaPlayer)((IjkMediaPlayer)mediaPlayer).setTrack(value.trackId,progressKey);
-                    if (mediaPlayer instanceof ExoPlayer)((ExoPlayer)mediaPlayer).setTrack(value,progressKey);
+                    String trackKey = getSeriesTrackKey();
+                    if (mediaPlayer instanceof IjkMediaPlayer)((IjkMediaPlayer)mediaPlayer).setTrack(value.trackId, trackKey);
+                    if (mediaPlayer instanceof ExoPlayer)((ExoPlayer)mediaPlayer).setTrack(value, trackKey);
                     if (mHandler != null) {
                         mHandler.postDelayed(new Runnable() {
                             @Override
@@ -942,7 +943,7 @@ public class PlayFragment extends BaseLazyFragment {
                 mController.mSubtitleView.hasInternal = true;
             }
             //默认选中第一个音轨 一般第一个音轨是国语 && 加载上一次选中的
-            ((IjkMediaPlayer)mediaPlayer).loadDefaultTrack(trackInfo,progressKey);
+            ((IjkMediaPlayer)mediaPlayer).loadDefaultTrack(trackInfo, getSeriesTrackKey());
             ((IjkMediaPlayer)mediaPlayer).setOnTimedTextListener(new IMediaPlayer.OnTimedTextListener() {
                 @Override
                 public void onTimedText(IMediaPlayer mp, IjkTimedText text) {
@@ -972,7 +973,7 @@ public class PlayFragment extends BaseLazyFragment {
                 }
             });
             //加载上一次选中的
-            exoPlayer.loadDefaultTrack(progressKey);
+            exoPlayer.loadDefaultTrack(getSeriesTrackKey());
             mController.setMediaTrackSummary(
                     exoPlayer.getVideoCodecLabel(),
                     exoPlayer.getVideoFrameRate(),
@@ -1258,7 +1259,9 @@ public class PlayFragment extends BaseLazyFragment {
                 mVodPlayerCfg.put("sc", Hawk.get(HawkConfig.PLAY_SCALE, 0));
             }
             if (!mVodPlayerCfg.has("sp")) {
-                mVodPlayerCfg.put("sp", 1.0f);
+                float savedSpeed = com.github.tvbox.osc.util.PlaybackPrefsHelper.clampSpeed(
+                        Hawk.get(HawkConfig.PLAY_SPEED, 1.0f));
+                mVodPlayerCfg.put("sp", savedSpeed);
             }
             if (!mVodPlayerCfg.has("st")) {
                 mVodPlayerCfg.put("st", 0);
@@ -1882,6 +1885,11 @@ public class PlayFragment extends BaseLazyFragment {
 
     private String playSubtitle;
     private String subtitleCacheKey;
+    private String getSeriesTrackKey() {
+        return com.github.tvbox.osc.util.PlaybackPrefsHelper.buildSeriesTrackKey(
+                sourceKey, mVodInfo != null ? mVodInfo.id : null, progressKey);
+    }
+
     private String progressKey;
     private String inheritProgressKey;
     private long inheritProgress;

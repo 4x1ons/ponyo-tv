@@ -934,7 +934,7 @@ def generate_all_subscriptions(
                 "type": 0,
                 "url": official_live_url,
                 "playerType": 1,
-                "epg": "http://epg.51zmt.top:8000/api/diyp/",
+                "epg": "https://api.ponyo.fun/epg",
             }
         ]
     elif base_config.get("lives"):

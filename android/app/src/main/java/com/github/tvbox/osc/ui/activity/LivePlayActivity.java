@@ -2366,7 +2366,7 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private long livePanelAnimationDuration() {
-        return Hawk.get(HawkConfig.REDUCE_MOTION, false) ? 0L : 200L;
+        return com.github.tvbox.osc.util.MotionHelper.isReduceMotion() ? 0L : 200L;
     }
 
     //laodao 7天Epg数据绑定和展示

@@ -87,3 +87,18 @@ def test_build_health_summary_reports_funnel_and_adapters(tmp_path):
     assert summary["media_quality"]["distinct_uhd"] == 1
     assert summary["ad_suspected_playback_rows"] == 1
     assert summary["adapters"]["maccms-media-v1"]["pass_rate"] == 0.5
+
+
+def test_check_health_alerts_enforces_min_hard_pass(tmp_path):
+    alerts = []
+    summary = {"funnel": {"allow": 10, "hard_pass": 3}}
+    issues = _SUMMARY_MOD.check_health_alerts(
+        summary,
+        min_allow=5,
+        min_hard_pass=5,
+        max_disk_pct=100.0,
+        disk_path=tmp_path,
+        alert_fn=lambda title, body, level="warning": alerts.append((title, body, level)),
+    )
+    assert any("hard_pass 源数量过低: 3 < 5" in item for item in issues)
+    assert len(alerts) == 1

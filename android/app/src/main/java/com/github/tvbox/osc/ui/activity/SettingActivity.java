@@ -99,12 +99,13 @@ public class SettingActivity extends BaseActivity {
         mGridView.setOnItemListener(new TvRecyclerView.OnItemListener() {
             @Override
             public void onItemPreSelected(TvRecyclerView parent, View itemView, int position) {
-                // Keep @color/setting_menu_text ColorStateList intact so selected/focused states transition properly
+                com.github.tvbox.osc.util.MotionHelper.applyFocusScale(itemView, false);
             }
 
             @Override
             public void onItemSelected(TvRecyclerView parent, View itemView, int position) {
                 if (itemView != null) {
+                    com.github.tvbox.osc.util.MotionHelper.applyFocusScale(itemView, true);
                     sortChange = true;
                     sortFocused = position;
                     Hawk.put("setting_last_group", position);

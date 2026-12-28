@@ -66,6 +66,28 @@ def test_loopback_api_detection_and_daily_publish_validate():
     assert "总源 1" in desc
 
 
+def test_subscription_epg_uses_https_proxy():
+    gts_text = (SCRIPTS_DIR / "generate_temp_subscription.py").read_text(encoding="utf-8")
+    gs_text = (
+        SCRIPTS_DIR.parent
+        / "src"
+        / "ponyo_source_manager"
+        / "publishing"
+        / "generate_subscription.py"
+    ).read_text(encoding="utf-8")
+    assert "http://epg.51zmt.top:8000/api/diyp/" not in gts_text
+    assert "http://epg.51zmt.top:8000/api/diyp/" not in gs_text
+    assert gts_text.count('"epg": "https://api.ponyo.fun/epg"') == 3
+    assert '"epg": "https://api.ponyo.fun/epg"' in gs_text
+
+
+def test_daily_publish_calls_children_and_unconditional_health_summary():
+    dp_text = (SCRIPTS_DIR / "daily_publish.py").read_text(encoding="utf-8")
+    assert "refresh_children_cache()" in dp_text
+    assert "ponyo_source_manager.publishing.children_aggregate" in dp_text
+    assert dp_text.count("run_daily_health_summary()") >= 3  # def + no-change + post-commit
+
+
 def test_mirror_site_groups_and_from_flag_dedup():
     gts = _load_script("generate_temp_subscription")
     sites = [

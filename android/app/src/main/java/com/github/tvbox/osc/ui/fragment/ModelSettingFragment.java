@@ -365,6 +365,20 @@ public class ModelSettingFragment extends BaseLazyFragment {
                 }
             });
         }
+        TextView tvCrashDiagStatus = findViewById(R.id.tvCrashDiagStatus);
+        View llCrashDiag = findViewById(R.id.llCrashDiag);
+        if (tvCrashDiagStatus != null) {
+            refreshCrashDiagSummary(tvCrashDiagStatus);
+        }
+        if (llCrashDiag != null) {
+            llCrashDiag.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    FastClickCheckUtil.check(v);
+                    showCrashDiagDialog(tvCrashDiagStatus);
+                }
+            });
+        }
         findViewById(R.id.llAbout).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1253,10 +1267,11 @@ public class ModelSettingFragment extends BaseLazyFragment {
 
     private void openLocalConfig(boolean live) {
         selectLocalLive = live;
-        if (!XXPermissions.isGranted(mContext, Permission.Group.STORAGE)) {
+        String[] perms = com.github.tvbox.osc.util.StoragePermissionHelper.getMediaReadPermissions();
+        if (!XXPermissions.isGranted(mContext, perms)) {
             ToastUtil.info(getContext(), "请选择文件前需要先授予存储权限");
             XXPermissions.with(mActivity)
-                    .permission(Permission.Group.STORAGE)
+                    .permission(perms)
                     .request(new OnPermissionCallback() {
                         @Override
                         public void onGranted(List<String> permissions, boolean all) {
@@ -1279,6 +1294,51 @@ public class ModelSettingFragment extends BaseLazyFragment {
             return;
         }
         openLocalFileActivity(live);
+    }
+
+    private void refreshCrashDiagSummary(TextView tvStatus) {
+        if (tvStatus == null || mContext == null) return;
+        String json = com.github.tvbox.osc.util.CrashLogHandler.readRecentCrashesJson(mContext);
+        com.github.tvbox.osc.util.CrashLogHandler.CrashSummary summary =
+                com.github.tvbox.osc.util.CrashLogHandler.summarizeCrashesJson(json);
+        if (summary.count <= 0) {
+            tvStatus.setText("0 条 · 正常");
+        } else {
+            tvStatus.setText(summary.count + " 条 · 点击查看");
+        }
+    }
+
+    private void showCrashDiagDialog(TextView tvStatus) {
+        if (mActivity == null || mActivity.isFinishing()) return;
+        String json = com.github.tvbox.osc.util.CrashLogHandler.readRecentCrashesJson(mContext);
+        com.github.tvbox.osc.util.CrashLogHandler.CrashSummary summary =
+                com.github.tvbox.osc.util.CrashLogHandler.summarizeCrashesJson(json);
+        String lanUrl = com.github.tvbox.osc.server.ControlManager.get().getAddress(false) + "api/diag/crash";
+        StringBuilder msg = new StringBuilder();
+        msg.append("最近保留崩溃记录: ").append(summary.count).append(" 条\n");
+        if (summary.count > 0 && !summary.latestException.isEmpty()) {
+            msg.append("最新异常: ").append(summary.latestException).append("\n");
+            if (!summary.latestMessage.isEmpty()) {
+                String snippet = summary.latestMessage.length() > 160
+                        ? summary.latestMessage.substring(0, 160) + "..."
+                        : summary.latestMessage;
+                msg.append("详情摘要: ").append(snippet).append("\n");
+            }
+        }
+        msg.append("\n局域网导出接口:\n").append(lanUrl);
+        new androidx.appcompat.app.AlertDialog.Builder(mActivity)
+                .setTitle("崩溃诊断日志")
+                .setMessage(msg.toString())
+                .setPositiveButton("确定", null)
+                .setNeutralButton("清空日志", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        com.github.tvbox.osc.util.CrashLogHandler.clearCrashLogs(mContext);
+                        refreshCrashDiagSummary(tvStatus);
+                        ToastUtil.info(getContext(), "已清空崩溃诊断日志");
+                    }
+                })
+                .show();
     }
 
     private void openLocalFileActivity(boolean live) {
