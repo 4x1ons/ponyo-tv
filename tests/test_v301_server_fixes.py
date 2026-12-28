@@ -85,6 +85,8 @@ def test_daily_publish_calls_children_and_unconditional_health_summary():
     dp_text = (SCRIPTS_DIR / "daily_publish.py").read_text(encoding="utf-8")
     assert "refresh_children_cache()" in dp_text
     assert "ponyo_source_manager.publishing.children_aggregate" in dp_text
+    assert '"CHILDREN_API_URL"' in dp_text
+    assert '"DRPY2_ADAPTER"' in dp_text
     assert dp_text.count("run_daily_health_summary()") >= 3  # def + no-change + post-commit
 
 

@@ -15,6 +15,7 @@
 """
 
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -52,7 +53,7 @@ TARGET_VOD = 29
 TEMP_LIMIT = 95
 
 
-def sh(argv: list, timeout: int = 300) -> str:
+def sh(argv: list, timeout: int = 300, env: dict | None = None) -> str:
     r = subprocess.run(
         argv,
         capture_output=True,
@@ -60,6 +61,7 @@ def sh(argv: list, timeout: int = 300) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=timeout,
+        env=env,
     )
     if r.returncode != 0:
         raise RuntimeError(f"命令失败: {argv}\n{r.stderr[-2000:]}")
@@ -136,6 +138,15 @@ def log(limit: int, desc: str, pushed: bool, changed: bool) -> None:
 def refresh_children_cache() -> None:
     """日更前刷新儿童缓存库（非致命，失败仅告警不阻塞订阅发布）。"""
     try:
+        child_env = os.environ.copy()
+        child_env.setdefault("PYTHONPATH", str(SM_DIR / "src"))
+        child_env.setdefault("PONYO_ROOT", str(SM_DIR))
+        child_env.setdefault("CHILDREN_API_URL", "https://api.ponyo.fun")
+        child_env.setdefault("DRPY2_BASE_URL", "http://127.0.0.1:5757")
+        child_env.setdefault("DRPY2_CONFIG_URL", "http://127.0.0.1:5757/config/1?pwd=ponyo-local-drpy")
+        adapter_path = SM_DIR / "drpy2" / "drpys-http-adapter.js"
+        if "DRPY2_ADAPTER" not in child_env and adapter_path.is_file():
+            child_env["DRPY2_ADAPTER"] = str(adapter_path)
         sh(
             [
                 str(SM_DIR / ".venv/bin/python"),
@@ -144,7 +155,8 @@ def refresh_children_cache() -> None:
                 "--db",
                 str(DB),
             ],
-            timeout=180,
+            timeout=240,
+            env=child_env,
         )
         print("[children] children_cache.db refreshed")
     except Exception as exc:
