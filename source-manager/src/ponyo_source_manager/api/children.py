@@ -351,6 +351,80 @@ async def aggregated_live_m3u():
     )
 
 
+_EPG_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_EPG_CACHE: dict[tuple[str, str], tuple[float, int, dict[str, Any]]] = {}
+_EPG_CACHE_MAX = 512
+_EPG_TTL_OK_SECONDS = 600
+_EPG_TTL_EMPTY_SECONDS = 60
+_EPG_UPSTREAMS = (
+    "http://epg.51zmt.top:8000/api/diyp/",
+    "https://epg.112114.xyz/",
+)
+
+
+async def _fetch_epg_upstream(ch: str, date_str: str) -> dict[str, Any] | None:
+    """按顺序查询上游 DIYP EPG 接口，命中非空 epg_data 即返回。"""
+    params = {"ch": ch, "date": date_str}
+    async with httpx.AsyncClient(timeout=5.0, trust_env=False, follow_redirects=True) as client:
+        for base in _EPG_UPSTREAMS:
+            try:
+                resp = await client.get(base, params=params, headers={"User-Agent": "PonyoTV/3.1"})
+                if resp.status_code != 200:
+                    continue
+                data = resp.json()
+                if isinstance(data, dict) and isinstance(data.get("epg_data"), list) and data["epg_data"]:
+                    return data
+            except Exception:
+                continue
+    return None
+
+
+@app.get("/epg")
+async def epg_diyp_proxy(ch: str = "", date: str = ""):
+    """HTTPS 缓存 EPG 代理（兼容 TVBox DIYP 格式，带双上游回退与内存 TTL 缓存）。"""
+    import time as _time
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _ZoneInfo
+
+    channel = (ch or "").strip()[:64]
+    date_str = (date or "").strip()
+    if not _EPG_DATE_RE.match(date_str):
+        date_str = _dt.now(_ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d")
+    if not channel:
+        return JSONResponse(
+            {"channel_name": "", "date": date_str, "epg_data": []},
+            headers={"Cache-Control": "public, max-age=60"},
+        )
+
+    cache_key = (channel, date_str)
+    now = _time.monotonic()
+    cached = _EPG_CACHE.get(cache_key)
+    if cached is not None and cached[0] > now:
+        return JSONResponse(
+            cached[2],
+            headers={"Cache-Control": f"public, max-age={cached[1]}"},
+        )
+
+    payload = await _fetch_epg_upstream(channel, date_str)
+    if payload is not None:
+        ttl = _EPG_TTL_OK_SECONDS
+    else:
+        payload = {"channel_name": channel, "date": date_str, "epg_data": []}
+        ttl = _EPG_TTL_EMPTY_SECONDS
+
+    if len(_EPG_CACHE) >= _EPG_CACHE_MAX:
+        expired = [k for k, v in _EPG_CACHE.items() if v[0] <= now]
+        for k in expired:
+            _EPG_CACHE.pop(k, None)
+        if len(_EPG_CACHE) >= _EPG_CACHE_MAX:
+            _EPG_CACHE.pop(next(iter(_EPG_CACHE)), None)
+    _EPG_CACHE[cache_key] = (now + ttl, ttl, payload)
+    return JSONResponse(
+        payload,
+        headers={"Cache-Control": f"public, max-age={ttl}"},
+    )
+
+
 # 静态文件路由：serve subscription/libs/ 下的依赖文件（js/json 等）
 @app.get("/libs/{file_path:path}")
 async def serve_lib_file(file_path: str):

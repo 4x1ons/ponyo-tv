@@ -115,15 +115,20 @@ def check_health_alerts(
     summary: dict[str, Any],
     *,
     min_allow: int = 5,
+    min_hard_pass: int = 0,
     max_disk_pct: float = 85.0,
     disk_path: str | Path = "/",
     alert_fn=send_webhook_alert,
 ) -> list[str]:
-    """Emit webhook alerts if allow pool drops too low or disk nears capacity."""
+    """Emit webhook alerts if allow/hard_pass pool drops too low or disk nears capacity."""
     issues: list[str] = []
-    allow_count = int((summary.get("funnel") or {}).get("allow", 0))
+    funnel = summary.get("funnel") or {}
+    allow_count = int(funnel.get("allow", 0))
     if allow_count < min_allow:
         issues.append(f"allow 源数量过低: {allow_count} < {min_allow}")
+    hard_pass_count = int(funnel.get("hard_pass", 0))
+    if min_hard_pass > 0 and hard_pass_count < min_hard_pass:
+        issues.append(f"hard_pass 源数量过低: {hard_pass_count} < {min_hard_pass}")
     try:
         usage = shutil.disk_usage(str(disk_path))
         if usage.total > 0:
