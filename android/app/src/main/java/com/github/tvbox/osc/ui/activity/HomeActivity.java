@@ -96,6 +96,13 @@ public class HomeActivity extends BaseActivity {
     private LinearLayout topLayout;
     private View homeHeaderRow;
     private View topBarScrollBacking;
+    private View categoryBar;
+    private View categorySlidingIndicator;
+    private View vCategoryFadeStart;
+    private View vCategoryFadeEnd;
+    private android.animation.ValueAnimator categoryIndicatorAnimator;
+    private boolean categoryIndicatorInitialized = false;
+    private float mIndicatorStartX = 0f;
     private LinearLayout contentLayout;
     private TextView tvDate;
     private TextView tvName;
@@ -171,6 +178,10 @@ public class HomeActivity extends BaseActivity {
         this.topLayout = findViewById(R.id.topLayout);
         this.homeHeaderRow = findViewById(R.id.homeHeaderRow);
         this.topBarScrollBacking = findViewById(R.id.topBarScrollBacking);
+        this.categoryBar = findViewById(R.id.categoryBar);
+        this.categorySlidingIndicator = findViewById(R.id.categorySlidingIndicator);
+        this.vCategoryFadeStart = findViewById(R.id.vCategoryFadeStart);
+        this.vCategoryFadeEnd = findViewById(R.id.vCategoryFadeEnd);
         this.tvDate = findViewById(R.id.tvDate);
         this.tvName = findViewById(R.id.tvName);
         this.contentLayout = findViewById(R.id.contentLayout);
@@ -195,8 +206,31 @@ public class HomeActivity extends BaseActivity {
                         View child = Objects.requireNonNull(mGridView.getLayoutManager()).findViewByPosition(targetPos);
                         if (child != null) child.requestFocus();
                     }
+                    updateCategoryEdgeFades(false);
+                    syncCategorySlidingIndicator(targetPos, false, mGridView.hasFocus());
                 });
             }
+        });
+        this.mGridView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@androidx.annotation.NonNull RecyclerView recyclerView, int dx, int dy) {
+                updateCategoryEdgeFades(true);
+                if (dx != 0) {
+                    if (categoryIndicatorAnimator != null && categoryIndicatorAnimator.isRunning()) {
+                        mIndicatorStartX -= dx;
+                    } else {
+                        syncCategorySlidingIndicator(sortFocused, false, mGridView.hasFocus());
+                    }
+                }
+            }
+        });
+        this.mGridView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            mGridView.post(() -> {
+                updateCategoryEdgeFades(false);
+                if (categoryIndicatorAnimator == null || !categoryIndicatorAnimator.isRunning()) {
+                    syncCategorySlidingIndicator(sortFocused, false, mGridView.hasFocus());
+                }
+            });
         });
         this.mGridView.setOnItemListener(new TvRecyclerView.OnItemListener() {
             public void onItemPreSelected(TvRecyclerView tvRecyclerView, View view, int position) {
@@ -206,6 +240,9 @@ public class HomeActivity extends BaseActivity {
                         SortAdapter.applyTabVisualState(view, isSel, view.isFocused());
                         if (!isSel && !view.isFocused()) {
                             contentLayout.invalidate();
+                        }
+                        if (!mGridView.hasFocus()) {
+                            syncCategorySlidingIndicator(HomeActivity.this.sortFocused, false, false);
                         }
                     });
                 }
@@ -228,6 +265,8 @@ public class HomeActivity extends BaseActivity {
                     HomeActivity.this.sortFocused = position;
                     sortAdapter.selectAndSyncVisible(tvRecyclerView, position);
                     SortAdapter.applyTabVisualState(view, true, true);
+                    syncCategorySlidingIndicator(position, true, true);
+                    updateCategoryEdgeFades(true);
                     mHandler.removeCallbacks(mDataRunnable);
                     mHandler.postDelayed(mDataRunnable, 200);
                 }
@@ -997,8 +1036,8 @@ public class HomeActivity extends BaseActivity {
         if (tvName == null || tvDate == null) {
             return;
         }
-        tvName.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_18));
-        tvDate.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_15));
+        tvName.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_17));
+        tvDate.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_14));
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -1185,8 +1224,122 @@ public class HomeActivity extends BaseActivity {
         }
     }
 
+    public static float computeRelativeLeft(View child, View ancestor) {
+        if (child == null || ancestor == null) return -1f;
+        float x = 0f;
+        View cur = child;
+        while (cur != null && cur != ancestor) {
+            x += cur.getLeft() + cur.getTranslationX();
+            android.view.ViewParent p = cur.getParent();
+            cur = (p instanceof View) ? (View) p : null;
+        }
+        return (cur == ancestor) ? x : -1f;
+    }
+
+    private void updateCategoryEdgeFades(boolean animate) {
+        if (mGridView == null) return;
+        boolean showStart = mGridView.canScrollHorizontally(-1);
+        boolean showEnd = mGridView.canScrollHorizontally(1);
+        boolean reduce = !animate || com.github.tvbox.osc.util.MotionHelper.isReduceMotion();
+        applyFadeOverlayAlpha(vCategoryFadeStart, showStart ? 1f : 0f, reduce);
+        applyFadeOverlayAlpha(vCategoryFadeEnd, showEnd ? 1f : 0f, reduce);
+    }
+
+    private void applyFadeOverlayAlpha(View overlay, float targetAlpha, boolean instant) {
+        if (overlay == null) return;
+        overlay.animate().cancel();
+        if (instant) {
+            overlay.setAlpha(targetAlpha);
+        } else {
+            overlay.animate()
+                    .alpha(targetAlpha)
+                    .setDuration(180L)
+                    .setInterpolator(androidx.core.view.animation.PathInterpolatorCompat.create(0.2f, 0f, 0f, 1f))
+                    .start();
+        }
+    }
+
+    private void syncCategorySlidingIndicator(final int position, boolean animate, boolean focused) {
+        if (categorySlidingIndicator == null || categoryBar == null || mGridView == null) return;
+        RecyclerView.LayoutManager lm = mGridView.getLayoutManager();
+        if (lm == null) return;
+        View itemView = lm.findViewByPosition(position);
+        if (itemView == null) return;
+        View titleView = itemView.findViewById(R.id.tvTitle);
+        View anchor = (titleView != null && titleView.getWidth() > 0) ? titleView : itemView;
+        final float targetX = computeRelativeLeft(anchor, categoryBar);
+        if (targetX < 0f) return;
+        final int targetW = Math.max(AutoSizeUtils.dp2px(this, 16f), anchor.getWidth());
+        final float targetAlpha = focused ? 1.0f : 0.65f;
+        final float targetScaleY = focused ? 1.15f : 0.85f;
+
+        boolean reduce = !animate || com.github.tvbox.osc.util.MotionHelper.isReduceMotion();
+        if (!categoryIndicatorInitialized || reduce) {
+            if (categoryIndicatorAnimator != null) {
+                categoryIndicatorAnimator.cancel();
+            }
+            categorySlidingIndicator.setTranslationX(targetX);
+            android.view.ViewGroup.LayoutParams lp = categorySlidingIndicator.getLayoutParams();
+            if (lp != null && lp.width != targetW) {
+                lp.width = targetW;
+                categorySlidingIndicator.setLayoutParams(lp);
+            }
+            categorySlidingIndicator.setAlpha(targetAlpha);
+            categorySlidingIndicator.setScaleY(targetScaleY);
+            categorySlidingIndicator.setVisibility(View.VISIBLE);
+            categoryIndicatorInitialized = true;
+            return;
+        }
+
+        if (categoryIndicatorAnimator != null) {
+            categoryIndicatorAnimator.cancel();
+        }
+        mIndicatorStartX = categorySlidingIndicator.getTranslationX();
+        final int startW = categorySlidingIndicator.getWidth() > 0 ? categorySlidingIndicator.getWidth() : targetW;
+        final float startAlpha = categorySlidingIndicator.getAlpha();
+        final float startScaleY = categorySlidingIndicator.getScaleY();
+        categorySlidingIndicator.setVisibility(View.VISIBLE);
+
+        categoryIndicatorAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        categoryIndicatorAnimator.setDuration(240L);
+        categoryIndicatorAnimator.setInterpolator(androidx.core.view.animation.PathInterpolatorCompat.create(0.2f, 0f, 0f, 1f));
+        categoryIndicatorAnimator.addUpdateListener(anim -> {
+            float frac = (float) anim.getAnimatedValue();
+            float liveTargetX = targetX;
+            int liveTargetW = targetW;
+            RecyclerView.LayoutManager curLm = mGridView.getLayoutManager();
+            if (curLm != null) {
+                View curItem = curLm.findViewByPosition(position);
+                if (curItem != null) {
+                    View curTitle = curItem.findViewById(R.id.tvTitle);
+                    View curAnchor = (curTitle != null && curTitle.getWidth() > 0) ? curTitle : curItem;
+                    float rel = computeRelativeLeft(curAnchor, categoryBar);
+                    if (rel >= 0f) {
+                        liveTargetX = rel;
+                        liveTargetW = Math.max(AutoSizeUtils.dp2px(this, 16f), curAnchor.getWidth());
+                    }
+                }
+            }
+            float x = mIndicatorStartX + (liveTargetX - mIndicatorStartX) * frac;
+            int w = Math.round(startW + (liveTargetW - startW) * frac);
+            categorySlidingIndicator.setTranslationX(x);
+            android.view.ViewGroup.LayoutParams lp = categorySlidingIndicator.getLayoutParams();
+            if (lp != null && lp.width != w) {
+                lp.width = w;
+                categorySlidingIndicator.setLayoutParams(lp);
+            }
+            categorySlidingIndicator.setAlpha(startAlpha + (targetAlpha - startAlpha) * frac);
+            categorySlidingIndicator.setScaleY(startScaleY + (targetScaleY - startScaleY) * frac);
+        });
+        categoryIndicatorAnimator.start();
+    }
+
     @Override
     protected void onDestroy() {
+        if (categoryIndicatorAnimator != null) {
+            categoryIndicatorAnimator.cancel();
+            categoryIndicatorAnimator = null;
+        }
         dismissHomeDialogs();
         mHandler.removeCallbacksAndMessages(null);
         com.github.tvbox.osc.callback.LoadingCallback.unbindRetry(this);

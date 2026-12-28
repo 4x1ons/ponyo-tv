@@ -86,12 +86,7 @@ public class SettingActivity extends BaseActivity {
                 if (view.getId() == R.id.tvName) {
                     if (view.getParent() != null) {
                         ((ViewGroup) view.getParent()).requestFocus();
-                        sortFocused = position;
-                        if (sortFocused != defaultSelected) {
-                            defaultSelected = sortFocused;
-                            mViewPager.setCurrentItem(sortFocused, false);
-                            sortAdapter.setSelectedPosition(sortFocused);
-                        }
+                        switchToGroup(position);
                     }
                 }
             }
@@ -100,28 +95,26 @@ public class SettingActivity extends BaseActivity {
             @Override
             public void onItemPreSelected(TvRecyclerView parent, View itemView, int position) {
                 com.github.tvbox.osc.util.MotionHelper.applyFocusScale(itemView, false);
+                SettingMenuAdapter.applyItemVisualState(itemView, position == defaultSelected, false);
             }
 
             @Override
             public void onItemSelected(TvRecyclerView parent, View itemView, int position) {
                 if (itemView != null) {
                     com.github.tvbox.osc.util.MotionHelper.applyFocusScale(itemView, true);
+                    SettingMenuAdapter.applyItemVisualState(itemView, position == defaultSelected, true);
                     sortChange = true;
                     sortFocused = position;
                     Hawk.put("setting_last_group", position);
+                    mHandler.removeCallbacks(mDataRunnable);
+                    mHandler.postDelayed(mDataRunnable, 120);
                 }
             }
 
             @Override
             public void onItemClick(TvRecyclerView parent, View itemView, int position) {
-                // 遥控器确认键切换分组（与点击 tvName 等效）
                 android.util.Log.i("Setting", "onItemClick position=" + position);
-                sortFocused = position;
-                if (sortFocused != defaultSelected) {
-                    defaultSelected = sortFocused;
-                    mViewPager.setCurrentItem(sortFocused, false);
-                    sortAdapter.setSelectedPosition(sortFocused);
-                }
+                switchToGroup(position);
             }
         });
     }
@@ -163,16 +156,27 @@ public class SettingActivity extends BaseActivity {
         });
     }
 
+    private void switchToGroup(int position) {
+        if (position < 0 || position >= fragments.size()) return;
+        sortChange = false;
+        sortFocused = position;
+        if (position != defaultSelected || (mViewPager != null && mViewPager.getCurrentItem() != position)) {
+            defaultSelected = position;
+            if (mViewPager != null) {
+                mViewPager.setCurrentItem(position, false);
+            }
+            Hawk.put("setting_last_group", position);
+        }
+        if (sortAdapter != null) {
+            sortAdapter.selectAndSyncVisible(mGridView, position);
+        }
+    }
+
     private Runnable mDataRunnable = new Runnable() {
         @Override
         public void run() {
             if (sortChange) {
-                sortChange = false;
-                if (sortFocused != defaultSelected) {
-                    defaultSelected = sortFocused;
-                    mViewPager.setCurrentItem(sortFocused, false);
-                    sortAdapter.setSelectedPosition(sortFocused);
-                }
+                switchToGroup(sortFocused);
             }
         }
     };

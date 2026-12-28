@@ -24,7 +24,7 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop" />
 
-        <!-- Bottom-to-top black->transparent gradient scrim holding large title + gold rating -->
+        <!-- Tight bottom-to-top gradient scrim keeping 70%+ of poster bright and unobstructed -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -32,10 +32,10 @@
             android:background="@drawable/bg_poster_bottom_scrim"
             android:duplicateParentState="true"
             android:gravity="bottom"
-            android:minHeight="@dimen/vs_128"
+            android:minHeight="@dimen/vs_88"
             android:orientation="vertical"
             android:paddingStart="12dp"
-            android:paddingTop="40dp"
+            android:paddingTop="24dp"
             android:paddingEnd="12dp"
             android:paddingBottom="11dp">
 

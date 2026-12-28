@@ -150,6 +150,7 @@ public class ImgUtil {
         }
         String upgraded = base
                 .replace("/view/photo/s_ratio_poster/", "/view/photo/l_ratio_poster/")
+                .replace("/view/photo/m_ratio_poster/", "/view/photo/l_ratio_poster/")
                 .replace("/view/photo/m/", "/view/photo/l_ratio_poster/");
         return upgraded + suffix;
     }
@@ -196,6 +197,116 @@ public class ImgUtil {
                 .apply(options);
         if (!MotionHelper.isReduceMotion()) {
             builder = builder.transition(com.bumptech.glide.load.resource.bitmap.BitmapTransitionOptions.withCrossFade(120));
+        }
+        builder.into(view);
+    }
+
+    /**
+     * 顶部 Hero 区域竖转横黄金裁切（垂直偏移 0.18，优先保留人物面部与上半身）。
+     */
+    private static final class TopBiasCenterCrop extends com.bumptech.glide.load.resource.bitmap.BitmapTransformation {
+        private static final String ID = "com.github.tvbox.osc.util.TopBiasCenterCrop.v1";
+        private static final byte[] ID_BYTES = ID.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        private static final float VERTICAL_BIAS = 0.18f;
+
+        @Override
+        protected Bitmap transform(
+                @androidx.annotation.NonNull com.bumptech.glide.load.engine.bitmap_recycle.BitmapPool pool,
+                @androidx.annotation.NonNull Bitmap inBitmap,
+                int outWidth,
+                int outHeight) {
+            if (inBitmap.getWidth() == outWidth && inBitmap.getHeight() == outHeight) {
+                return inBitmap;
+            }
+            float scale;
+            float dx = 0f;
+            float dy = 0f;
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            if (inBitmap.getWidth() * outHeight > outWidth * inBitmap.getHeight()) {
+                scale = (float) outHeight / (float) inBitmap.getHeight();
+                dx = (outWidth - inBitmap.getWidth() * scale) * 0.5f;
+            } else {
+                scale = (float) outWidth / (float) inBitmap.getWidth();
+                dy = (outHeight - inBitmap.getHeight() * scale) * VERTICAL_BIAS;
+            }
+            m.setScale(scale, scale);
+            m.postTranslate(Math.round(dx), Math.round(dy));
+
+            Bitmap.Config config = inBitmap.getConfig() != null ? inBitmap.getConfig() : Bitmap.Config.ARGB_8888;
+            Bitmap result = pool.get(outWidth, outHeight, config);
+            Canvas canvas = new Canvas(result);
+            Paint paint = new Paint(Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
+            canvas.drawBitmap(inBitmap, m, paint);
+            canvas.setBitmap(null);
+            return result;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof TopBiasCenterCrop;
+        }
+
+        @Override
+        public int hashCode() {
+            return ID.hashCode();
+        }
+
+        @Override
+        public void updateDiskCacheKey(@androidx.annotation.NonNull java.security.MessageDigest messageDigest) {
+            messageDigest.update(ID_BYTES);
+        }
+    }
+
+    public static void loadHeroTopCrop(String url, ImageView view, int newWidth, int newHeight) {
+        if (view == null) return;
+        view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (isInvalidImageUrl(url)) {
+            safeGlide(view).clear(view);
+            view.setImageDrawable(null);
+            return;
+        }
+        String effectiveUrl = upgradeHighResImageUrl(url);
+        String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
+        RequestOptions options = new RequestOptions()
+                .format(DecodeFormat.PREFER_ARGB_8888)
+                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                .transform(new TopBiasCenterCrop());
+        if (MotionHelper.isReduceMotion()) {
+            options = options.dontAnimate();
+        }
+        if (newWidth > 0 && newHeight > 0) {
+            options = options.override(newWidth, newHeight);
+        }
+        com.bumptech.glide.RequestBuilder<Bitmap> builder = safeGlide(view)
+                .asBitmap()
+                .load(getUrl(effectiveUrl))
+                .listener(new RequestListener<Bitmap>() {
+                    @Override
+                    public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Bitmap> target, boolean isFirstResource) {
+                        if (!TextUtils.isEmpty(fallbackOriginalUrl)) {
+                            view.post(() -> safeGlide(view)
+                                    .asBitmap()
+                                    .load(getUrl(fallbackOriginalUrl))
+                                    .apply(new RequestOptions()
+                                            .format(DecodeFormat.PREFER_ARGB_8888)
+                                            .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                                            .transform(new TopBiasCenterCrop())
+                                            .override(newWidth, newHeight))
+                                    .into(view));
+                            return true;
+                        }
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(Bitmap resource, Object model, Target<Bitmap> target, DataSource dataSource, boolean isFirstResource) {
+                        view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                        return false;
+                    }
+                })
+                .apply(options);
+        if (!MotionHelper.isReduceMotion()) {
+            builder = builder.transition(com.bumptech.glide.load.resource.bitmap.BitmapTransitionOptions.withCrossFade(140));
         }
         builder.into(view);
     }

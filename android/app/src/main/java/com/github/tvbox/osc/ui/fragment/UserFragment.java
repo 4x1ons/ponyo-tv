@@ -556,7 +556,7 @@ public class UserFragment extends BaseLazyFragment {
                         View bar = itemView.findViewById(R.id.posterFocusBar);
                         if (bar != null) bar.setVisibility(View.INVISIBLE);
                         View frame = itemView.findViewById(R.id.mItemFrame);
-                        if (frame != null) frame.animate().alpha(0.78f).setDuration(140L).start();
+                        if (frame != null) frame.setAlpha(1.0f);
                     }
                 }
 
@@ -568,7 +568,7 @@ public class UserFragment extends BaseLazyFragment {
                         View bar = itemView.findViewById(R.id.posterFocusBar);
                         if (bar != null) bar.setVisibility(View.VISIBLE);
                         View frame = itemView.findViewById(R.id.mItemFrame);
-                        if (frame != null) frame.animate().alpha(1.0f).setDuration(140L).start();
+                        if (frame != null) frame.setAlpha(1.0f);
                     }
                     updateFeaturedIndex(position);
                     if (position < 6) {
@@ -687,13 +687,13 @@ public class UserFragment extends BaseLazyFragment {
         }
 
         if (ivHeroPoster != null) {
-            int w = AutoSizeUtils.mm2px(getContext(), 920);
-            int h = AutoSizeUtils.mm2px(getContext(), 540);
+            int w = Math.min(1440, AutoSizeUtils.mm2px(getContext(), 920));
+            int h = Math.min(860, AutoSizeUtils.mm2px(getContext(), 540));
             String pic = vod.pic == null ? "" : vod.pic.trim();
             if (TextUtils.isEmpty(pic)) {
                 ivHeroPoster.setImageDrawable(null);
             } else {
-                ImgUtil.load(pic, ivHeroPoster, 0, w, h, vod.name);
+                ImgUtil.loadHeroTopCrop(pic, ivHeroPoster, w, h);
             }
         }
         updateFeaturedIndex(currentIndexOfVod(vod));

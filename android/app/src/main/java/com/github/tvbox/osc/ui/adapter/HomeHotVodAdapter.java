@@ -46,7 +46,7 @@ public class HomeHotVodAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
             boolean focused = helper.itemView.hasFocus();
             focusBar.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
             if (frame != null) {
-                frame.setAlpha(focused ? 1.0f : 0.78f);
+                frame.setAlpha(1.0f);
             }
         }
         PosterMetaFormatter.Meta meta = PosterMetaFormatter.forVideo(item);
@@ -97,7 +97,11 @@ public class HomeHotVodAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
         if (TextUtils.isEmpty(pic)) {
             imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, radius));
         } else {
-            ImgUtil.load(pic, imageView, radius, width, height, label);
+            // 超采样 1.5x 解码保证 1080p 电视聚焦 1.06x 仍锐利；外层 FrameLayout 已开启硬件 clipToOutline 圆角，
+            // 传 roundingRadius=0 避免软件 RoundedCorners 二次重采样发糊。
+            int decodeW = Math.min(720, Math.round(width * 1.5f));
+            int decodeH = Math.min(1080, Math.round(height * 1.5f));
+            ImgUtil.load(pic, imageView, 0, decodeW, decodeH, label);
         }
     }
 

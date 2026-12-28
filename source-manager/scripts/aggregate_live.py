@@ -16,22 +16,27 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import os
 import re
+import shutil
 import subprocess
 import threading
 import time
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
 from ponyo_source_manager.core import net
-from ponyo_source_manager.core.common import CODE_DIR, CONFIG_DIR, PONYO_ROOT, REPORT_DIR
+from ponyo_source_manager.core.common import CODE_DIR, CONFIG_DIR, DATA_DIR, PONYO_ROOT, REPORT_DIR
 from ponyo_source_manager.probes import playback
 from ponyo_source_manager.probes.live import (
     _classify_live_source,
     _normalize_channel_name,
     load_configured_live_candidates,
 )
+from ponyo_source_manager.probes.live_registry import DEFAULT_REGISTRY_DB, LiveRegistry
 
 # 默认聚合目标频道（归一化后的名字，覆盖央视 17 台 + 主流省级卫视 + 少儿/体育/纪实/凤凰/新闻/电影/教育）
 DEFAULT_CHANNELS = [
@@ -351,33 +356,63 @@ def load_vod_sources(path: str, min_china: int = 30) -> list[dict]:
     return out
 
 
-def collect_routes(sources: list[dict]) -> dict[str, list[tuple[str, str, str]]]:
-    """汇总所有源线路：{归一化频道名: [(url, 源key, extinf原文)]}。"""
+def collect_routes(
+    sources: list[dict],
+    target_set: set[str] | None = None,
+    registry: LiveRegistry | None = None,
+    min_target_routes: int = 5,
+    max_fetch_fails: int = 3,
+) -> dict[str, list[tuple[str, str, str]]]:
+    """汇总所有源线路：{归一化频道名: [(url, 源key, extinf原文)]}。
+
+    传入 target_set 时只解析/收集目标频道，跳过其余无关频道以节省算力。
+    传入 registry 时回写每个上游源的抓取健康度，实现空壳/死源自动冷却淘汰。
+    """
     pool: dict[str, list[tuple[str, str, str]]] = {}
     stats = []
     for src in sources:
         key = src.get("key", "?")
-        content = fetch_source_content(str(src.get("url", "")))
+        url = str(src.get("url", ""))
+        canonical = src.get("canonical_url") or _real_url(url)
+        content = fetch_source_content(url)
         if not content:
+            if registry is not None:
+                registry.record_fetch_result(
+                    canonical, ok=False, target_routes_found=0,
+                    min_target_routes=min_target_routes, max_fetch_fails=max_fetch_fails,
+                )
             stats.append((key, "fetch_failed", 0))
             continue
-        reject = _classify_live_source(str(src.get("name", key)), str(src.get("url", "")), content)
+        reject = _classify_live_source(str(src.get("name", key)), url, content)
         if reject in ("ipv6_only", "carousel_rooms", "fetch_failed"):
+            if registry is not None:
+                registry.record_fetch_result(
+                    canonical, ok=False, target_routes_found=0,
+                    min_target_routes=min_target_routes, max_fetch_fails=max_fetch_fails,
+                )
             stats.append((key, f"skipped:{reject}", 0))
             continue
         n = 0
-        for name, url, extinf in parse_entries(content):
+        for name, entry_url, extinf in parse_entries(content):
             if (
-                IPV6_HOST_RE.search(url)
-                or PRIVATE_HOST_RE.search(url)
-                or _is_blocked_live_host(url)
-                or _is_static_vod_url(url)
+                IPV6_HOST_RE.search(entry_url)
+                or PRIVATE_HOST_RE.search(entry_url)
+                or _is_blocked_live_host(entry_url)
+                or _is_static_vod_url(entry_url)
             ):
                 continue
             norm = _normalize_channel_name(name)
-            if norm:
-                pool.setdefault(norm, []).append((url, key, extinf))
-                n += 1
+            if not norm:
+                continue
+            if target_set is not None and norm not in target_set:
+                continue
+            pool.setdefault(norm, []).append((entry_url, key, extinf))
+            n += 1
+        if registry is not None:
+            registry.record_fetch_result(
+                canonical, ok=True, target_routes_found=n,
+                min_target_routes=min_target_routes, max_fetch_fails=max_fetch_fails,
+            )
         stats.append((key, "ok", n))
     for key, status, n in stats:
         print(f"  源 {key}: {status}, 收录线路 {n}")
@@ -546,7 +581,7 @@ def is_relay_select_url(url: str) -> bool:
 class HostFailTracker:
     """In-memory per-run circuit breaker for hosts failing repeatedly."""
 
-    def __init__(self, threshold: int = 5):
+    def __init__(self, threshold: int = 6):
         self.threshold = max(1, int(threshold))
         self._lock = threading.Lock()
         self._consecutive_fails: dict[str, int] = {}
@@ -686,7 +721,7 @@ def _probe_segment_realtime_ok(
     if not seg_url.lower().startswith(("http://", "https://")):
         return True, ""
 
-    max_elapsed = target_dur * 0.65
+    max_elapsed = target_dur * 0.75
     budget = min(float(timeout), max(1.2, max_elapsed))
     req = urllib.request.Request(seg_url, headers={"User-Agent": "okhttp/3.15"})
     t0 = time.monotonic()
@@ -901,6 +936,114 @@ def sample_routes(
     return picked
 
 
+def load_channel_plan(plan_path: str | Path | None = None) -> tuple[list[str], dict[str, dict], dict]:
+    """加载分层目标频道白名单与发布闸门参数；缺失时回落 DEFAULT_CHANNELS。"""
+    p = Path(plan_path) if plan_path else CONFIG_DIR / "live_channel_plan.json"
+    default_gates = {
+        "min_channels": 25,
+        "max_drop_ratio": 0.35,
+        "grace_hours": 36,
+        "dead_skip_days": 7,
+        "source_max_fetch_fails": 3,
+        "source_max_zero_yield": 5,
+        "route_max_consec_fails": 3,
+        "early_stop_latency_ms": 3000,
+    }
+    if not p.is_file():
+        return list(DEFAULT_CHANNELS), {}, default_gates
+    data = json.loads(p.read_text(encoding="utf-8"))
+    ordered: list[str] = []
+    seen: set[str] = set()
+    rules: dict[str, dict] = {}
+    for tier_name, cfg in (data.get("tiers") or {}).items():
+        mk = int(cfg.get("max_keep", 3))
+        mp = int(cfg.get("max_probe", 40))
+        for raw_ch in cfg.get("channels") or []:
+            norm = _normalize_channel_name(raw_ch)
+            if not norm or norm in seen:
+                continue
+            seen.add(norm)
+            ordered.append(norm)
+            rules[norm] = {"tier": tier_name, "max_keep": mk, "max_probe": mp}
+    gates = {**default_gates, **(data.get("publish_gates") or {})}
+    return ordered or list(DEFAULT_CHANNELS), rules, gates
+
+
+def check_publish_gate(
+    new_channels: list[dict],
+    prev_m3u_path: str | Path,
+    *,
+    min_channels: int = 25,
+    max_drop_ratio: float = 0.35,
+    force: bool = False,
+) -> tuple[bool, str]:
+    """四道上线闸门：非空、合法地址、最低频道门槛、防雪崩骤降保护。"""
+    if not new_channels:
+        return False, "empty_channels"
+    for ch in new_channels:
+        for r in ch.get("routes") or []:
+            u = str(r.get("url") or "").strip().lower()
+            if not u.startswith(("http://", "https://")):
+                return False, f"invalid_url:{ch.get('channel')}"
+            if "127.0.0.1" in u or "localhost" in u or "[::1]" in u:
+                return False, f"loopback_url:{ch.get('channel')}"
+    if force:
+        return True, "forced"
+    new_count = len(new_channels)
+    if new_count < min_channels:
+        return False, f"below_min_channels:{new_count}<{min_channels}"
+    prev_path = Path(prev_m3u_path)
+    if prev_path.is_file():
+        try:
+            prev_names = set(re.findall(r'tvg-name="([^"]+)"', prev_path.read_text(encoding="utf-8", errors="replace")))
+            prev_count = len(prev_names)
+            if prev_count >= min_channels:
+                min_allowed = int(prev_count * (1.0 - max_drop_ratio))
+                if new_count < min_allowed:
+                    return False, f"avalanche_drop:{new_count}<{min_allowed}(prev={prev_count})"
+        except OSError:
+            pass
+    return True, "ok"
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _publish_m3u_to_cdn(serve_path: Path) -> None:
+    publish_repo = Path("/opt/ponyo-publish")
+    if not (publish_repo / ".git").exists():
+        print("[publish] /opt/ponyo-publish 不存在，跳过 GitHub/CDN 同步")
+        return
+    target = publish_repo / "subscription" / "aggregated-live.m3u"
+    try:
+        subprocess.run(["git", "-C", str(publish_repo), "fetch", "--depth", "1", "origin", "main"], check=True, timeout=60)
+        subprocess.run(["git", "-C", str(publish_repo), "reset", "--hard", "origin/main"], check=True, timeout=30)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(serve_path, target)
+        subprocess.run(["git", "-C", str(publish_repo), "add", "subscription/aggregated-live.m3u"], check=True, timeout=30)
+        diff = subprocess.run(
+            ["git", "-C", str(publish_repo), "diff", "--cached", "--name-only"],
+            capture_output=True, text=True, timeout=30,
+        ).stdout.strip()
+        if not diff:
+            print("[publish] GitHub aggregated-live.m3u 无变化，跳过推送")
+            return
+        subprocess.run(
+            ["git", "-C", str(publish_repo), "commit", "-m", "直播聚合即时更新: aggregated-live.m3u"],
+            check=True, timeout=30,
+        )
+        subprocess.run(["git", "-C", str(publish_repo), "push", "origin", "main"], check=True, timeout=120)
+        purge_url = "https://purge.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/aggregated-live.m3u"
+        with urllib.request.urlopen(purge_url, timeout=45) as resp:
+            print(f"[publish] 已推送 GitHub 并刷新 jsDelivr CDN (HTTP {resp.status})")
+    except Exception as exc:
+        print(f"WARN: [publish] GitHub/CDN 即时推送跳过: {exc}")
+
+
 def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   max_keep: int, workers: int,
                   max_probe: int = 40, per_source: int = 6,
@@ -908,47 +1051,130 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   prev_included: set | frozenset = frozenset(),
                   max_latency_ms: int = 5000,
                   host_tracker: HostFailTracker | None = None,
-                  channel_timeout: float = 35.0) -> dict | None:
-    """测一个频道的采样线路。
+                  channel_timeout: float = 35.0,
+                  registry: LiveRegistry | None = None,
+                  early_stop_latency_ms: int = 3000,
+                  grace_hours: int = 36,
+                  route_max_consec_fails: int = 3,
+                  dead_skip_days: int = 7) -> dict | None:
+    """测一个频道的采样线路（支持历史好线路优先 + 凑够快线早停 + 宽容期防雪崩）。"""
+    # 1. 过滤 dead/banned，把历史已验证好线路放在最前实现秒测早停
+    source_by_url: dict[str, str] = {}
+    filtered_routes: list[tuple[str, str, str]] = []
+    for u, k, e in routes:
+        source_by_url.setdefault(u, k)
+        if registry is not None and registry.is_banned_or_dead(norm, u):
+            continue
+        filtered_routes.append((u, k, e))
 
-    收录裁决（无永久黑名单）：
-    - 有实测可播(verified/sniffed)线路 -> 收录，候选线路可作备用；
-    - 无实测线路但上轮已收录且仍有候选线路 -> 保留（防测速波动抖动）；
-    - 其余（从未实测通过）-> 不收录。
-    """
-    sampled = sample_routes(routes, max_probe=max_probe, per_source=per_source)
-    uniq = list(dict.fromkeys((u, e) for u, _k, e in sampled))
-    results = []
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
-    try:
-        futures = {
-            ex.submit(probe_route, u, e, 8, 6, max_latency_ms, host_tracker): u
-            for u, e in uniq
-        }
+    cached_good = registry.get_cached_good_routes(norm, grace_hours=grace_hours) if registry is not None else []
+    cached_urls = [c["url"] for c in cached_good]
+    cached_set = set(cached_urls)
+    for c in cached_good:
+        if c.get("source_key"):
+            source_by_url.setdefault(c["url"], c["source_key"])
+
+    sampled = sample_routes(filtered_routes, max_probe=max_probe, per_source=per_source)
+    ordered_pairs: list[tuple[str, str]] = [(u, "") for u in cached_urls]
+    seen_u = set(cached_urls)
+    for u, _k, e in sampled:
+        if u not in seen_u:
+            seen_u.add(u)
+            ordered_pairs.append((u, e))
+    uniq = ordered_pairs
+
+    # 2. 分批测速 + 凑够 max_keep 条快线立即早停
+    results: list[dict] = []
+    ok_urls: set[str] = set()
+    tested_urls: list[str] = []
+    fast_verified = 0
+    batch_size = max(1, min(workers, max_keep * 3, 10))
+    deadline = time.monotonic() + channel_timeout
+
+    for start in range(0, len(uniq), batch_size):
+        if time.monotonic() >= deadline:
+            break
+        batch = uniq[start:start + batch_size]
+        rem_timeout = max(4.0, deadline - time.monotonic())
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(batch)))
         try:
-            for fut in concurrent.futures.as_completed(futures, timeout=channel_timeout):
-                try:
-                    r = fut.result()
-                except Exception:
-                    continue
-                if r:
-                    results.append(r)
-        except concurrent.futures.TimeoutError:
-            pass
-    finally:
-        ex.shutdown(wait=False, cancel_futures=True)
-    if not results:
-        return None
+            futures = {
+                ex.submit(probe_route, u, e, 8, 6, max_latency_ms, host_tracker): u
+                for u, e in batch
+            }
+            tested_urls.extend(u for u, _e in batch)
+            try:
+                for fut in concurrent.futures.as_completed(futures, timeout=rem_timeout):
+                    try:
+                        r = fut.result()
+                    except Exception:
+                        continue
+                    if r:
+                        r["source_key"] = source_by_url.get(r["url"], "")
+                        results.append(r)
+                        if r["status"] in ("verified", "sniffed"):
+                            ok_urls.add(r["url"])
+                            if r["status"] == "verified" and r["latency_ms"] <= early_stop_latency_ms:
+                                fast_verified += 1
+                            if registry is not None:
+                                registry.record_route_ok(
+                                    norm, r["url"],
+                                    source_key=r["source_key"],
+                                    latency_ms=r["latency_ms"],
+                                    res_tier=r["res_tier"],
+                                    res_label=r["res_label"],
+                                    official_cdn=bool(r.get("official_cdn")),
+                                )
+            except concurrent.futures.TimeoutError:
+                pass
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+
+        if fast_verified >= max_keep:
+            break
+
+    # 回写本轮测失败的历史好线路（自动进入 grace 宽容期，连败 N 次标 dead）
+    if registry is not None:
+        for u in tested_urls:
+            if u in cached_set and u not in ok_urls:
+                registry.record_route_fail(
+                    norm, u,
+                    source_key=source_by_url.get(u, ""),
+                    max_consec_fails=route_max_consec_fails,
+                    dead_skip_days=dead_skip_days,
+                )
 
     verified = [r for r in results if r["status"] in ("verified", "sniffed")]
     if not verified:
-        cands = [r for r in results if r["status"] in ("candidate", "relay")]
-        if norm in prev_included and cands:
-            print(f"    [{norm}] 本轮无实测可播线路，沿用上轮收录（候选线路）")
-            results = cands
+        # 优先使用宽容期内上轮已实测通过的线路防晚高峰雪崩
+        grace_fallbacks = [
+            {
+                "url": c["url"],
+                "latency_ms": int(c.get("latency_ms") or 9999),
+                "res_tier": int(c.get("res_tier") or RES_TIER["720"]),
+                "res_label": c.get("res_label") or "720p",
+                "status": "candidate",
+                "official_cdn": bool(c.get("official_cdn")),
+                "fingerprint": "",
+                "source_key": c.get("source_key") or "",
+            }
+            for c in cached_good
+            if c["url"] in tested_urls and not (registry is not None and registry.is_banned_or_dead(norm, c["url"]))
+        ]
+        if grace_fallbacks:
+            print(f"    [{norm}] 本轮无实测可播线路，保留 {len(grace_fallbacks)} 条宽容期历史已验证线路")
+            results = grace_fallbacks
         else:
-            print(f"    [{norm}] 无实测可播线路（仅候选/推测），不收录")
-            return None
+            cands = [r for r in results if r["status"] in ("candidate", "relay")]
+            if norm in prev_included and cands:
+                print(f"    [{norm}] 本轮无实测可播线路，沿用上轮收录（候选线路）")
+                results = cands
+            else:
+                print(f"    [{norm}] 无实测可播线路（仅候选/推测），不收录")
+                return None
+
+    if not results:
+        return None
 
     def sort_key(r: dict) -> tuple:
         # verified 直连最优先；官方国内 CDN 优先于中转 IP；>3s 高延迟降权；sniffed 其次；candidate 最后
@@ -1066,11 +1292,28 @@ def order_channels(
     return sorted(built, key=_key)
 
 
+def build_channel_logo_url(channel_name: str) -> str:
+    """生成高可用频道 PNG 台标 URL（替换已 404 的 logo.wyfc.qzz.io）。"""
+    raw = str(channel_name or "").strip()
+    upper = raw.upper()
+    if upper in ("CCTV5P", "CCTV5+", "CCTV-5+"):
+        logo_key = "CCTV5+"
+    elif upper in ("CCTV4K", "CCTV-4K"):
+        logo_key = "CCTV4K"
+    elif upper.startswith("CCTV-"):
+        logo_key = "CCTV" + upper[5:]
+    elif upper.startswith("CCTV"):
+        logo_key = upper
+    else:
+        logo_key = raw
+    return f"https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/{urllib.parse.quote(logo_key, safe='')}.png"
+
+
 def render_m3u(channels: list[dict], epg_url: str) -> str:
     """输出标准 M3U：每条备用流均重复 #EXTINF，确保所有标准播放器都能识别备用线路。"""
     lines = [f'#EXTM3U x-tvg-url="{epg_url}"']
     for ch in channels:
-        logo = f"https://logo.wyfc.qzz.io/{ch['logo_name']}.png"
+        logo = build_channel_logo_url(ch["channel"])
         attr = (
             f'#EXTINF:-1 tvg-name="{ch["channel"]}" tvg-logo="{logo}" '
             f'group-title="{ch["group"]}",{ch["channel"]}'
@@ -1089,6 +1332,11 @@ def main() -> None:
     p.add_argument("--output", default=str(PONYO_ROOT / "subscription" / "aggregated-live.m3u"))
     p.add_argument("--report", default=str(REPORT_DIR / "live-aggregate-report.json"))
     p.add_argument("--channels-file", default=None)
+    p.add_argument("--plan", default=str(CONFIG_DIR / "live_channel_plan.json"))
+    p.add_argument("--registry-db", default=str(DEFAULT_REGISTRY_DB))
+    p.add_argument("--no-registry", action="store_true")
+    p.add_argument("--publish-now", action="store_true", help="通过上线闸门后立即推送 GitHub 并刷新 CDN")
+    p.add_argument("--force-publish", action="store_true", help="跳过数量骤降保护（谨慎使用）")
     p.add_argument("--max-keep", type=int, default=3)
     p.add_argument("--workers", type=int, default=12)
     p.add_argument("--max-probe", type=int, default=40,
@@ -1105,24 +1353,67 @@ def main() -> None:
     args = p.parse_args()
 
     t0 = time.time()
-    targets = (
-        json.loads(Path(args.channels_file).read_text(encoding="utf-8"))
-        if args.channels_file
-        else DEFAULT_CHANNELS
-    )
-    target_set = {_normalize_channel_name(c) for c in targets}
+    if args.channels_file:
+        targets = json.loads(Path(args.channels_file).read_text(encoding="utf-8"))
+        tier_rules: dict[str, dict] = {}
+        gates = {
+            "min_channels": 25, "max_drop_ratio": 0.35, "grace_hours": 36,
+            "dead_skip_days": 7, "source_max_fetch_fails": 3,
+            "source_max_zero_yield": 5, "route_max_consec_fails": 3,
+            "early_stop_latency_ms": 3000,
+        }
+    else:
+        targets, tier_rules, gates = load_channel_plan(args.plan)
+    target_set = {_normalize_channel_name(c) for c in targets if _normalize_channel_name(c)}
 
+    registry = None if args.no_registry else LiveRegistry(args.registry_db)
     print("=== 收集候选源线路 ===")
-    sources = load_configured_live_candidates()
-    # 追加内置补充源（iptv-org 等公开列表）
-    sources.extend(EXTRA_SOURCES)
-    # 追加点播挖掘出的新直播源(线路级, 参与每频道前3优选)
-    if args.extra_sources:
-        sources.extend(load_vod_sources(args.extra_sources, args.min_china))
-    pool = collect_routes(sources)
-    print(f"线路池: {len(pool)} 个去重频道")
+    sources: list[dict] = []
+    if registry is not None:
+        # 首次或补充内置/配置种子
+        for src in load_configured_live_candidates():
+            u = str(src.get("url") or "").strip()
+            if u:
+                registry.upsert_source(
+                    canonical_url=_real_url(u), url=u,
+                    key=str(src.get("key") or "cfg"), name=str(src.get("name") or u),
+                    origin="configured", pinned=True,
+                )
+        for src in EXTRA_SOURCES:
+            u = str(src.get("url") or "").strip()
+            if u:
+                registry.upsert_source(
+                    canonical_url=_real_url(u), url=u,
+                    key=str(src.get("key") or "extra"), name=str(src.get("name") or u),
+                    origin="builtin", pinned=False,
+                )
+        if args.extra_sources:
+            for src in load_vod_sources(args.extra_sources, args.min_china):
+                u = str(src.get("url") or "").strip()
+                if u:
+                    registry.upsert_source(
+                        canonical_url=_real_url(u), url=u,
+                        key=str(src.get("key") or "vod"), name=str(src.get("name") or u),
+                        origin="vod_mined", pinned=False,
+                    )
+        sources = registry.list_active_sources()
+        print(f"[registry] 活跃上游源: {len(sources)} 个")
+    else:
+        sources = load_configured_live_candidates()
+        sources.extend(EXTRA_SOURCES)
+        if args.extra_sources:
+            sources.extend(load_vod_sources(args.extra_sources, args.min_china))
 
-    print(f"\n=== 测速 {len(target_set)} 个目标频道 ===")
+    pool = collect_routes(
+        sources,
+        target_set=target_set,
+        registry=registry,
+        min_target_routes=5,
+        max_fetch_fails=int(gates["source_max_fetch_fails"]),
+    )
+    print(f"目标线路池: {len(pool)}/{len(target_set)} 个目标频道")
+
+    print(f"\n=== 测速 {len(target_set)} 个目标频道（凑够即早停） ===")
     built = []
     # 上轮已收录频道（防测速波动抖动：本轮无实测线路但上轮有 -> 候选线路仍保留）
     prev_included: set[str] = set()
@@ -1137,19 +1428,37 @@ def main() -> None:
 
     # 全局内容指纹表 {指纹: 首个占用频道名}, 用于跨频道串台识别
     global_fp: dict = {}
-    host_tracker = HostFailTracker(threshold=3)
-    for i, norm in enumerate(sorted(target_set), 1):
-        routes = pool.get(norm)
-        if not routes:
+    host_tracker = HostFailTracker(threshold=6)
+    source_yield: dict[str, int] = {}
+    canonical_by_key = {str(s.get("key")): (s.get("canonical_url") or _real_url(str(s.get("url", "")))) for s in sources}
+    for i, norm in enumerate(targets, 1):
+        norm = _normalize_channel_name(norm)
+        if not norm:
+            continue
+        routes = pool.get(norm) or []
+        cached_check = registry.get_cached_good_routes(norm, grace_hours=int(gates["grace_hours"])) if registry is not None else []
+        if not routes and not cached_check:
             print(f"  [{i}/{len(target_set)}] {norm}: 无线路")
             continue
-        ch = build_channel(norm, routes, args.max_keep, args.workers,
-                           max_probe=args.max_probe, per_source=args.per_source,
+        t_rule = tier_rules.get(norm) or {}
+        ch_max_keep = int(t_rule.get("max_keep", args.max_keep))
+        ch_max_probe = int(t_rule.get("max_probe", args.max_probe))
+        ch = build_channel(norm, routes, ch_max_keep, args.workers,
+                           max_probe=ch_max_probe, per_source=args.per_source,
                            global_fp=global_fp, prev_included=prev_included,
                            max_latency_ms=args.max_latency_ms,
-                           host_tracker=host_tracker)
+                           host_tracker=host_tracker,
+                           registry=registry,
+                           early_stop_latency_ms=int(gates["early_stop_latency_ms"]),
+                           grace_hours=int(gates["grace_hours"]),
+                           route_max_consec_fails=int(gates["route_max_consec_fails"]),
+                           dead_skip_days=int(gates["dead_skip_days"]))
         if ch:
             built.append(ch)
+            for rt in ch.get("routes") or []:
+                sk = str(rt.get("source_key") or "")
+                if sk and rt.get("status") in ("verified", "sniffed"):
+                    source_yield[sk] = source_yield.get(sk, 0) + 1
             status_mark = "V" if ch["best_status"] == "verified" else "~"
             print(
                 f"  [{i}/{len(target_set)}] {norm}: {ch['playable']}/{ch['tested']} 可用 "
@@ -1159,17 +1468,42 @@ def main() -> None:
         else:
             print(f"  [{i}/{len(target_set)}] {norm}: 全部不可用")
 
-    built = order_channels(built)
+    # 回写上游源产出统计，连续 5 轮零产出自动退役
+    if registry is not None:
+        for sk, cu in canonical_by_key.items():
+            if cu:
+                registry.record_yield_result(
+                    cu,
+                    verified_count=source_yield.get(sk, 0),
+                    max_zero_yield=int(gates["source_max_zero_yield"]),
+                )
 
+    built = order_channels(built, default_channels=targets)
+    gate_ok, gate_reason = check_publish_gate(
+        built,
+        out_path,
+        min_channels=int(gates["min_channels"]),
+        max_drop_ratio=float(gates["max_drop_ratio"]),
+        force=args.force_publish,
+    )
     m3u_text = render_m3u(built, args.epg)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(m3u_text, encoding="utf-8")
+    published = False
+    if gate_ok:
+        _atomic_write_text(out_path, m3u_text)
+        published = True
+        if args.publish_now:
+            _publish_m3u_to_cdn(out_path)
+    else:
+        print(f"WARN: 上线闸门未通过 ({gate_reason})，保留线上现有 {out_path}")
 
     report = {
         "generated_at": _now(),
         "elapsed_s": round(time.time() - t0, 1),
         "target_channels": len(target_set),
         "built_channels": len(built),
+        "published": published,
+        "gate_reason": gate_reason,
+        "registry_summary": registry.summary() if registry is not None else None,
         "channels": built,
         "missing": sorted(target_set - {c["channel"] for c in built}),
     }
@@ -1177,7 +1511,7 @@ def main() -> None:
     Path(args.report).write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print(f"\n完成: {len(built)}/{len(target_set)} 频道, 耗时 {report['elapsed_s']}s")
+    print(f"\n完成: {len(built)}/{len(target_set)} 频道, 闸门={gate_reason}, published={published}, 耗时 {report['elapsed_s']}s")
     print(f"m3u: {out_path} ({len(m3u_text)}B), 报告: {args.report}")
 
 

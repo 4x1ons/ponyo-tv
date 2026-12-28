@@ -1,26 +1,26 @@
 {
-  "version_code": 202612284,
-  "version_name": "Ponyo-20261228-jx3.2.0",
-  "apk_url": "https://api.ponyo.fun/releases/PonyoTV-3.2.0-20261228-java-release.apk",
-  "backup_apk_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.0/PonyoTV-3.2.0-20261228-java-release.apk",
-  "sha256": "8251fdc165a5b805c7a6cd0a8eed6c2a08f37dd077fa15821dd04af9c2ab21b9",
+  "version_code": 202612285,
+  "version_name": "Ponyo-20261228-jx3.2.1",
+  "apk_url": "https://api.ponyo.fun/releases/PonyoTV-3.2.1-20261228-java-release.apk",
+  "backup_apk_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.1/PonyoTV-3.2.1-20261228-java-release.apk",
+  "sha256": "5176d9865032886a8f2a4934b0f975e8943809dff2e51a117e347bdbee4b2926",
   "apk_urls": {
     "arm64-v8a": {
-      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.0-20261228-java64-release.apk",
-      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.0/PonyoTV-3.2.0-20261228-java64-release.apk",
-      "sha256": "89a454714c71f68e4a95d2cf2bdb9ac52425a34b9159c2af8ed3ce725eca18c8"
+      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.1-20261228-java64-release.apk",
+      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.1/PonyoTV-3.2.1-20261228-java64-release.apk",
+      "sha256": "d05126d5421a7758e786f70d22079cb23e5499154cebce970fee68f677d00391"
     },
     "armeabi-v7a": {
-      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.0-20261228-java32-release.apk",
-      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.0/PonyoTV-3.2.0-20261228-java32-release.apk",
-      "sha256": "a913fc763b83115ccc156983bf6d7ec61f193f329c54892383b0522dd59fe18e"
+      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.1-20261228-java32-release.apk",
+      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.1/PonyoTV-3.2.1-20261228-java32-release.apk",
+      "sha256": "a523cf2270f0dd4f81592a55187151932a406fdd06257e7d60744371ada4f294"
     },
     "universal": {
-      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.0-20261228-java-release.apk",
-      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.0/PonyoTV-3.2.0-20261228-java-release.apk",
-      "sha256": "8251fdc165a5b805c7a6cd0a8eed6c2a08f37dd077fa15821dd04af9c2ab21b9"
+      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.1-20261228-java-release.apk",
+      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.1/PonyoTV-3.2.1-20261228-java-release.apk",
+      "sha256": "5176d9865032886a8f2a4934b0f975e8943809dff2e51a117e347bdbee4b2926"
     }
   },
-  "notes": "1. 工具链升级至 AGP 8.5.2 + Gradle 8.7 + Chaquopy 15.0.1，全 4 模块完成 namespace 迁移并升级 compileSdk 34（维持 targetSdk 33 保证第三方库广播兼容）\n2. 播放器内核全面升级至 AndroidX Media3 1.4.1（改进缓冲与低内存回退机制，增强 HLS/DASH 直播稳定性）\n3. 适配非常量 R.id（DetailActivity switch 迁移至 if/else）\n4. 服务端儿童源日更自动注入默认环境变量，drpy2 资源校验加入 Keep-Alive 与主机级熔断器",
+  "notes": "1. 首页顶栏重构：全新透明精裁人物 Logo，顶栏元素像素级光学单轴对齐（0.0~0.5px），多分类支持动态左右边缘淡入与 240ms 共享珊瑚红横线平滑滑移\n2. 首页海报与 Hero 清晰度升级：取消未聚焦 0.78f 发灰压暗、1.5x 超采样解码与硬件圆角裁剪\n3. 修复设置页左侧主菜单方向键选中不自动切换右侧分组 Bug\n4. 直播换台底栏重构（方案 B+C）：右上角无框悬浮高清真图台标（自动切换高可用 PNG CDN、404 自动隐藏零重复），左下角融合「频道名 | 当前节目名」并全线精简字号\n5. 服务端上线四段式直播自动化闭环（分层频道清单 + SQLite 路线注册表 + 三通道发现 + 四道防雪崩闸门即时下发）",
   "force": false
 }

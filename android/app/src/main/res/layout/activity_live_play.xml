@@ -490,7 +490,48 @@
 			android:visibility="gone" />
 	</LinearLayout>
 
-	<!--频道信息底条：严格对齐原型 p07_live_banner.png（左下垂直叠排 + 短珊瑚进度条 + 右下小人）-->
+	<!-- Scheme B: borderless top-right floating channel PNG logo with radial soft glow, synced with ll_epg visibility -->
+	<FrameLayout
+		android:id="@+id/live_logo_badge_container"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_gravity="end|top"
+		android:layout_marginTop="@dimen/vs_44"
+		android:layout_marginEnd="@dimen/vs_36"
+		android:background="@drawable/bg_live_logo_radial_glow"
+		android:clickable="false"
+		android:focusable="false"
+		android:paddingStart="@dimen/vs_16"
+		android:paddingTop="@dimen/vs_8"
+		android:paddingEnd="@dimen/vs_8"
+		android:paddingBottom="@dimen/vs_8"
+		android:visibility="gone">
+
+		<ImageView
+			android:id="@+id/img_live_icon"
+			android:layout_width="wrap_content"
+			android:layout_height="@dimen/vs_38"
+			android:adjustViewBounds="true"
+			android:contentDescription="@null"
+			android:maxWidth="@dimen/vs_140"
+			android:scaleType="fitEnd"
+			android:visibility="visible" />
+
+		<FrameLayout
+			android:id="@+id/live_icon_null_bg"
+			android:layout_width="0dp"
+			android:layout_height="0dp"
+			android:visibility="gone">
+
+			<TextView
+				android:id="@+id/live_icon_null_text"
+				android:layout_width="0dp"
+				android:layout_height="0dp"
+				android:visibility="gone" />
+		</FrameLayout>
+	</FrameLayout>
+
+	<!--频道信息底条：方案 B + C 融合（精简字号 + 频道名 | 当前节目 + 右上无框台标）-->
 	<RelativeLayout
 		android:id="@+id/ll_epg"
 		android:layout_width="match_parent"
@@ -511,7 +552,7 @@
 			android:gravity="start"
 			android:orientation="vertical">
 
-			<!-- Row 1: [● LIVE] + source badge -->
+			<!-- Row 1: [● LIVE] + source badge (compact) -->
 			<LinearLayout
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -522,15 +563,15 @@
 				<TextView
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:layout_marginEnd="@dimen/vs_10"
+					android:layout_marginEnd="@dimen/vs_8"
 					android:background="@drawable/bg_cinema_live_pill"
-					android:paddingLeft="9dp"
+					android:paddingLeft="8dp"
 					android:paddingTop="2dp"
-					android:paddingRight="9dp"
+					android:paddingRight="8dp"
 					android:paddingBottom="2dp"
 					android:text="● LIVE"
 					android:textColor="@color/md3_primary"
-					android:textSize="@dimen/ts_12"
+					android:textSize="@dimen/ts_11"
 					android:textStyle="bold" />
 
 				<TextView
@@ -539,10 +580,10 @@
 					android:layout_height="wrap_content"
 					android:text="聚合直播"
 					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_14" />
+					android:textSize="@dimen/ts_12" />
 			</LinearLayout>
 
-			<!-- Row 2: Gold channel number + Bold Channel Name -->
+			<!-- Row 2: Gold channel number + refined Channel Name | Current Program Title (Scheme C fusion) -->
 			<LinearLayout
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -554,11 +595,12 @@
 					android:id="@+id/tv_channel_bottom_number"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:layout_marginEnd="@dimen/vs_10"
+					android:layout_marginEnd="@dimen/vs_8"
+					android:includeFontPadding="false"
 					android:singleLine="true"
 					android:text="01"
 					android:textColor="@color/ponyo_gold"
-					android:textSize="@dimen/ts_20"
+					android:textSize="@dimen/ts_16"
 					android:textStyle="bold" />
 
 				<com.github.tvbox.osc.ui.tv.widget.MarqueeTextView
@@ -567,15 +609,39 @@
 					android:layout_height="wrap_content"
 					android:ellipsize="marquee"
 					android:gravity="start|center_vertical"
-					android:maxWidth="@dimen/vs_420"
+					android:includeFontPadding="false"
+					android:maxWidth="@dimen/vs_260"
 					android:singleLine="true"
 					android:text="CCTV 高清"
 					android:textColor="@color/md3_video_control_text"
-					android:textSize="@dimen/ts_34"
+					android:textSize="@dimen/ts_22"
 					android:textStyle="bold" />
+
+				<View
+					android:id="@+id/v_live_prog_divider"
+					android:layout_width="1dp"
+					android:layout_height="@dimen/vs_18"
+					android:layout_marginStart="@dimen/vs_12"
+					android:layout_marginEnd="@dimen/vs_12"
+					android:background="#4DFFFFFF"
+					android:visibility="gone" />
+
+				<TextView
+					android:id="@+id/tv_banner_current_program"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:ellipsize="end"
+					android:gravity="start|center_vertical"
+					android:includeFontPadding="false"
+					android:maxWidth="@dimen/vs_420"
+					android:singleLine="true"
+					android:textColor="#EEFFFFFF"
+					android:textSize="@dimen/ts_18"
+					android:textStyle="bold"
+					android:visibility="gone" />
 			</LinearLayout>
 
-			<!-- Row 3: Compact EPG line (Current · Next) -->
+			<!-- Row 3: Compact EPG time & next program (zero duplication with Row 2) -->
 			<LinearLayout
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -588,15 +654,15 @@
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:textColor="@color/md3_video_control_text"
-					android:textSize="@dimen/ts_14" />
+					android:textSize="@dimen/ts_13" />
 
 				<com.github.tvbox.osc.ui.tv.widget.MarqueeTextView
 					android:id="@+id/tv_current_program_time"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:singleLine="true"
-					android:textColor="@color/md3_video_control_text"
-					android:textSize="@dimen/ts_14" />
+					android:textColor="#CCFFFFFF"
+					android:textSize="@dimen/ts_13" />
 
 				<com.github.tvbox.osc.ui.tv.widget.MarqueeTextView
 					android:id="@+id/tv_current_program_name"
@@ -606,32 +672,35 @@
 					android:ellipsize="end"
 					android:maxWidth="@dimen/vs_280"
 					android:singleLine="true"
-					android:textColor="@color/md3_video_control_text"
-					android:textSize="@dimen/ts_14" />
+					android:textColor="#CCFFFFFF"
+					android:textSize="@dimen/ts_13"
+					android:visibility="gone" />
 
 				<TextView
+					android:id="@+id/tv_epg_dot_sep"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
+					android:layout_marginStart="8dp"
 					android:layout_marginEnd="6dp"
 					android:text="·"
 					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_14" />
+					android:textSize="@dimen/ts_13"
+					android:visibility="gone" />
 
 				<TextView
 					android:id="@+id/tv_next_program"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_14" />
+					android:textSize="@dimen/ts_13" />
 
 				<com.github.tvbox.osc.ui.tv.widget.MarqueeTextView
 					android:id="@+id/tv_next_program_time"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:singleLine="true"
-					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_14" />
+					android:textColor="#99FFFFFF"
+					android:textSize="@dimen/ts_13" />
 
 				<com.github.tvbox.osc.ui.tv.widget.MarqueeTextView
 					android:id="@+id/tv_next_program_name"
@@ -641,29 +710,19 @@
 					android:ellipsize="end"
 					android:maxWidth="@dimen/vs_260"
 					android:singleLine="true"
-					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_14" />
+					android:textColor="#99FFFFFF"
+					android:textSize="@dimen/ts_13" />
 			</LinearLayout>
 
-			<!-- Row 4: Short coral progress hairline (matches p07_live_banner.png w-72) -->
+			<!-- Row 4: Short coral progress hairline -->
 			<View
 				android:id="@+id/view_line"
-				android:layout_width="@dimen/vs_280"
+				android:layout_width="@dimen/vs_240"
 				android:layout_height="3dp"
 				android:background="@drawable/state_rail_primary" />
-
-			<!-- Hidden legacy icon views kept strictly for compatibility -->
-			<FrameLayout
-				android:layout_width="0dp"
-				android:layout_height="0dp"
-				android:visibility="gone">
-				<FrameLayout android:id="@+id/live_icon_null_bg" android:layout_width="0dp" android:layout_height="0dp" />
-				<TextView android:id="@+id/live_icon_null_text" android:layout_width="0dp" android:layout_height="0dp" />
-				<ImageView android:id="@+id/img_live_icon" android:layout_width="0dp" android:layout_height="0dp" />
-			</FrameLayout>
 		</LinearLayout>
 
-		<!-- Bottom-right concise tips + Ponyo mascot -->
+		<!-- Bottom-right concise tips + Ponyo mascot (refined size) -->
 		<LinearLayout
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
@@ -675,7 +734,7 @@
 			<LinearLayout
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_marginEnd="@dimen/vs_12"
+				android:layout_marginEnd="@dimen/vs_10"
 				android:gravity="end"
 				android:orientation="vertical">
 
@@ -685,7 +744,7 @@
 					android:layout_height="wrap_content"
 					android:text="短按 OK 频道与切源"
 					android:textColor="@color/md3_on_surface"
-					android:textSize="@dimen/ts_13" />
+					android:textSize="@dimen/ts_12" />
 
 				<TextView
 					android:layout_width="wrap_content"
@@ -693,12 +752,12 @@
 					android:layout_marginTop="2dp"
 					android:text="长按 OK / 菜单 直播设置"
 					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_12" />
+					android:textSize="@dimen/ts_11" />
 			</LinearLayout>
 
 			<com.github.tvbox.osc.ui.tv.widget.PonyoTopBarView
-				android:layout_width="@dimen/vs_42"
-				android:layout_height="@dimen/vs_46"
+				android:layout_width="@dimen/vs_36"
+				android:layout_height="@dimen/vs_40"
 				android:clickable="false"
 				android:focusable="false"
 				android:importantForAccessibility="no" />

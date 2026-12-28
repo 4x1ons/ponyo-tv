@@ -265,9 +265,16 @@ public class LivePlayActivity extends BaseActivity {
     private static int shiyi_time_c;//时移时间差值
     public static String playUrl;
     //kenson
+    private View liveLogoBadgeContainer;
+    private View vLiveProgDivider;
+    private TextView tvBannerCurrentProgram;
+    private View tvEpgDotSep;
     private ImageView imgLiveIcon;
     private FrameLayout liveIconNullBg;
     private TextView liveIconNullText;
+    private String lastLoadedLogoChannel = "";
+    private boolean hasLoadedChannelLogo = false;
+    private com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> activeLogoTarget;
     SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd");
     private View backcontroller;
     private CountDownTimer countDownTimer3;
@@ -385,12 +392,13 @@ public class LivePlayActivity extends BaseActivity {
 
         mRightEpgList = (TvRecyclerView) findViewById(R.id.lv_epg);
         //EPG频道名称
+        liveLogoBadgeContainer = findViewById(R.id.live_logo_badge_container);
+        vLiveProgDivider = findViewById(R.id.v_live_prog_divider);
+        tvBannerCurrentProgram = findViewById(R.id.tv_banner_current_program);
+        tvEpgDotSep = findViewById(R.id.tv_epg_dot_sep);
         imgLiveIcon = findViewById(R.id.img_live_icon);
         liveIconNullBg = findViewById(R.id.live_icon_null_bg);
         liveIconNullText = findViewById(R.id.live_icon_null_text);
-        imgLiveIcon.setVisibility(View.GONE);
-        liveIconNullText.setVisibility(View.GONE);
-        liveIconNullBg.setVisibility(View.GONE);
 
         sBar = (SeekBar) findViewById(R.id.pb_progressbar);
         tv_currentpos = (TextView) findViewById(R.id.tv_currentpos);
@@ -404,10 +412,11 @@ public class LivePlayActivity extends BaseActivity {
         if(show){
             backcontroller.setVisibility(View.VISIBLE);
             ll_epg.setVisibility(View.GONE);
-
+            syncTopRightLogoVisibility();
         }else{
             backcontroller.setVisibility(View.GONE);
             ll_epg.setVisibility(View.VISIBLE);
+            syncTopRightLogoVisibility();
         }
 
 
@@ -1096,6 +1105,25 @@ public class LivePlayActivity extends BaseActivity {
         return epgInfo;
     }
 
+    public static String extractBannerProgramTitle(String rawTitle) {
+        if (rawTitle == null) return "";
+        String clean = rawTitle.replace("--免费使用", "").trim();
+        if (clean.isEmpty()) return "";
+        if ("正在获取节目单...".equals(clean)
+                || "精彩节目-暂无节目预告信息".equals(clean)
+                || "暂无信息".equals(clean)
+                || "暂无节目".equals(clean)) {
+            return "";
+        }
+        return clean;
+    }
+
+    private void syncTopRightLogoVisibility() {
+        if (liveLogoBadgeContainer == null) return;
+        boolean bannerShowing = ll_epg != null && ll_epg.getVisibility() == View.VISIBLE;
+        liveLogoBadgeContainer.setVisibility((bannerShowing && hasLoadedChannelLogo) ? View.VISIBLE : View.GONE);
+    }
+
     @SuppressLint("SetTextI18n")
     private void showBottomEpg() {
         if (isSHIYI){
@@ -1106,10 +1134,17 @@ public class LivePlayActivity extends BaseActivity {
             tv_channelnum.setText("" + channel_Name.getChannelNum());
             TextView tv_current_program_name = findViewById(R.id.tv_current_program_name);
             TextView tv_next_program_name = findViewById(R.id.tv_next_program_name);
-            tip_epg1.setText("暂无信息");
+            tip_epg1.setText("正在获取节目单...");
             tv_current_program_name.setText("");
-            tip_epg2.setText("开源测试软件");
+            tv_current_program_name.setVisibility(View.GONE);
+            tip_epg2.setText("");
             tv_next_program_name.setText("");
+            if (vLiveProgDivider != null) vLiveProgDivider.setVisibility(View.GONE);
+            if (tvBannerCurrentProgram != null) {
+                tvBannerCurrentProgram.setText("");
+                tvBannerCurrentProgram.setVisibility(View.GONE);
+            }
+            if (tvEpgDotSep != null) tvEpgDotSep.setVisibility(View.GONE);
             String savedEpgKey = channel_Name.getChannelName() + "_" + Objects.requireNonNull(liveEpgDateAdapter.getItem(liveEpgDateAdapter.getSelectedIndex())).getDatePresented();
 
             if (hsEpg.containsKey(savedEpgKey)) {
@@ -1121,12 +1156,24 @@ public class LivePlayActivity extends BaseActivity {
                     while (size >= 0) {
                         if (date.after((arrayList.get(size)).startdateTime) & date.before((arrayList.get(size)).enddateTime)) {
                             tip_epg1.setText((arrayList.get(size)).start + "-" + (arrayList.get(size)).end);
-                            tv_current_program_name.setText((arrayList.get(size)).title);
+                            String rawCurrent = (arrayList.get(size)).title;
+                            String heroProg = extractBannerProgramTitle(rawCurrent);
+                            if (!heroProg.isEmpty() && tvBannerCurrentProgram != null && vLiveProgDivider != null) {
+                                tvBannerCurrentProgram.setText(heroProg);
+                                tvBannerCurrentProgram.setVisibility(View.VISIBLE);
+                                vLiveProgDivider.setVisibility(View.VISIBLE);
+                                tv_current_program_name.setText("");
+                                tv_current_program_name.setVisibility(View.GONE);
+                            } else {
+                                tv_current_program_name.setText(rawCurrent == null ? "" : rawCurrent);
+                                tv_current_program_name.setVisibility(TextUtils.isEmpty(rawCurrent) ? View.GONE : View.VISIBLE);
+                            }
                             if (size != arrayList.size() - 1) {
                                 tip_epg2.setText((arrayList.get(size + 1)).start + "-" + (arrayList.get(size + 1)).end);
-                                tv_next_program_name.setText((arrayList.get(size + 1)).title);
+                                String nextClean = extractBannerProgramTitle((arrayList.get(size + 1)).title);
+                                tv_next_program_name.setText(nextClean.isEmpty() ? (arrayList.get(size + 1)).title : nextClean);
                             } else {
-                                tip_epg2.setText((arrayList.get(size)).end+"-23:59");
+                                tip_epg2.setText((arrayList.get(size)).end + "-23:59");
                                 tv_next_program_name.setText("精彩节目-暂无节目预告信息");
                             }
                             hasInfo=true;
@@ -1138,8 +1185,14 @@ public class LivePlayActivity extends BaseActivity {
                     if(!hasInfo){
                         tip_epg1.setText("00:00-"+(arrayList.get(0)).start);
                         tv_current_program_name.setText("精彩节目-暂无节目预告信息");
+                        tv_current_program_name.setVisibility(View.VISIBLE);
                         tip_epg2.setText((arrayList.get(0)).start + "-" + (arrayList.get(0)).end);
-                        tv_next_program_name.setText((arrayList.get(0)).title);
+                        String firstNextClean = extractBannerProgramTitle((arrayList.get(0)).title);
+                        tv_next_program_name.setText(firstNextClean.isEmpty() ? (arrayList.get(0)).title : firstNextClean);
+                    }
+                    if (tvEpgDotSep != null) {
+                        boolean hasNext = !TextUtils.isEmpty(tip_epg2.getText()) || !TextUtils.isEmpty(tv_next_program_name.getText());
+                        tvEpgDotSep.setVisibility(hasNext ? View.VISIBLE : View.GONE);
                     }
                 }
                 epgListAdapter.CanBack(currentLiveChannelItem.getinclude_back());
@@ -1152,29 +1205,26 @@ public class LivePlayActivity extends BaseActivity {
             if (countDownTimer != null) {
                 countDownTimer.cancel();
             }
-            if(!tip_epg1.getText().equals("暂无信息")){
-                if (tvRightSettingLayout == null || tvRightSettingLayout.getVisibility() != View.VISIBLE) {
-                    ll_right_top_loading.setVisibility(View.VISIBLE);
-                }
-                if (mChannelSwitchIndicator != null) mChannelSwitchIndicator.hide();
-                if (iv_circle_bg != null) iv_circle_bg.setVisibility(View.GONE);
-                ll_epg.setVisibility(View.VISIBLE);
-                countDownTimer = new CountDownTimer(postTimeout, 1000) {//底部epg隐藏时间设定
-                    public void onTick(long j) {
-                    }
-                    public void onFinish() {
-                        mChannelSwitchIndicator.hide();
-                        ll_right_top_loading.setVisibility(View.GONE);
-                        ll_right_top_huikan.setVisibility(View.GONE);
-                        ll_epg.setVisibility(View.GONE);
-                    }
-                };
-                countDownTimer.start();
-            }else {
-                ll_right_top_loading.setVisibility(View.GONE);
-                ll_right_top_huikan.setVisibility(View.GONE);
-                ll_epg.setVisibility(View.GONE);
+            if (tvRightSettingLayout == null || tvRightSettingLayout.getVisibility() != View.VISIBLE) {
+                ll_right_top_loading.setVisibility(View.VISIBLE);
             }
+            if (mChannelSwitchIndicator != null) mChannelSwitchIndicator.hide();
+            if (iv_circle_bg != null) iv_circle_bg.setVisibility(View.GONE);
+            // 换台 0ms 立即展示底栏与右上台标（如已加载），不等待异步 EPG 返回
+            ll_epg.setVisibility(View.VISIBLE);
+            syncTopRightLogoVisibility();
+            countDownTimer = new CountDownTimer(postTimeout, 1000) {//底部epg隐藏时间设定
+                public void onTick(long j) {
+                }
+                public void onFinish() {
+                    mChannelSwitchIndicator.hide();
+                    ll_right_top_loading.setVisibility(View.GONE);
+                    ll_right_top_huikan.setVisibility(View.GONE);
+                    ll_epg.setVisibility(View.GONE);
+                    syncTopRightLogoVisibility();
+                }
+            };
+            countDownTimer.start();
             if (channel_Name == null || channel_Name.getSourceNum() <= 0) {
                 ((TextView) findViewById(R.id.tv_source)).setText("1/1");
             } else {
@@ -1185,6 +1235,56 @@ public class LivePlayActivity extends BaseActivity {
         }
             tv_right_top_epg_name.setText(channel_Name.getChannelName());
         }
+    }
+
+    public static String resolveCanonicalLogoKey(String channelName) {
+        if (channelName == null) return "";
+        String clean = channelName.trim();
+        if (clean.isEmpty()) return "";
+        int sp = clean.indexOf(' ');
+        if (sp > 0) clean = clean.substring(0, sp).trim();
+        String upper = clean.toUpperCase(Locale.US);
+        if ("CCTV5P".equals(upper) || "CCTV5+".equals(upper) || "CCTV-5+".equals(upper)) {
+            return "CCTV5+";
+        }
+        if ("CCTV4K".equals(upper) || "CCTV-4K".equals(upper)) {
+            return "CCTV4K";
+        }
+        if (upper.startsWith("CCTV-")) {
+            clean = "CCTV" + upper.substring(5);
+            upper = clean;
+        } else if (upper.startsWith("CCTV")) {
+            clean = upper;
+        }
+        clean = clean.replaceAll("(?i)(高清|超清|HD|FHD)$", "").trim();
+        return clean;
+    }
+
+    private static String encodeLogoSegment(String value) {
+        try {
+            return URLEncoder.encode(value == null ? "" : value, "UTF-8").replace("+", "%20");
+        } catch (Throwable ignored) {
+            return value == null ? "" : value;
+        }
+    }
+
+    public static String resolvePrimaryLogoUrl(String channelName, String rawLogoUrl) {
+        if (rawLogoUrl != null && !rawLogoUrl.trim().isEmpty()) {
+            String trimmed = rawLogoUrl.trim();
+            if (!trimmed.contains("logo.wyfc.qzz.io")) {
+                return trimmed;
+            }
+        }
+        String key = resolveCanonicalLogoKey(channelName);
+        if (key.isEmpty()) return null;
+        return "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/" + encodeLogoSegment(key) + ".png";
+    }
+
+    public static String resolveFallbackLogoUrl(String channelName, String primaryUrl) {
+        String key = resolveCanonicalLogoKey(channelName);
+        if (key.isEmpty()) return null;
+        String url = "https://epg.112114.xyz/logo/" + encodeLogoSegment(key) + ".png";
+        return url.equals(primaryUrl) ? null : url;
     }
 
     private void updateCurrentChannelIcon() {
@@ -1208,7 +1308,49 @@ public class LivePlayActivity extends BaseActivity {
         } else if (!logoUrl.equals("false")) {
             iconUrl = logoUrl.replace("{name}", epgTagName);
         }
-        updateChannelIcon(channelName, iconUrl);
+        updateChannelIcon(channelName, resolvePrimaryLogoUrl(channelName, iconUrl));
+    }
+
+    public static String formatChannelBadgeLabel(String channelName) {
+        if (channelName == null) return "TV";
+        String clean = channelName.trim();
+        if (clean.isEmpty()) return "TV";
+        int sp = clean.indexOf(' ');
+        if (sp > 0) clean = clean.substring(0, sp);
+        if (clean.length() <= 6 && clean.toUpperCase(Locale.US).startsWith("CCTV")) {
+            return clean.toUpperCase(Locale.US);
+        }
+        return clean.length() > 4 ? clean.substring(0, 4) : clean;
+    }
+
+    private void prefetchAdjacentChannelLogos() {
+        try {
+            ArrayList<LiveChannelItem> group = getLiveChannels(currentChannelGroupIndex);
+            if (group == null || group.isEmpty()) return;
+            int[] offsets = {-1, 1, 2};
+            for (int off : offsets) {
+                int idx = currentLiveChannelIndex + off;
+                if (idx < 0 || idx >= group.size()) continue;
+                LiveChannelItem item = group.get(idx);
+                if (item == null || TextUtils.isEmpty(item.getChannelName())) continue;
+                String url = item.getChannelLogo();
+                if (TextUtils.isEmpty(url)) {
+                    String real = normalizeEpgChannelName(getFirstPartBeforeSpace(item.getChannelName()));
+                    String[] info = EpgUtil.getEpgInfo(real);
+                    if (info != null && !TextUtils.isEmpty(info[0])) {
+                        url = info[0];
+                    }
+                }
+                String resolved = resolvePrimaryLogoUrl(item.getChannelName(), url);
+                if (!TextUtils.isEmpty(resolved) && !isFinishing()) {
+                    com.bumptech.glide.Glide.with(getApplicationContext())
+                            .load(resolved)
+                            .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                            .preload();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     @SuppressLint("SetTextI18n")
@@ -1216,11 +1358,101 @@ public class LivePlayActivity extends BaseActivity {
         if (channel_Name == null || channel_Name.getChannelName() == null || !channel_Name.getChannelName().equals(channelName)) {
             return;
         }
-        // 底栏频道名已足够识别，台标与名称重复，统一隐藏
-        imgLiveIcon.setImageDrawable(null);
-        imgLiveIcon.setVisibility(View.GONE);
-        liveIconNullBg.setVisibility(View.GONE);
-        liveIconNullText.setVisibility(View.GONE);
+        if (imgLiveIcon == null) {
+            return;
+        }
+        // Scheme L1: NEVER render duplicate channel text fallback next to channel title.
+        if (liveIconNullBg != null) liveIconNullBg.setVisibility(View.GONE);
+        if (liveIconNullText != null) liveIconNullText.setVisibility(View.GONE);
+
+        final String targetName = channelName;
+        final String primaryUrl = resolvePrimaryLogoUrl(channelName, logoUrl);
+        final String fallbackUrl = resolveFallbackLogoUrl(channelName, primaryUrl);
+
+        if (activeLogoTarget != null) {
+            try {
+                com.bumptech.glide.Glide.with(this).clear(activeLogoTarget);
+            } catch (Throwable ignored) {
+            }
+            activeLogoTarget = null;
+        }
+
+        if (TextUtils.isEmpty(primaryUrl) || isFinishing()) {
+            try {
+                com.bumptech.glide.Glide.with(this).clear(imgLiveIcon);
+            } catch (Throwable ignored) {
+            }
+            hasLoadedChannelLogo = false;
+            imgLiveIcon.setImageDrawable(null);
+            imgLiveIcon.setVisibility(View.GONE);
+            syncTopRightLogoVisibility();
+            lastLoadedLogoChannel = "";
+            return;
+        }
+
+        if (!targetName.equals(lastLoadedLogoChannel)) {
+            hasLoadedChannelLogo = false;
+            imgLiveIcon.setImageDrawable(null);
+            imgLiveIcon.setVisibility(View.GONE);
+            syncTopRightLogoVisibility();
+        }
+
+        // Use CustomTarget with explicit dimensions so Glide loads even when liveLogoBadgeContainer is View.GONE
+        // (ViewTarget waits forever for layout() when a GONE ImageView uses match_parent).
+        final int logoW = Math.max(1, me.jessyan.autosize.utils.AutoSizeUtils.mm2px(this, 140f));
+        final int logoH = Math.max(1, me.jessyan.autosize.utils.AutoSizeUtils.mm2px(this, 44f));
+        com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable> target =
+                new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>(logoW, logoH) {
+                    @Override
+                    public void onResourceReady(@androidx.annotation.NonNull android.graphics.drawable.Drawable resource,
+                                                @androidx.annotation.Nullable com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> transition) {
+                        if (activeLogoTarget != this || channel_Name == null || !targetName.equals(channel_Name.getChannelName())) {
+                            return;
+                        }
+                        hasLoadedChannelLogo = true;
+                        imgLiveIcon.setImageDrawable(resource);
+                        imgLiveIcon.setVisibility(View.VISIBLE);
+                        syncTopRightLogoVisibility();
+                        lastLoadedLogoChannel = targetName;
+                        LOG.i("echo-live-logo-ok:" + targetName);
+                    }
+
+                    @Override
+                    public void onLoadFailed(@androidx.annotation.Nullable android.graphics.drawable.Drawable errorDrawable) {
+                        if (activeLogoTarget != this || channel_Name == null || !targetName.equals(channel_Name.getChannelName())) {
+                            return;
+                        }
+                        hasLoadedChannelLogo = false;
+                        imgLiveIcon.setImageDrawable(null);
+                        imgLiveIcon.setVisibility(View.GONE);
+                        syncTopRightLogoVisibility();
+                        lastLoadedLogoChannel = "";
+                        LOG.i("echo-live-logo-fail:" + targetName + " url=" + primaryUrl);
+                    }
+
+                    @Override
+                    public void onLoadCleared(@androidx.annotation.Nullable android.graphics.drawable.Drawable placeholder) {
+                        if (activeLogoTarget == this) {
+                            imgLiveIcon.setImageDrawable(null);
+                        }
+                    }
+                };
+        activeLogoTarget = target;
+
+        com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> req =
+                com.bumptech.glide.Glide.with(this)
+                        .load(primaryUrl)
+                        .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                        .dontAnimate();
+        if (!TextUtils.isEmpty(fallbackUrl)) {
+            req = req.error(
+                    com.bumptech.glide.Glide.with(this)
+                            .load(fallbackUrl)
+                            .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                            .dontAnimate()
+            );
+        }
+        req.into(target);
     }
 
 
@@ -1711,6 +1943,7 @@ public class LivePlayActivity extends BaseActivity {
                 int panelWidth = livePanelSlideWidth(tvLeftChannelListLayout, params);
                 hideCenterLoadingOverlays();
                 if (ll_epg != null) ll_epg.setVisibility(View.GONE);
+        syncTopRightLogoVisibility();
                 tvLeftChannelListLayout.setVisibility(View.VISIBLE);
                 focusCurrentGroupInMenu();
                 long duration = livePanelAnimationDuration();
@@ -2118,6 +2351,7 @@ public class LivePlayActivity extends BaseActivity {
             showResolutionAfterChannelSwitch();
         }
         loadEpgAfterChannelStarted();
+        prefetchAdjacentChannelLogos();
         return true;
     }
 
@@ -2264,6 +2498,7 @@ public class LivePlayActivity extends BaseActivity {
             if (ll_right_top_huikan != null) ll_right_top_huikan.setVisibility(View.GONE);
             if (ll_right_top_status != null) ll_right_top_status.setVisibility(View.GONE);
             if (ll_epg != null) ll_epg.setVisibility(View.GONE);
+        syncTopRightLogoVisibility();
             if (tvChannelInfo != null) tvChannelInfo.setVisibility(View.GONE);
             if (mVideoView != null) {
                 View pauseOverlay = mVideoView.findViewById(R.id.tv_pause_container);
@@ -4201,12 +4436,12 @@ public class LivePlayActivity extends BaseActivity {
             ll_right_top_huikan.setVisibility(View.VISIBLE);
             backcontroller.setVisibility(View.VISIBLE);
             ll_epg.setVisibility(View.GONE);
+            syncTopRightLogoVisibility();
         }else{
             backcontroller.setVisibility(View.GONE);
             ll_right_top_huikan.setVisibility(View.GONE);
-            if(!tip_epg1.getText().equals("暂无信息")){
-                ll_epg.setVisibility(View.VISIBLE);
-            }
+            ll_epg.setVisibility(View.VISIBLE);
+            syncTopRightLogoVisibility();
         }
 
 

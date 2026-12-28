@@ -46,19 +46,8 @@ public class SortAdapter extends BaseQuickAdapter<MovieSort.SortData, BaseViewHo
             title.invalidate();
         }
         if (bar != null) {
-            if (focused) {
-                bar.setVisibility(View.VISIBLE);
-                bar.setAlpha(1.0f);
-                bar.setScaleY(1.20f);
-            } else if (selected) {
-                bar.setVisibility(View.VISIBLE);
-                bar.setAlpha(0.58f);
-                bar.setScaleY(0.72f);
-            } else {
-                bar.setVisibility(View.INVISIBLE);
-                bar.setAlpha(0f);
-                bar.setScaleY(1.0f);
-            }
+            // Shared animated sliding indicator is rendered by HomeActivity inside categoryBar.
+            bar.setVisibility(View.GONE);
         }
         MotionHelper.applyFocusScale(itemView, focused);
         itemView.setSelected(selected);
