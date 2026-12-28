@@ -1095,7 +1095,7 @@ def main() -> None:
                    help="每频道最多测速多少条线路(0=全部)")
     p.add_argument("--per-source", type=int, default=6,
                    help="采样时每个源最多贡献几条线路")
-    p.add_argument("--epg", default="http://epg.51zmt.top:8000/api/diyp/")
+    p.add_argument("--epg", default="https://api.ponyo.fun/epg")
     p.add_argument("--extra-sources", default=None,
                    help="点播挖掘的 lives-screened.json, 作为额外线路来源")
     p.add_argument("--min-china", type=int, default=30,

@@ -58,3 +58,29 @@ def test_release_apk_endpoint_serves_valid_apk_and_blocks_traversal(
     with pytest.raises(HTTPException) as exc_404:
         asyncio.run(children.download_release_apk("PonyoTV-9.9.9-missing.apk"))
     assert exc_404.value.status_code == 404
+
+
+def test_epg_proxy_caches_and_falls_back_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
+    children._EPG_CACHE.clear()
+    calls: list[tuple[str, str]] = []
+
+    async def fake_fetch(ch: str, date_str: str):
+        calls.append((ch, date_str))
+        if ch == "CCTV1":
+            return {"channel_name": "CCTV1", "date": date_str, "epg_data": [{"title": "新闻联播", "start": "19:00", "end": "19:30"}]}
+        return None
+
+    monkeypatch.setattr(children, "_fetch_epg_upstream", fake_fetch)
+
+    r1 = asyncio.run(children.epg_diyp_proxy(ch="CCTV1", date="2026-12-28"))
+    r2 = asyncio.run(children.epg_diyp_proxy(ch="CCTV1", date="2026-12-28"))
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    assert json.loads(r1.body.decode("utf-8"))["epg_data"][0]["title"] == "新闻联播"
+    assert len(calls) == 1  # second call served from TTL cache
+
+    r_empty = asyncio.run(children.epg_diyp_proxy(ch="MISSING", date="2026-12-28"))
+    assert r_empty.status_code == 200
+    body = json.loads(r_empty.body.decode("utf-8"))
+    assert body == {"channel_name": "MISSING", "date": "2026-12-28", "epg_data": []}
+    assert r_empty.headers.get("cache-control") == "public, max-age=60"
