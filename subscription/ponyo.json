@@ -6,7 +6,7 @@
       "type": 0,
       "url": "https://api.ponyo.fun/aggregated-live.m3u",
       "playerType": 1,
-      "epg": "http://epg.51zmt.top:8000/api/diyp/"
+      "epg": "https://api.ponyo.fun/epg"
     }
   ],
   "wallpaper": "https://jianbian.chuqiuyu.workers.dev",
@@ -310,13 +310,13 @@
       "category_provenance": "detected"
     },
     {
-      "key": "大众影视",
-      "name": "大众",
+      "key": "cdn_dzzyapi_com_provide_vod",
+      "name": "大众资源采集接口",
       "type": 1,
-      "api": "https://cdn.dzzyapi.com/api.php/provide/vod/",
+      "api": "https://cdn.dzzyapi.com/api.php/provide/vod",
       "searchable": 1,
       "quickSearch": 1,
-      "changeable": 1,
+      "filterable": 1,
       "categories": [
         "电影",
         "电视剧",
@@ -679,7 +679,6 @@
       "categories": [
         "电影",
         "电视剧",
-        "综艺",
         "动漫"
       ],
       "category_provenance": "detected"
@@ -773,7 +772,7 @@
         "短剧",
         "纪录片"
       ],
-      "category_provenance": "detected"
+      "category_provenance": "cache"
     },
     {
       "key": "ddmf",
