@@ -266,7 +266,7 @@ def test_aggregate_live_raw_ip_relay_requires_two_consecutive_probes():
         assert r2 is not None and r2["status"] == "verified" and r2["official_cdn"] is True
         assert hdr_mock2.call_count == 1
 
-    # 4. order_channels puts fast official domestic CDN before flaky relay
+    # 4. order_channels strictly preserves group order (央视 -> 卫视 -> 体育)
     ordered = agg.order_channels(
         [
             {"channel": "CCTV5P", "best_status": "verified", "best_official_cdn": False, "best_latency_ms": 1713},
@@ -274,7 +274,7 @@ def test_aggregate_live_raw_ip_relay_requires_two_consecutive_probes():
             {"channel": "五星体育", "best_status": "candidate", "best_official_cdn": False, "best_latency_ms": 10},
         ]
     )
-    assert [c["channel"] for c in ordered] == ["东方卫视", "CCTV5P", "五星体育"]
+    assert [c["channel"] for c in ordered] == ["CCTV5P", "东方卫视", "五星体育"]
 
     # 5. build_channel prefers official CDN over slightly faster relay IP
     def fake_probe(url, *_args, **_kw):
