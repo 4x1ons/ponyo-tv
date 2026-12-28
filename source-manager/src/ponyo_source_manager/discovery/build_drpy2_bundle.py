@@ -11,6 +11,7 @@ import re
 import shutil
 import socket
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -111,7 +112,13 @@ def _fetch_rule_candidate(url: str, *, timeout: int,
             content_type = response.headers.get("Content-Type", "")
             status = getattr(response, "status", 200)
     except (HTTPError, URLError, TimeoutError, OSError, ValueError) as error:
-        return {"success": False, "url": url, "error": f"{type(error).__name__}: {error}"}
+        status_code = error.code if isinstance(error, HTTPError) else None
+        return {
+            "success": False,
+            "url": url,
+            "status_code": status_code,
+            "error": f"{type(error).__name__}: {error}",
+        }
     if len(content) > max_bytes:
         return {"success": False, "url": url, "error": f"rule exceeds {max_bytes} bytes"}
     if b"\x00" in content:
@@ -137,12 +144,38 @@ def _fetch_rule_candidate(url: str, *, timeout: int,
 
 
 def fetch_rule(url: str, *, timeout: int = DEFAULT_TIMEOUT,
-               max_bytes: int = DEFAULT_MAX_BYTES) -> dict[str, Any]:
+               max_bytes: int = DEFAULT_MAX_BYTES,
+               host_failures: dict[str, int] | None = None,
+               host_lock: threading.Lock | None = None,
+               host_fail_limit: int = 0) -> dict[str, Any]:
     attempts = []
     mirrors = github_mirror_urls(url)
     candidates = [*mirrors, url] if mirrors else [url]
     for candidate in candidates:
+        host = (urlsplit(candidate).hostname or "").lower()
+        if host_fail_limit > 0 and host_failures is not None and host:
+            if host_lock is not None:
+                with host_lock:
+                    tripped = host_failures.get(host, 0) >= host_fail_limit
+            else:
+                tripped = host_failures.get(host, 0) >= host_fail_limit
+            if tripped:
+                attempts.append({"url": candidate, "error": "host_circuit_open"})
+                continue
         result = _fetch_rule_candidate(candidate, timeout=timeout, max_bytes=max_bytes)
+        if host_fail_limit > 0 and host_failures is not None and host:
+            responded = bool(result.get("success")) or result.get("status_code") is not None or result.get("error") == "static security rejection"
+            if host_lock is not None:
+                with host_lock:
+                    if responded:
+                        host_failures[host] = 0
+                    else:
+                        host_failures[host] = host_failures.get(host, 0) + 1
+            else:
+                if responded:
+                    host_failures[host] = 0
+                else:
+                    host_failures[host] = host_failures.get(host, 0) + 1
         if result.get("success"):
             result["url"] = url
             result["fetched_url"] = candidate
@@ -203,7 +236,7 @@ def _eligible_sources(audit: dict, asset_health: dict) -> tuple[list[dict], list
 
 def build_bundle(audit_path: str, asset_health_path: str, output_dir: str, report_path: str,
                  *, timeout: int = DEFAULT_TIMEOUT, max_bytes: int = DEFAULT_MAX_BYTES,
-                 workers: int = 6, fetcher=fetch_rule) -> dict[str, Any]:
+                 workers: int = 6, host_fail_limit: int = 5, fetcher=fetch_rule) -> dict[str, Any]:
     if assert_no_proxy():
         raise SystemExit("代理环境变量非空，drpy2 规则包构建中止（需无代理）。")
     audit = json.loads(Path(audit_path).read_text(encoding="utf-8"))
@@ -214,7 +247,19 @@ def build_bundle(audit_path: str, asset_health_path: str, output_dir: str, repor
         canonical_url = strip_github_proxy(str(source["effective_ext"]))
         by_url.setdefault(canonical_url, []).append(source)
 
+    host_failures: dict[str, int] = {}
+    host_lock = threading.Lock()
+
     def download(url: str) -> dict:
+        if fetcher is fetch_rule:
+            return fetcher(
+                url,
+                timeout=timeout,
+                max_bytes=max_bytes,
+                host_failures=host_failures,
+                host_lock=host_lock,
+                host_fail_limit=host_fail_limit,
+            )
         return fetcher(url, timeout=timeout, max_bytes=max_bytes)
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
@@ -297,9 +342,11 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--host-fail-limit", type=int, default=5)
     args = parser.parse_args()
     report = build_bundle(args.audit, args.asset_health, args.output, args.report,
-                          timeout=args.timeout, max_bytes=args.max_bytes, workers=args.workers)
+                          timeout=args.timeout, max_bytes=args.max_bytes,
+                          workers=args.workers, host_fail_limit=args.host_fail_limit)
     print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
 
 
