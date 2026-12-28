@@ -125,30 +125,42 @@ def main() -> int:
         cu = _canonical(url)
         candidates[cu] = {"key": key, "name": name, "url": url, "origin": "curated_repo", "canonical_url": cu}
 
-    # Channel A: mine lives[] from active VOD origins
+    # Channel A: mine lives[] from active VOD origins (parallel to avoid serial timeout stalls)
     vod_db = Path(args.db)
     vod_entries = 0
     if vod_db.is_file():
         origins = vod_extract.load_top_origins(str(vod_db), args.top_origins)
-        for origin, _cnt in origins:
-            content = vod_extract.fetch_with_fallback(origin, timeout=min(10, args.timeout))
+        print(f"正在并发扫描点播源上游配置 ({len(origins)} 个)...", flush=True)
+        vod_timeout = min(5, args.timeout)
+
+        def _mine_one(origin: str) -> list[dict]:
+            content = vod_extract.fetch_with_fallback(origin, timeout=vod_timeout)
             if not content:
-                continue
-            for lv in vod_extract.extract_lives(content, origin):
-                u = str(lv.get("url") or "").strip()
-                if not u:
-                    continue
-                cu = _canonical(u)
-                if cu not in candidates:
-                    candidates[cu] = {
-                        "key": _short_key("vod", cu),
-                        "name": str(lv.get("name") or "vod_live"),
-                        "url": u,
-                        "origin": "vod_mined",
-                        "canonical_url": cu,
-                    }
-                    vod_entries += 1
-    print(f"候选汇总: 精选仓库 {len(CURATED_REPOS)} + 点播挖掘新增 {vod_entries} = {len(candidates)}")
+                return []
+            return vod_extract.extract_lives(content, origin)
+
+        with ThreadPoolExecutor(max_workers=min(10, max(1, args.workers))) as ex:
+            vod_futs = [ex.submit(_mine_one, origin) for origin, _cnt in origins]
+            for fut in as_completed(vod_futs):
+                try:
+                    mined = fut.result()
+                except Exception:
+                    mined = []
+                for lv in mined:
+                    u = str(lv.get("url") or "").strip()
+                    if not u:
+                        continue
+                    cu = _canonical(u)
+                    if cu not in candidates:
+                        candidates[cu] = {
+                            "key": _short_key("vod", cu),
+                            "name": str(lv.get("name") or "vod_live"),
+                            "url": u,
+                            "origin": "vod_mined",
+                            "canonical_url": cu,
+                        }
+                        vod_entries += 1
+    print(f"候选汇总: 精选仓库 {len(CURATED_REPOS)} + 点播挖掘新增 {vod_entries} = {len(candidates)}", flush=True)
 
     added = 0
     skipped = 0
