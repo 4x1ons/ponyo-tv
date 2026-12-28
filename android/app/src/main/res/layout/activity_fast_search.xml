@@ -118,7 +118,7 @@
         android:orientation="vertical"
         tools:ignore="InOrMmUsage">
 
-        <com.owen.tvrecyclerview.widget.TvRecyclerView
+        <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
             android:id="@+id/mGridView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -134,7 +134,7 @@
             app:tv_selectedItemIsCentered="false"
             app:tv_verticalSpacingWithMargins="@dimen/vs_44" />
 
-        <com.owen.tvrecyclerview.widget.TvRecyclerView
+        <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
             android:id="@+id/mGridViewFilter"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

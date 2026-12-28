@@ -56,9 +56,9 @@
     <dimen name="ts_44">44mm</dimen>
     <dimen name="ts_46">46mm</dimen>
 
-    <!-- 90/10 Cinema poster grid sizes (strictly 2:3; 6 cols * 184 + 5 * 20 = 1204 fits 1208mm) -->
-    <dimen name="cinema_poster_w">184mm</dimen>
-    <dimen name="cinema_poster_h">276mm</dimen>
+    <!-- 90/10 Cinema poster grid sizes (strictly 2:3; 7 cols * 156 + 6 * 18 = 1200 fits 1208mm) -->
+    <dimen name="cinema_poster_w">156mm</dimen>
+    <dimen name="cinema_poster_h">234mm</dimen>
     <!-- 5-column search result poster (5 * 224 + 4 * 22 = 1208mm) -->
     <dimen name="cinema_poster_w_5">224mm</dimen>
     <dimen name="cinema_poster_h_5">336mm</dimen>

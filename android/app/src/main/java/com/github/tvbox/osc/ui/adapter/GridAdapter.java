@@ -19,8 +19,8 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
 
 /** Grid cards use the shared 2:3 poster contract; list mode stays a text-row variant. */
 public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
-    private static final int POSTER_WIDTH = 184;
-    private static final int POSTER_HEIGHT = 276;
+    private static final int POSTER_WIDTH = 156;
+    private static final int POSTER_HEIGHT = 234;
     private static final int POSTER_RADIUS_DP = 14;
 
     private boolean mShowList;
@@ -49,7 +49,7 @@ public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
         // 原型严格约定：海报画面 100% 纯净零角标，评分下移至海报下方副标行（杏金色）
         View frame = helper.getView(R.id.mItemFrame);
         if (frame != null) {
-            frame.setAlpha(helper.itemView.hasFocus() ? 1.0f : 0.78f);
+            frame.setAlpha(1.0f);
         }
         TextViewState.setBadge(helper.getView(R.id.tvYear), "");
         PosterCardLayout.apply(helper.itemView, meta);
@@ -76,7 +76,11 @@ public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
             imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, radius));
             return;
         }
-        ImgUtil.load(pic, imageView, radius, width, height, label);
+        // 与首页推荐对齐：超采样 1.5x 解码 + roundingRadius=0（外层 mItemFrame 已硬件 clipToOutline），
+        // 避免软件 RoundedCorners 二次重采样导致非豆瓣源海报发糊。
+        int decodeW = Math.min(720, Math.round(width * 1.5f));
+        int decodeH = Math.min(1080, Math.round(height * 1.5f));
+        ImgUtil.load(pic, imageView, 0, decodeW, decodeH, label);
     }
 
     private static final class TextViewState {

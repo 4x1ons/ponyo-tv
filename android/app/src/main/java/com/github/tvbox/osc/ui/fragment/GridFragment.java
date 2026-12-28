@@ -194,7 +194,7 @@ public class GridFragment extends BaseLazyFragment {
         RecyclerView.LayoutManager lm = mGridView.getLayoutManager();
         if (lm instanceof V7GridLayoutManager) {
             V7GridLayoutManager glm = (V7GridLayoutManager) lm;
-            int targetSpan = drawerOpen ? 4 : 6;
+            int targetSpan = drawerOpen ? 5 : 7;
             if (glm.getSpanCount() != targetSpan) {
                 glm.setSpanCount(targetSpan);
             }
@@ -394,8 +394,8 @@ public class GridFragment extends BaseLazyFragment {
         if(isFolederMode()){
             mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
         }else{
-        // 90/10 影院网格：6 列干净 2:3 竖海报（172mm 宽 × 6 + 间距在 1280mm 画布内完整舒展）。
-        int spanCount = 6;
+        // 90/10 影院网格：7 列精致 2:3 竖海报（156mm 宽 × 7 + 间距在 1280mm 画布内完整舒展）。
+        int spanCount = 7;
             if (spanCount == 1) {
                 mGridView.setLayoutManager(new V7LinearLayoutManager(mContext, spanCount, false));
             } else {

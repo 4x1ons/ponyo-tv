@@ -96,10 +96,8 @@ public class HomeActivity extends BaseActivity {
     private LinearLayout topLayout;
     private View homeHeaderRow;
     private View topBarScrollBacking;
-    private View categoryBar;
+    private com.github.tvbox.osc.ui.tv.widget.FadingEdgeFrameLayout categoryBar;
     private View categorySlidingIndicator;
-    private View vCategoryFadeStart;
-    private View vCategoryFadeEnd;
     private android.animation.ValueAnimator categoryIndicatorAnimator;
     private boolean categoryIndicatorInitialized = false;
     private float mIndicatorStartX = 0f;
@@ -180,12 +178,11 @@ public class HomeActivity extends BaseActivity {
         this.topBarScrollBacking = findViewById(R.id.topBarScrollBacking);
         this.categoryBar = findViewById(R.id.categoryBar);
         this.categorySlidingIndicator = findViewById(R.id.categorySlidingIndicator);
-        this.vCategoryFadeStart = findViewById(R.id.vCategoryFadeStart);
-        this.vCategoryFadeEnd = findViewById(R.id.vCategoryFadeEnd);
         this.tvDate = findViewById(R.id.tvDate);
         this.tvName = findViewById(R.id.tvName);
         this.contentLayout = findViewById(R.id.contentLayout);
         this.mGridView = findViewById(R.id.mGridView);
+        this.mGridView.setHasFixedSize(false);
         this.mViewPager = findViewById(R.id.mViewPager);
         this.ponyoTopBar = null;
         if (this.ponyoTopBar != null) {
@@ -197,18 +194,33 @@ public class HomeActivity extends BaseActivity {
         this.mGridView.setSpacingWithMargins(0, AutoSizeUtils.dp2px(this.mContext, 2.0f));
         this.mGridView.setAdapter(this.sortAdapter);
         sortAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
-            @Override
-            public void onChanged() {
+            private void refreshCategoryBarLayout() {
+                mGridView.requestLayout();
                 mGridView.post(() -> {
                     int targetPos = Math.max(0, Math.min(sortFocused, Math.max(0, sortAdapter.getItemCount() - 1)));
                     mGridView.setSelectedPosition(targetPos);
-                    if (getCurrentFocus() == null) {
-                        View child = Objects.requireNonNull(mGridView.getLayoutManager()).findViewByPosition(targetPos);
+                    if (getCurrentFocus() == null && mGridView.getLayoutManager() != null) {
+                        View child = mGridView.getLayoutManager().findViewByPosition(targetPos);
                         if (child != null) child.requestFocus();
                     }
                     updateCategoryEdgeFades(false);
                     syncCategorySlidingIndicator(targetPos, false, mGridView.hasFocus());
                 });
+            }
+
+            @Override
+            public void onChanged() {
+                refreshCategoryBarLayout();
+            }
+
+            @Override
+            public void onItemRangeInserted(int positionStart, int itemCount) {
+                refreshCategoryBarLayout();
+            }
+
+            @Override
+            public void onItemRangeRemoved(int positionStart, int itemCount) {
+                refreshCategoryBarLayout();
             }
         });
         this.mGridView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -1237,26 +1249,10 @@ public class HomeActivity extends BaseActivity {
     }
 
     private void updateCategoryEdgeFades(boolean animate) {
-        if (mGridView == null) return;
+        if (mGridView == null || categoryBar == null) return;
         boolean showStart = mGridView.canScrollHorizontally(-1);
         boolean showEnd = mGridView.canScrollHorizontally(1);
-        boolean reduce = !animate || com.github.tvbox.osc.util.MotionHelper.isReduceMotion();
-        applyFadeOverlayAlpha(vCategoryFadeStart, showStart ? 1f : 0f, reduce);
-        applyFadeOverlayAlpha(vCategoryFadeEnd, showEnd ? 1f : 0f, reduce);
-    }
-
-    private void applyFadeOverlayAlpha(View overlay, float targetAlpha, boolean instant) {
-        if (overlay == null) return;
-        overlay.animate().cancel();
-        if (instant) {
-            overlay.setAlpha(targetAlpha);
-        } else {
-            overlay.animate()
-                    .alpha(targetAlpha)
-                    .setDuration(180L)
-                    .setInterpolator(androidx.core.view.animation.PathInterpolatorCompat.create(0.2f, 0f, 0f, 1f))
-                    .start();
-        }
+        categoryBar.setEdgeFadeEnabled(showStart, showEnd, animate);
     }
 
     private void syncCategorySlidingIndicator(final int position, boolean animate, boolean focused) {

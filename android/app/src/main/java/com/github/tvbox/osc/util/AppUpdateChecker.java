@@ -180,9 +180,62 @@ public final class AppUpdateChecker {
         }
     }
 
-    public static void checkForUpdate(Activity activity) {
-        if (isActivityUnavailable(activity)) return;
-        ToastUtil.info(activity, "正在检查更新...");
+    public interface CheckCallback {
+        void onLatest(String currentVersionName);
+        void onUpdateAvailable(UpdateInfo info);
+        void onError(String message);
+    }
+
+    public interface DownloadCallback {
+        void onProgress(long downloadedBytes, long totalBytes, int percent);
+        void onVerifying();
+        void onCompleted(File apkFile);
+        void onCancelled();
+        void onError(String message);
+    }
+
+    public static final class DownloadHandle {
+        private volatile boolean cancelled = false;
+        private volatile okhttp3.Call activeCall;
+
+        public void cancel() {
+            cancelled = true;
+            okhttp3.Call call = activeCall;
+            if (call != null) {
+                try {
+                    call.cancel();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+
+        public boolean isCancelled() {
+            return cancelled;
+        }
+
+        void setCall(okhttp3.Call call) {
+            this.activeCall = call;
+            if (cancelled && call != null) {
+                try {
+                    call.cancel();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    public static String formatProgressText(long downloadedBytes, long totalBytes, int percent) {
+        String dl = String.format(Locale.US, "%.1f MB", Math.max(0L, downloadedBytes) / (1024.0 * 1024.0));
+        if (totalBytes > 0L) {
+            int pct = Math.max(0, Math.min(100, percent));
+            String tot = String.format(Locale.US, "%.1f MB", totalBytes / (1024.0 * 1024.0));
+            return "正在下载 " + pct + "% · " + dl + " / " + tot;
+        }
+        return "正在下载 " + dl;
+    }
+
+    public static void checkForUpdateAsync(Activity activity, CheckCallback callback) {
+        if (isActivityUnavailable(activity) || callback == null) return;
         final int currentCode = DefaultConfig.getAppVersionCode(activity);
         final String currentName = DefaultConfig.getAppVersionName(activity);
         IO_EXECUTOR.execute(() -> {
@@ -195,16 +248,38 @@ public final class AppUpdateChecker {
             MAIN_HANDLER.post(() -> {
                 if (isActivityUnavailable(activity)) return;
                 if (fetchFailed) {
-                    ToastUtil.info(activity, "检查更新失败，请稍后重试");
+                    callback.onError("检查更新失败，请稍后重试");
                     return;
                 }
                 if (!hasNewerVersion(currentCode, info)) {
-                    String suffix = TextUtils.isEmpty(currentName) ? "" : " (" + currentName + ")";
-                    ToastUtil.info(activity, "当前已是最新版本" + suffix);
+                    callback.onLatest(currentName);
                     return;
                 }
-                showUpdateDialog(activity, currentName, info);
+                callback.onUpdateAvailable(info);
             });
+        });
+    }
+
+    public static void checkForUpdate(Activity activity) {
+        if (isActivityUnavailable(activity)) return;
+        ToastUtil.info(activity, "正在检查更新...");
+        final String currentName = DefaultConfig.getAppVersionName(activity);
+        checkForUpdateAsync(activity, new CheckCallback() {
+            @Override
+            public void onLatest(String ver) {
+                String suffix = TextUtils.isEmpty(ver) ? "" : " (" + ver + ")";
+                ToastUtil.info(activity, "当前已是最新版本" + suffix);
+            }
+
+            @Override
+            public void onUpdateAvailable(UpdateInfo info) {
+                showUpdateDialog(activity, currentName, info);
+            }
+
+            @Override
+            public void onError(String message) {
+                ToastUtil.info(activity, message);
+            }
         });
     }
 
@@ -251,48 +326,86 @@ public final class AppUpdateChecker {
         dialog.show();
     }
 
-    private static String downloadSingleUrl(String url, File temp, File target, String expectedSha256) {
+    private static String downloadSingleUrl(String url, File temp, File target, String expectedSha256,
+                                            DownloadHandle handle, DownloadCallback callback) {
         Response resp = null;
         InputStream in = null;
         FileOutputStream out = null;
         String error = "";
         try {
+            if (handle != null && handle.isCancelled()) {
+                return "CANCELLED";
+            }
             if (temp.exists()) temp.delete();
             Request req = new Request.Builder().url(url).build();
-            resp = httpClient().newCall(req).execute();
+            okhttp3.Call call = httpClient().newCall(req);
+            if (handle != null) {
+                handle.setCall(call);
+            }
+            resp = call.execute();
             if (!resp.isSuccessful() || resp.body() == null) {
                 error = "HTTP " + resp.code();
             } else if (!isValidApkContentType(resp.header("Content-Type"))) {
                 error = "下载地址返回网页而非安装包";
             } else {
+                long total = resp.body().contentLength();
+                long downloaded = 0L;
+                long lastNotifyMs = 0L;
                 in = resp.body().byteStream();
                 out = new FileOutputStream(temp);
                 byte[] buf = new byte[16384];
                 int n;
                 while ((n = in.read(buf)) != -1) {
+                    if (handle != null && handle.isCancelled()) {
+                        error = "CANCELLED";
+                        break;
+                    }
                     out.write(buf, 0, n);
-                }
-                out.flush();
-                closeQuietly(out);
-                out = null;
-                if (!TextUtils.isEmpty(expectedSha256)) {
-                    String actual = sha256Hex(temp);
-                    if (!expectedSha256.equalsIgnoreCase(actual)) {
-                        error = "安装包校验失败（SHA256不匹配）";
+                    downloaded += n;
+                    if (callback != null) {
+                        long now = android.os.SystemClock.uptimeMillis();
+                        if (now - lastNotifyMs >= 100L || (total > 0L && downloaded >= total)) {
+                            lastNotifyMs = now;
+                            final long dCopy = downloaded;
+                            final long tCopy = total;
+                            final int pct = total > 0L ? (int) Math.min(100L, (downloaded * 100L) / total) : -1;
+                            MAIN_HANDLER.post(() -> callback.onProgress(dCopy, tCopy, pct));
+                        }
                     }
                 }
                 if (TextUtils.isEmpty(error)) {
-                    if (target.exists()) target.delete();
-                    if (!temp.renameTo(target)) {
-                        FileUtils.copyFile(temp, target);
-                        temp.delete();
+                    out.flush();
+                    closeQuietly(out);
+                    out = null;
+                    if (callback != null) {
+                        MAIN_HANDLER.post(callback::onVerifying);
+                    }
+                    if (!TextUtils.isEmpty(expectedSha256)) {
+                        String actual = sha256Hex(temp);
+                        if (!expectedSha256.equalsIgnoreCase(actual)) {
+                            error = "安装包校验失败（SHA256不匹配）";
+                        }
+                    }
+                    if (TextUtils.isEmpty(error)) {
+                        if (target.exists()) target.delete();
+                        if (!temp.renameTo(target)) {
+                            FileUtils.copyFile(temp, target);
+                            temp.delete();
+                        }
                     }
                 }
             }
         } catch (Throwable th) {
-            error = th.getMessage();
-            if (TextUtils.isEmpty(error)) error = "下载异常";
+            if (handle != null && handle.isCancelled()) {
+                error = "CANCELLED";
+            } else {
+                error = th.getMessage();
+                if (TextUtils.isEmpty(error)) error = "下载异常";
+            }
         } finally {
+            if (handle != null) {
+                handle.setCall(null);
+            }
             closeQuietly(in);
             closeQuietly(out);
             if (resp != null) closeQuietly(resp.body());
@@ -301,25 +414,90 @@ public final class AppUpdateChecker {
         return error;
     }
 
-    private static void downloadAndInstall(Activity activity, UpdateInfo info) {
-        ToastUtil.info(activity, "正在下载新版本安装包...");
+    public static DownloadHandle downloadApkAsync(Activity activity, UpdateInfo info, DownloadCallback callback) {
+        final DownloadHandle handle = new DownloadHandle();
+        if (isActivityUnavailable(activity) || info == null) {
+            if (callback != null) callback.onError("更新参数无效");
+            return handle;
+        }
         final File target = new File(activity.getCacheDir(), UPDATE_APK_NAME);
         IO_EXECUTOR.execute(() -> {
             File temp = new File(activity.getCacheDir(), UPDATE_APK_NAME + ".tmp");
-            String error = downloadSingleUrl(info.apkUrl, temp, target, info.sha256);
-            if (!TextUtils.isEmpty(error) && !TextUtils.isEmpty(info.backupApkUrl)
+            String error = downloadSingleUrl(info.apkUrl, temp, target, info.sha256, handle, callback);
+            if (!"CANCELLED".equals(error) && !TextUtils.isEmpty(error)
+                    && !TextUtils.isEmpty(info.backupApkUrl)
                     && !info.backupApkUrl.equals(info.apkUrl)) {
-                error = downloadSingleUrl(info.backupApkUrl, temp, target, info.sha256);
+                error = downloadSingleUrl(info.backupApkUrl, temp, target, info.sha256, handle, callback);
             }
             final String finalError = error;
             MAIN_HANDLER.post(() -> {
                 if (isActivityUnavailable(activity)) return;
-                if (!TextUtils.isEmpty(finalError)) {
-                    ToastUtil.info(activity, "更新失败：" + finalError);
+                if ("CANCELLED".equals(finalError)) {
+                    if (callback != null) callback.onCancelled();
                     return;
                 }
+                if (!TextUtils.isEmpty(finalError)) {
+                    if (callback != null) callback.onError(finalError);
+                    return;
+                }
+                if (callback != null) callback.onCompleted(target);
                 installApk(activity, target);
             });
+        });
+        return handle;
+    }
+
+    private static void downloadAndInstall(Activity activity, UpdateInfo info) {
+        ToastUtil.info(activity, "正在下载新版本安装包...");
+        final android.app.ProgressDialog[] pd = new android.app.ProgressDialog[1];
+        try {
+            android.app.ProgressDialog dialog = new android.app.ProgressDialog(activity);
+            dialog.setTitle("正在下载更新");
+            dialog.setMessage("准备连接服务器...");
+            dialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+            dialog.setMax(100);
+            dialog.setCancelable(false);
+            dialog.show();
+            pd[0] = dialog;
+        } catch (Throwable ignored) {
+        }
+        downloadApkAsync(activity, info, new DownloadCallback() {
+            @Override
+            public void onProgress(long downloadedBytes, long totalBytes, int percent) {
+                if (pd[0] != null && pd[0].isShowing()) {
+                    if (percent >= 0) {
+                        pd[0].setIndeterminate(false);
+                        pd[0].setProgress(percent);
+                    } else {
+                        pd[0].setIndeterminate(true);
+                    }
+                    pd[0].setMessage(formatProgressText(downloadedBytes, totalBytes, percent));
+                }
+            }
+
+            @Override
+            public void onVerifying() {
+                if (pd[0] != null && pd[0].isShowing()) {
+                    pd[0].setIndeterminate(true);
+                    pd[0].setMessage("正在校验安装包...");
+                }
+            }
+
+            @Override
+            public void onCompleted(File apkFile) {
+                if (pd[0] != null && pd[0].isShowing()) pd[0].dismiss();
+            }
+
+            @Override
+            public void onCancelled() {
+                if (pd[0] != null && pd[0].isShowing()) pd[0].dismiss();
+            }
+
+            @Override
+            public void onError(String message) {
+                if (pd[0] != null && pd[0].isShowing()) pd[0].dismiss();
+                ToastUtil.info(activity, "更新失败：" + message);
+            }
         });
     }
 

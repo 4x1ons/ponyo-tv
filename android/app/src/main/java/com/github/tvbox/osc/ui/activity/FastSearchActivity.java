@@ -35,6 +35,7 @@ import com.github.tvbox.osc.event.ServerEvent;
 import com.github.tvbox.osc.ui.adapter.FastListAdapter;
 import com.github.tvbox.osc.ui.adapter.FastSearchAdapter;
 import com.github.tvbox.osc.ui.adapter.SearchWordAdapter;
+import com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.VodPlayData;
 import com.github.tvbox.osc.util.HistoryHelper;
@@ -209,7 +210,8 @@ public class FastSearchActivity extends BaseActivity {
         });
 
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, 5));
+        mGridView.setItemAnimator(null);
+        mGridView.setLayoutManager(new SafeGridLayoutManager(this.mContext, 5));
 
         searchAdapter = new FastSearchAdapter();
         mGridView.setAdapter(searchAdapter);
@@ -256,7 +258,8 @@ public class FastSearchActivity extends BaseActivity {
         });
 
 
-        mGridViewFilter.setLayoutManager(new V7GridLayoutManager(this.mContext, 5));
+        mGridViewFilter.setItemAnimator(null);
+        mGridViewFilter.setLayoutManager(new SafeGridLayoutManager(this.mContext, 5));
         searchAdapterFilter = new FastSearchAdapter();
         mGridViewFilter.setAdapter(searchAdapterFilter);
         mGridViewFilter.setOnInBorderKeyEventListener((direction, view) -> {
@@ -448,11 +451,33 @@ public class FastSearchActivity extends BaseActivity {
         });
     }
 
-    private void appendFilterResultsIfNeeded(List<Movie.Video> data) {
+    private void runWhenGridIdle(final TvRecyclerView rv, final String token, final Runnable action) {
+        if (action == null) return;
+        if (rv == null) {
+            if (!isFinishing() && !isDestroyed() && isCurrentSearchToken(token)) {
+                action.run();
+            }
+            return;
+        }
+        if (rv.isComputingLayout()) {
+            rv.post(new Runnable() {
+                @Override
+                public void run() {
+                    runWhenGridIdle(rv, token, action);
+                }
+            });
+            return;
+        }
+        if (!isFinishing() && !isDestroyed() && isCurrentSearchToken(token)) {
+            action.run();
+        }
+    }
+
+    private void appendFilterResultsIfNeeded(final List<Movie.Video> data, final String token) {
         if (!isFilterMode || TextUtils.isEmpty(searchFilterKey) || data == null || data.isEmpty()) {
             return;
         }
-        List<Movie.Video> filtered = new ArrayList<>();
+        final List<Movie.Video> filtered = new ArrayList<>();
         for (Movie.Video video : data) {
             if (video != null && TextUtils.equals(video.sourceKey, searchFilterKey)) {
                 filtered.add(video);
@@ -461,11 +486,16 @@ public class FastSearchActivity extends BaseActivity {
         if (filtered.isEmpty() || searchAdapterFilter == null) {
             return;
         }
-        if (searchAdapterFilter.getData().size() > 0) {
-            searchAdapterFilter.addData(filtered);
-        } else {
-            searchAdapterFilter.setNewData(filtered);
-        }
+        runWhenGridIdle(mGridViewFilter, token, new Runnable() {
+            @Override
+            public void run() {
+                if (searchAdapterFilter.getData().size() > 0) {
+                    searchAdapterFilter.addData(filtered);
+                } else {
+                    searchAdapterFilter.setNewData(filtered);
+                }
+            }
+        });
     }
 
     private void addWordListDataIfAbsent(final String name) {
@@ -531,12 +561,40 @@ public class FastSearchActivity extends BaseActivity {
     }
 
     private void initData() {
-        initCheckedSourcesForSearch();
         Intent intent = getIntent();
         if (intent != null && intent.hasExtra("title")) {
-            String title = intent.getStringExtra("title");
+            final String title = intent.getStringExtra("title");
             showLoading();
-            search(title);
+            if (ApiConfig.get().getSourceBeanList().isEmpty()) {
+                ApiConfig.get().loadConfig(true, new ApiConfig.LoadConfigCallback() {
+                    @Override
+                    public void success() {
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            initCheckedSourcesForSearch();
+                            search(title);
+                        });
+                    }
+
+                    @Override
+                    public void error(String msg) {
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            initCheckedSourcesForSearch();
+                            search(title);
+                        });
+                    }
+
+                    @Override
+                    public void notice(String msg) {
+                    }
+                }, this);
+            } else {
+                initCheckedSourcesForSearch();
+                search(title);
+            }
+        } else {
+            initCheckedSourcesForSearch();
         }
     }
 
@@ -677,7 +735,7 @@ public class FastSearchActivity extends BaseActivity {
         searchTasks.addAll(blockingSearchTasks);
 
         if (searchTasks.size() <= 0) {
-            showEmpty();
+            showFastSearchEmpty();
             setSearchStatusText("\u65e0\u641c\u7d22\u6e90", "\u7ed3\u679c 0");
             return;
         }
@@ -754,16 +812,23 @@ public class FastSearchActivity extends BaseActivity {
                     }
                 }
                 if (!data.isEmpty()) {
-                    if (searchAdapter.getData().size() > 0) {
-                        searchAdapter.addData(data);
-                    } else {
-                        showSuccess();
-                        if (!isFilterMode)
-                            mGridView.setVisibility(View.VISIBLE);
-                        searchAdapter.setNewData(data);
-                    }
+                    final String token = absXml.searchToken;
+                    final List<Movie.Video> batch = new ArrayList<>(data);
+                    runWhenGridIdle(mGridView, token, new Runnable() {
+                        @Override
+                        public void run() {
+                            if (searchAdapter.getData().size() > 0) {
+                                searchAdapter.addData(batch);
+                            } else {
+                                showSuccess();
+                                if (!isFilterMode)
+                                    mGridView.setVisibility(View.VISIBLE);
+                                searchAdapter.setNewData(batch);
+                            }
+                        }
+                    });
                     // 当前正在看某个源时，迟到的结果也要补进右侧筛选网格
-                    appendFilterResultsIfNeeded(data);
+                    appendFilterResultsIfNeeded(batch, token);
                 }
             }
         }

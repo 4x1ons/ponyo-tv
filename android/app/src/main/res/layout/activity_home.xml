@@ -132,8 +132,8 @@
             android:focusable="false"
             android:importantForAccessibility="no" />
 
-        <!-- Borderless underline-only category tabs centered between source switcher and right quick actions (strictly clipped!) -->
-        <FrameLayout
+        <!-- Borderless underline-only category tabs centered between source switcher and right quick actions with true transparent edge fades -->
+        <com.github.tvbox.osc.ui.tv.widget.FadingEdgeFrameLayout
             android:id="@+id/categoryBar"
             android:layout_width="0dp"
             android:layout_height="@dimen/vs_48"
@@ -170,30 +170,7 @@
                 android:focusable="false"
                 android:importantForAccessibility="no"
                 android:visibility="invisible" />
-
-            <!-- Dynamic left & right edge fade-in/out overlays shown only when categories overflow -->
-            <View
-                android:id="@+id/vCategoryFadeStart"
-                android:layout_width="@dimen/vs_42"
-                android:layout_height="match_parent"
-                android:layout_gravity="start"
-                android:alpha="0"
-                android:background="@drawable/bg_cinema_cat_fade_start"
-                android:clickable="false"
-                android:focusable="false"
-                android:importantForAccessibility="no" />
-
-            <View
-                android:id="@+id/vCategoryFadeEnd"
-                android:layout_width="@dimen/vs_42"
-                android:layout_height="match_parent"
-                android:layout_gravity="end"
-                android:alpha="0"
-                android:background="@drawable/bg_cinema_cat_fade_end"
-                android:clickable="false"
-                android:focusable="false"
-                android:importantForAccessibility="no" />
-        </FrameLayout>
+        </com.github.tvbox.osc.ui.tv.widget.FadingEdgeFrameLayout>
 
         <!-- Quick zone: Search · Live · History · Collect · Settings (high-contrast solid coral pill on focus) -->
         <LinearLayout

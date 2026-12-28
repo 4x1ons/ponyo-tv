@@ -27,7 +27,7 @@ public class SettingMenuAdapter extends BaseQuickAdapter<String, BaseViewHolder>
         itemView.setSelected(selected);
         View stateRail = itemView.findViewById(R.id.stateRail);
         if (stateRail != null) {
-            stateRail.setVisibility(selected && !focused ? View.VISIBLE : View.INVISIBLE);
+            stateRail.setVisibility(selected || focused ? View.VISIBLE : View.INVISIBLE);
         }
     }
 

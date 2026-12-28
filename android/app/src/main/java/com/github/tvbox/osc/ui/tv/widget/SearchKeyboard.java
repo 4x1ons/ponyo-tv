@@ -130,6 +130,37 @@ public class SearchKeyboard extends FrameLayout {
         }
     }
 
+    public boolean requestFirstKeyFocus() {
+        if (mRecyclerView == null) {
+            return false;
+        }
+        RecyclerView.LayoutManager lm = mRecyclerView.getLayoutManager();
+        View first = lm != null ? lm.findViewByPosition(0) : mRecyclerView.getChildAt(0);
+        if (first != null && first.isFocusable()) {
+            boolean focused = first.requestFocus();
+            if (!focused) {
+                first.setSelected(true);
+            }
+            return true;
+        }
+        mRecyclerView.post(new Runnable() {
+            @Override
+            public void run() {
+                if (mRecyclerView == null) return;
+                RecyclerView.LayoutManager postLm = mRecyclerView.getLayoutManager();
+                View target = postLm != null ? postLm.findViewByPosition(0) : mRecyclerView.getChildAt(0);
+                if (target != null) {
+                    if (!target.requestFocus()) {
+                        target.setSelected(true);
+                    }
+                } else {
+                    mRecyclerView.requestFocus();
+                }
+            }
+        });
+        return true;
+    }
+
     public void setOnSearchKeyListener(OnSearchKeyListener listener) {
         searchKeyListener = listener;
     }

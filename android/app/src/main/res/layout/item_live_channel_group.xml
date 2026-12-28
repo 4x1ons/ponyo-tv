@@ -19,7 +19,7 @@
         android:ellipsize="marquee"
         android:gravity="center_vertical"
         android:marqueeRepeatLimit="marquee_forever"
-        android:paddingStart="18dp"
+        android:paddingStart="@dimen/vs_22"
         android:paddingEnd="12dp"
         android:singleLine="true"
         android:textColor="@color/cinema_secondary_btn_text"
@@ -29,10 +29,10 @@
 
     <View
         android:id="@+id/stateRail"
-        android:layout_width="3dp"
-        android:layout_height="22dp"
+        android:layout_width="3mm"
+        android:layout_height="@dimen/vs_22"
         android:layout_gravity="start|center_vertical"
-        android:layout_marginStart="6dp"
+        android:layout_marginStart="@dimen/vs_8"
         android:background="@drawable/state_rail_primary"
         android:visibility="invisible" />
 </FrameLayout>

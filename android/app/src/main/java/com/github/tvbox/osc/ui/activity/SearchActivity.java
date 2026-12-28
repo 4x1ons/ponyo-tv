@@ -134,6 +134,7 @@ public class SearchActivity extends BaseActivity {
     private PinyinAdapter wordAdapter;
     private PinyinAdapter hotWordAdapter;
     private String searchTitle = "";
+    private String lastRecQuery = "";
     private TextView tvSearchCheckboxBtn;
 
     private static HashMap<String, String> mCheckSources = null;
@@ -172,6 +173,39 @@ public class SearchActivity extends BaseActivity {
         applySearchWordMode();
         if (aggregateSearchMode) {
             refreshSearchHistoryWords();
+        }
+        syncSuggestionsForCurrentInput();
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        if (etSearch != null) {
+            etSearch.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing() && !isDestroyed()) {
+                        syncSuggestionsForCurrentInput();
+                    }
+                }
+            });
+        }
+    }
+
+    private void syncSuggestionsForCurrentInput() {
+        if (!aggregateSearchMode) return;
+        String current = etSearch == null ? "" : etSearch.getText().toString().trim();
+        if (!TextUtils.isEmpty(current)) {
+            if (wordsSwitch != null) {
+                wordsSwitch.setText("猜你想搜");
+            }
+            if (!TextUtils.equals(current, lastRecQuery) || hotWordAdapter == null || hotWordAdapter.getItemCount() == 0) {
+                loadRec(current);
+            }
+        } else {
+            OkGo.getInstance().cancelTag("search_rec");
+            lastRecQuery = "";
+            setAggregateHotTitle();
             if (hots != null && !hots.isEmpty()) {
                 hotWordAdapter.setNewData(capHotWords(hots));
             }
@@ -179,6 +213,11 @@ public class SearchActivity extends BaseActivity {
     }
 
     private void requestSearchFocusWhenReady() {
+        if (hasKeyBoard || isSearchBack) {
+            if (keyboard != null && keyboard.requestFirstKeyFocus()) {
+                return;
+            }
+        }
         final View focusView = hasKeyBoard || isSearchBack ? tvSearch : etSearch;
         if (focusView == null) return;
         focusView.post(new Runnable() {
@@ -353,6 +392,7 @@ public class SearchActivity extends BaseActivity {
                 if (searchAdapter != null) {
                     searchAdapter.setNewData(new ArrayList<>());
                 }
+                syncSuggestionsForCurrentInput();
             }
         });
 
@@ -377,9 +417,7 @@ public class SearchActivity extends BaseActivity {
                 if (text.length() > 0) {
                     text = text.substring(0, text.length() - 1);
                     etSearch.setText(text);
-                    if (text.length() > 0) {
-                        loadRec(text);
-                    }
+                    syncSuggestionsForCurrentInput();
                 }
             });
             tvKeyBackspace.setOnKeyListener(confirmClickListener);
@@ -673,14 +711,19 @@ public class SearchActivity extends BaseActivity {
     private void refreshSearchHistoryWords() {
         ArrayList<String> history = Hawk.get(HawkConfig.SEARCH_HISTORY, new ArrayList<String>());
         historyWordGrid.removeAllViews();
+        final int cols = 4;
+        final int limit = Math.min(history.size(), 8);
         int itemHeight = getResources().getDimensionPixelSize(R.dimen.vs_32);
-        int itemMargin = getResources().getDimensionPixelSize(R.dimen.vs_6);
-        int paddingH = getResources().getDimensionPixelSize(R.dimen.vs_14);
-        int maxWidth = getResources().getDimensionPixelSize(R.dimen.vs_200);
+        int gapHalf = getResources().getDimensionPixelSize(R.dimen.vs_10) / 2;
+        int gapBottom = getResources().getDimensionPixelSize(R.dimen.vs_8);
+        int paddingH = getResources().getDimensionPixelSize(R.dimen.vs_10);
         float textSize = getResources().getDimension(R.dimen.ts_13);
         android.content.res.ColorStateList textColors = getResources().getColorStateList(R.color.cinema_secondary_btn_text);
-        for (int i = 0; i < history.size(); i++) {
+        historyWordGrid.setColumnCount(cols);
+        for (int i = 0; i < limit; i++) {
             final String word = history.get(i);
+            int row = i / cols;
+            int col = i % cols;
             TextView item = new TextView(this);
             item.setText(word);
             item.setSingleLine(true);
@@ -690,8 +733,6 @@ public class SearchActivity extends BaseActivity {
             item.setFocusable(true);
             item.setTextColor(textColors);
             item.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
-            item.setMaxWidth(maxWidth);
-            item.setMinWidth(getResources().getDimensionPixelSize(R.dimen.vs_80));
             item.setPadding(paddingH, 0, paddingH, 0);
             item.setBackgroundResource(R.drawable.bg_fast_search_word);
             item.setOnClickListener(new View.OnClickListener() {
@@ -701,13 +742,33 @@ public class SearchActivity extends BaseActivity {
                 }
             });
             GridLayout.LayoutParams params = new GridLayout.LayoutParams(
-                    GridLayout.spec(i / 3),
-                    GridLayout.spec(i % 3)
+                    GridLayout.spec(row),
+                    GridLayout.spec(col, 1f)
             );
-            params.width = GridLayout.LayoutParams.WRAP_CONTENT;
+            params.width = 0;
             params.height = itemHeight;
-            params.setMargins(itemMargin, itemMargin, itemMargin, itemMargin);
+            params.setGravity(Gravity.FILL_HORIZONTAL);
+            int leftMargin = col == 0 ? 0 : gapHalf;
+            int rightMargin = col == cols - 1 ? 0 : gapHalf;
+            params.setMargins(leftMargin, 0, rightMargin, gapBottom);
             historyWordGrid.addView(item, params);
+        }
+        // Pad incomplete first row with invisible Space cells so GridLayout always keeps 4 equal 25% columns.
+        if (limit > 0 && limit < cols) {
+            for (int col = limit; col < cols; col++) {
+                View spacer = new android.widget.Space(this);
+                GridLayout.LayoutParams params = new GridLayout.LayoutParams(
+                        GridLayout.spec(0),
+                        GridLayout.spec(col, 1f)
+                );
+                params.width = 0;
+                params.height = itemHeight;
+                params.setGravity(Gravity.FILL_HORIZONTAL);
+                int leftMargin = col == 0 ? 0 : gapHalf;
+                int rightMargin = col == cols - 1 ? 0 : gapHalf;
+                params.setMargins(leftMargin, 0, rightMargin, gapBottom);
+                historyWordGrid.addView(spacer, params);
+            }
         }
     }
 
@@ -719,17 +780,25 @@ public class SearchActivity extends BaseActivity {
      * 拼音联想
      */
     private void loadRec(String key) {
+        final String reqKey = key == null ? "" : key.trim();
+        if (TextUtils.isEmpty(reqKey)) {
+            syncSuggestionsForCurrentInput();
+            return;
+        }
         OkGo.getInstance().cancelTag("search_rec");
         OkGo.get("https://tv.aiseet.atianqi.com/i-tvbin/qtv_video/search/get_search_smart_box")
                 .tag("search_rec")
                 .params("format", "json")
                 .params("page_num", 0)
                 .params("page_size", 20)
-                .params("key", key)
+                .params("key", reqKey)
                 .execute(new AbsCallback() {
                     @Override
                     public void onSuccess(Response response) {
                         try {
+                            if (isFinishing() || isDestroyed()) return;
+                            String live = etSearch == null ? "" : etSearch.getText().toString().trim();
+                            if (!TextUtils.equals(reqKey, live)) return;
                             ArrayList hots = new ArrayList<>();
                             String result = (String) response.body();
                             Gson gson = new Gson();
@@ -747,7 +816,8 @@ public class SearchActivity extends BaseActivity {
                                         .get("keyword_txt").getAsString();
                                 hots.add(keywordTxt.trim());
                             }
-                            wordsSwitch.setText("猜你 想搜");
+                            lastRecQuery = reqKey;
+                            wordsSwitch.setText("猜你想搜");
                             setHotWordsData(hots);
                             mGridViewWord.smoothScrollToPosition(0);
                         } catch (Throwable th) {
@@ -791,7 +861,31 @@ public class SearchActivity extends BaseActivity {
     }
 
     private void initData() {
-        initCheckedSourcesForSearch();
+        if (ApiConfig.get().getSourceBeanList().isEmpty()) {
+            ApiConfig.get().loadConfig(true, new ApiConfig.LoadConfigCallback() {
+                @Override
+                public void success() {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        initCheckedSourcesForSearch();
+                        if (tvSearchCheckboxBtn != null) {
+                            int cnt = ApiConfig.get().getSearchSourceBeanList().size();
+                            tvSearchCheckboxBtn.setText(cnt > 0 ? ("默认并发全部 " + cnt + " 个可用源") : "默认并发全部可用源");
+                        }
+                    });
+                }
+
+                @Override
+                public void error(String msg) {
+                }
+
+                @Override
+                public void notice(String msg) {
+                }
+            }, this);
+        } else {
+            initCheckedSourcesForSearch();
+        }
         applySearchWordMode();
         Intent intent = getIntent();
         if (intent != null && intent.hasExtra("title")) {

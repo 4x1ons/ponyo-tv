@@ -31,7 +31,10 @@ public class LiveChannelItemAdapter extends BaseQuickAdapter<LiveChannelItem, Ba
         View eq2 = holder.getView(R.id.eqBar2);
         View eq3 = holder.getView(R.id.eqBar3);
 
-        tvChannelNum.setText(String.format("%s", item.getChannelNum()));
+        int num = item.getChannelNum();
+        tvChannelNum.setText(num < 100
+                ? String.format(java.util.Locale.ROOT, "%02d", num)
+                : String.valueOf(num));
         tvChannel.setText(item.getChannelName());
         int sourceCount = item.getChannelUrls() == null ? 0 : item.getChannelUrls().size();
         if (tvSub != null) {

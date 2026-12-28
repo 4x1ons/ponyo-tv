@@ -18,7 +18,7 @@
         android:duplicateParentState="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
+        android:paddingStart="@dimen/vs_22"
         android:paddingEnd="14dp">
 
         <TextView
@@ -48,10 +48,10 @@
 
     <View
         android:id="@+id/stateRail"
-        android:layout_width="3dp"
-        android:layout_height="20dp"
+        android:layout_width="3mm"
+        android:layout_height="@dimen/vs_20"
         android:layout_gravity="start|center_vertical"
-        android:layout_marginStart="4dp"
+        android:layout_marginStart="@dimen/vs_8"
         android:background="@drawable/state_rail_primary"
         android:visibility="invisible" />
 </FrameLayout>

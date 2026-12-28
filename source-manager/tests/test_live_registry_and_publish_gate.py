@@ -121,3 +121,19 @@ def test_render_m3u_uses_reliable_logo_cdn_and_encodes_cctv5p():
     assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png" in m3u
     assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" in m3u
     assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" in m3u
+
+
+def test_order_channels_keeps_cctv_from_1_and_groups_cleanly():
+    agg = _load_agg()
+    items = [
+        {"channel": "湖南卫视", "group": "卫视", "best_status": "verified", "best_official_cdn": True, "best_latency_ms": 80},
+        {"channel": "CCTV13", "group": "央视", "best_status": "verified", "best_official_cdn": True, "best_latency_ms": 90},
+        {"channel": "CCTV14", "group": "央视", "best_status": "verified", "best_official_cdn": True, "best_latency_ms": 100},
+        {"channel": "CCTV5P", "group": "央视", "best_status": "verified", "best_official_cdn": False, "best_latency_ms": 400},
+        {"channel": "CCTV1", "group": "央视", "best_status": "verified", "best_official_cdn": False, "best_latency_ms": 900},
+        {"channel": "CCTV5", "group": "央视", "best_status": "verified", "best_official_cdn": False, "best_latency_ms": 500},
+        {"channel": "CCTV2", "group": "央视", "best_status": "candidate", "best_official_cdn": False, "best_latency_ms": 1500},
+        {"channel": "金鹰卡通", "group": "少儿", "best_status": "verified", "best_official_cdn": True, "best_latency_ms": 60},
+    ]
+    ordered = [c["channel"] for c in agg.order_channels(items)]
+    assert ordered == ["CCTV1", "CCTV2", "CCTV5", "CCTV5P", "CCTV13", "CCTV14", "湖南卫视", "金鹰卡通"]

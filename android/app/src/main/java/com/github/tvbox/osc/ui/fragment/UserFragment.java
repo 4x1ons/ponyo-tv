@@ -217,7 +217,7 @@ public class UserFragment extends BaseLazyFragment {
         if (hotList != null) {
             hotList.setNestedScrollingEnabled(false);
             if (hotList.getLayoutManager() == null) {
-                hotList.setLayoutManager(new V7GridLayoutManager(mContext, 6));
+                hotList.setLayoutManager(new V7GridLayoutManager(mContext, 7));
             }
         }
         androidx.core.widget.NestedScrollView homeScroll = view.findViewById(R.id.homeScroll);
@@ -241,7 +241,7 @@ public class UserFragment extends BaseLazyFragment {
         if (tvHotList != null && !(tvHotList.getLayoutManager() instanceof V7GridLayoutManager)) {
             tvHotList.setVisibility(View.VISIBLE);
             tvHotList.setHasFixedSize(true);
-            tvHotList.setLayoutManager(new V7GridLayoutManager(this.mContext, 6));
+            tvHotList.setLayoutManager(new V7GridLayoutManager(this.mContext, 7));
         }
         refreshContinueWatchingShelf();
     }

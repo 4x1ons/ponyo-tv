@@ -21,8 +21,8 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
 
 /** 首页「精选推荐」干净 2:3 竖海报卡（无底部黑条遮图，标题与副标位于海报下方）。 */
 public class HomeHotVodAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
-    private static final int POSTER_WIDTH = 184;
-    private static final int POSTER_HEIGHT = 276;
+    private static final int POSTER_WIDTH = 156;
+    private static final int POSTER_HEIGHT = 234;
     private static final int POSTER_RADIUS_DP = 14;
     private final int posterWidthMm;
     private final int posterHeightMm;

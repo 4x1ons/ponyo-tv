@@ -171,7 +171,9 @@ public class ImgUtil {
             options = options.dontAnimate();
         }
         if (newWidth > 0 && newHeight > 0) {
-            options = options.override(newWidth, newHeight);
+            options = options
+                    .downsample(com.bumptech.glide.load.resource.bitmap.DownsampleStrategy.AT_LEAST)
+                    .override(newWidth, newHeight);
         }
         return options;
     }
@@ -275,7 +277,9 @@ public class ImgUtil {
             options = options.dontAnimate();
         }
         if (newWidth > 0 && newHeight > 0) {
-            options = options.override(newWidth, newHeight);
+            options = options
+                    .downsample(com.bumptech.glide.load.resource.bitmap.DownsampleStrategy.AT_LEAST)
+                    .override(newWidth, newHeight);
         }
         com.bumptech.glide.RequestBuilder<Bitmap> builder = safeGlide(view)
                 .asBitmap()

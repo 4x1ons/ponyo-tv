@@ -68,7 +68,9 @@ public class FastSearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
         int radius = AutoSizeUtils.dp2px(mContext, 14);
         String pic = item == null || item.pic == null ? "" : item.pic.trim();
         if (!TextUtils.isEmpty(pic)) {
-            ImgUtil.load(pic, imageView, radius, width, height, meta.title);
+            int decodeW = Math.min(720, Math.round(width * 1.5f));
+            int decodeH = Math.min(1080, Math.round(height * 1.5f));
+            ImgUtil.load(pic, imageView, 0, decodeW, decodeH, meta.title);
         } else {
             Log.d(TAG, "empty image for item: " + meta.title);
             imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, radius));

@@ -102,7 +102,7 @@ public class SettingActivity extends BaseActivity {
             public void onItemSelected(TvRecyclerView parent, View itemView, int position) {
                 if (itemView != null) {
                     com.github.tvbox.osc.util.MotionHelper.applyFocusScale(itemView, true);
-                    SettingMenuAdapter.applyItemVisualState(itemView, position == defaultSelected, true);
+                    SettingMenuAdapter.applyItemVisualState(itemView, true, true);
                     sortChange = true;
                     sortFocused = position;
                     Hawk.put("setting_last_group", position);

@@ -76,4 +76,29 @@ public class V321UxFixesTest {
         assertEquals("", LivePlayActivity.extractBannerProgramTitle(""));
         assertEquals("", LivePlayActivity.extractBannerProgramTitle(null));
     }
+
+    @Test
+    public void formatUpdateProgressTextHandlesKnownAndUnknownTotalSize() {
+        assertEquals(
+                "正在下载 42% · 12.6 MB / 30.0 MB",
+                com.github.tvbox.osc.util.AppUpdateChecker.formatProgressText(
+                        Math.round(12.6 * 1024 * 1024),
+                        30L * 1024 * 1024,
+                        42)
+        );
+        assertEquals(
+                "正在下载 100% · 20.0 MB / 20.0 MB",
+                com.github.tvbox.osc.util.AppUpdateChecker.formatProgressText(
+                        20L * 1024 * 1024,
+                        20L * 1024 * 1024,
+                        120)
+        );
+        assertEquals(
+                "正在下载 5.5 MB",
+                com.github.tvbox.osc.util.AppUpdateChecker.formatProgressText(
+                        Math.round(5.5 * 1024 * 1024),
+                        -1L,
+                        -1)
+        );
+    }
 }

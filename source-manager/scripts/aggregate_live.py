@@ -1285,24 +1285,38 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
     }
 
 
+GROUP_ORDER = ("央视", "卫视", "少儿", "体育", "电影", "纪实", "凤凰", "新闻", "教育", "其他")
+_GROUP_RANK = {name: idx for idx, name in enumerate(GROUP_ORDER)}
+
+
+def _natural_channel_key(name: str) -> tuple:
+    raw = str(name or "").strip().upper()
+    m = re.match(r"^CCTV-?(\d+)(P|\+|K)?$", raw)
+    if m:
+        num = int(m.group(1))
+        suf = m.group(2) or ""
+        suf_rank = 1 if suf in ("P", "+") else (2 if suf == "K" else 0)
+        return (0, num, suf_rank, raw)
+    parts = re.split(r"(\d+)", raw)
+    tokens = tuple((0, int(p)) if p.isdigit() else (1, p) for p in parts if p)
+    return (1, tokens)
+
+
 def order_channels(
     built: list[dict],
     default_channels: list[str] = DEFAULT_CHANNELS,
 ) -> list[dict]:
-    """排序聚合频道：稳定低延迟的官方国内 CDN 排首位，避免默认打开抖动中转。"""
+    """严格按分组与频道号排序：央视从 CCTV1..CCTV17 依次排列，避免被测速延迟打乱。"""
     order = {name: idx for idx, name in enumerate(default_channels)}
 
     def _key(c: dict) -> tuple:
-        status = c.get("best_status")
-        is_official = bool(c.get("best_official_cdn"))
-        latency = int(c.get("best_latency_ms") or 9999)
-        if status == "verified" and is_official and latency <= 2500:
-            tier = 0
-        elif status == "verified":
-            tier = 1
-        else:
-            tier = 2
-        return (tier, order.get(c.get("channel"), 999))
+        grp = c.get("group") or group_of(c.get("channel") or "")
+        ch = str(c.get("channel") or "")
+        return (
+            _GROUP_RANK.get(grp, 99),
+            order.get(ch, 9999),
+            _natural_channel_key(ch),
+        )
 
     return sorted(built, key=_key)
 

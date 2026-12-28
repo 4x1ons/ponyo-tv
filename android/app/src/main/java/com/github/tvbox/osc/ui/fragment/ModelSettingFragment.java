@@ -123,6 +123,9 @@ public class ModelSettingFragment extends BaseLazyFragment {
     private SwitchCompat tvDanmuOpenText;
     private TextView tvDanmuApiText;
     private TextView tvClearCacheSize;
+    private boolean checkingUpdate = false;
+    private AppUpdateChecker.DownloadHandle updateDownloadHandle;
+    private AppUpdateChecker.UpdateInfo pendingUpdateInfo;
     private ScrollView settingScrollView;
     private int lastFocusedViewId = View.NO_ID;
     private int lastScrollY;
@@ -348,12 +351,19 @@ public class ModelSettingFragment extends BaseLazyFragment {
         });
         refreshParseSettingVisibility();
         refreshParseSettingSummary();
-        TextView tvCheckUpdate = findViewById(R.id.tvCheckUpdate);
-        if (tvCheckUpdate != null) {
-            String ver = DefaultConfig.getAppVersionName(mContext);
-            if (ver != null && !ver.isEmpty()) {
-                tvCheckUpdate.setText(ver);
-            }
+        final TextView tvCheckUpdate = findViewById(R.id.tvCheckUpdate);
+        final android.widget.ProgressBar pbCheckUpdateSpin = findViewById(R.id.pbCheckUpdateSpin);
+        final View llUpdateExpandPanel = findViewById(R.id.llUpdateExpandPanel);
+        final TextView tvUpdateNewVersion = findViewById(R.id.tvUpdateNewVersion);
+        final TextView tvUpdateNotes = findViewById(R.id.tvUpdateNotes);
+        final View llUpdateDownloadBox = findViewById(R.id.llUpdateDownloadBox);
+        final android.widget.ProgressBar pbUpdateDownload = findViewById(R.id.pbUpdateDownload);
+        final TextView tvUpdateProgressText = findViewById(R.id.tvUpdateProgressText);
+        final TextView btnUpdateNow = findViewById(R.id.btnUpdateNow);
+        final TextView btnUpdateCancel = findViewById(R.id.btnUpdateCancel);
+        final String currentVer = DefaultConfig.getAppVersionName(mContext);
+        if (tvCheckUpdate != null && currentVer != null && !currentVer.isEmpty()) {
+            tvCheckUpdate.setText(currentVer);
         }
         View llCheckUpdate = findViewById(R.id.llCheckUpdate);
         if (llCheckUpdate != null) {
@@ -361,7 +371,159 @@ public class ModelSettingFragment extends BaseLazyFragment {
                 @Override
                 public void onClick(View v) {
                     FastClickCheckUtil.check(v);
-                    AppUpdateChecker.checkForUpdate(mActivity);
+                    if (checkingUpdate || updateDownloadHandle != null) {
+                        return;
+                    }
+                    checkingUpdate = true;
+                    if (tvCheckUpdate != null) tvCheckUpdate.setVisibility(View.GONE);
+                    if (pbCheckUpdateSpin != null) pbCheckUpdateSpin.setVisibility(View.VISIBLE);
+                    AppUpdateChecker.checkForUpdateAsync(mActivity, new AppUpdateChecker.CheckCallback() {
+                        @Override
+                        public void onLatest(String currentVersionName) {
+                            if (!isAdded()) return;
+                            checkingUpdate = false;
+                            if (pbCheckUpdateSpin != null) pbCheckUpdateSpin.setVisibility(View.GONE);
+                            if (tvCheckUpdate != null) {
+                                tvCheckUpdate.setVisibility(View.VISIBLE);
+                                tvCheckUpdate.setText(currentVersionName != null && !currentVersionName.isEmpty() ? currentVersionName : currentVer);
+                                tvCheckUpdate.setTextColor(getResources().getColorStateList(R.color.cinema_secondary_btn_text));
+                            }
+                            if (llUpdateExpandPanel != null) llUpdateExpandPanel.setVisibility(View.GONE);
+                            pendingUpdateInfo = null;
+                            ToastUtil.info(mActivity, "当前已是最新版本");
+                        }
+
+                        @Override
+                        public void onUpdateAvailable(AppUpdateChecker.UpdateInfo info) {
+                            if (!isAdded()) return;
+                            checkingUpdate = false;
+                            pendingUpdateInfo = info;
+                            if (pbCheckUpdateSpin != null) pbCheckUpdateSpin.setVisibility(View.GONE);
+                            if (tvCheckUpdate != null) {
+                                tvCheckUpdate.setVisibility(View.VISIBLE);
+                                tvCheckUpdate.setText("发现新版本");
+                                tvCheckUpdate.setTextColor(androidx.core.content.ContextCompat.getColor(mContext, R.color.md3_primary));
+                            }
+                            if (tvUpdateNewVersion != null) {
+                                String label = info.versionName.isEmpty() ? String.valueOf(info.versionCode) : info.versionName;
+                                tvUpdateNewVersion.setText("发现新版本：" + label);
+                            }
+                            if (tvUpdateNotes != null) {
+                                tvUpdateNotes.setText(android.text.TextUtils.isEmpty(info.notes) ? "体验优化与稳定性修复" : info.notes);
+                            }
+                            if (llUpdateDownloadBox != null) llUpdateDownloadBox.setVisibility(View.GONE);
+                            if (btnUpdateNow != null) {
+                                btnUpdateNow.setEnabled(true);
+                                btnUpdateNow.setVisibility(View.VISIBLE);
+                                btnUpdateNow.setText("立即更新");
+                            }
+                            if (btnUpdateCancel != null) btnUpdateCancel.setText("收起");
+                            if (llUpdateExpandPanel != null) llUpdateExpandPanel.setVisibility(View.VISIBLE);
+                            if (btnUpdateNow != null) {
+                                btnUpdateNow.post(() -> {
+                                    if (isAdded() && btnUpdateNow != null) btnUpdateNow.requestFocus();
+                                });
+                            }
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (!isAdded()) return;
+                            checkingUpdate = false;
+                            if (pbCheckUpdateSpin != null) pbCheckUpdateSpin.setVisibility(View.GONE);
+                            if (tvCheckUpdate != null) {
+                                tvCheckUpdate.setVisibility(View.VISIBLE);
+                                if (currentVer != null && !currentVer.isEmpty()) tvCheckUpdate.setText(currentVer);
+                            }
+                            ToastUtil.info(mActivity, message);
+                        }
+                    });
+                }
+            });
+        }
+        if (btnUpdateNow != null) {
+            btnUpdateNow.setOnClickListener(v -> {
+                FastClickCheckUtil.check(v);
+                if (pendingUpdateInfo == null || updateDownloadHandle != null) return;
+                if (llUpdateDownloadBox != null) llUpdateDownloadBox.setVisibility(View.VISIBLE);
+                if (pbUpdateDownload != null) {
+                    pbUpdateDownload.setIndeterminate(false);
+                    pbUpdateDownload.setProgress(0);
+                }
+                if (tvUpdateProgressText != null) tvUpdateProgressText.setText("准备下载安装包...");
+                btnUpdateNow.setEnabled(false);
+                btnUpdateNow.setText("下载中...");
+                if (btnUpdateCancel != null) btnUpdateCancel.setText("取消下载");
+                updateDownloadHandle = AppUpdateChecker.downloadApkAsync(mActivity, pendingUpdateInfo,
+                        new AppUpdateChecker.DownloadCallback() {
+                            @Override
+                            public void onProgress(long downloadedBytes, long totalBytes, int percent) {
+                                if (!isAdded()) return;
+                                if (pbUpdateDownload != null) {
+                                    if (percent >= 0) {
+                                        pbUpdateDownload.setIndeterminate(false);
+                                        pbUpdateDownload.setProgress(percent);
+                                    } else {
+                                        pbUpdateDownload.setIndeterminate(true);
+                                    }
+                                }
+                                if (tvUpdateProgressText != null) {
+                                    tvUpdateProgressText.setText(AppUpdateChecker.formatProgressText(downloadedBytes, totalBytes, percent));
+                                }
+                            }
+
+                            @Override
+                            public void onVerifying() {
+                                if (!isAdded()) return;
+                                if (pbUpdateDownload != null) pbUpdateDownload.setIndeterminate(true);
+                                if (tvUpdateProgressText != null) tvUpdateProgressText.setText("正在校验安装包...");
+                            }
+
+                            @Override
+                            public void onCompleted(File apkFile) {
+                                if (!isAdded()) return;
+                                updateDownloadHandle = null;
+                                if (pbUpdateDownload != null) {
+                                    pbUpdateDownload.setIndeterminate(false);
+                                    pbUpdateDownload.setProgress(100);
+                                }
+                                if (tvUpdateProgressText != null) tvUpdateProgressText.setText("下载完成，正在拉起安装器...");
+                                btnUpdateNow.setEnabled(true);
+                                btnUpdateNow.setText("重新安装");
+                                if (btnUpdateCancel != null) btnUpdateCancel.setText("收起");
+                            }
+
+                            @Override
+                            public void onCancelled() {
+                                if (!isAdded()) return;
+                                updateDownloadHandle = null;
+                                if (tvUpdateProgressText != null) tvUpdateProgressText.setText("已取消下载");
+                                btnUpdateNow.setEnabled(true);
+                                btnUpdateNow.setText("立即更新");
+                                if (btnUpdateCancel != null) btnUpdateCancel.setText("收起");
+                            }
+
+                            @Override
+                            public void onError(String message) {
+                                if (!isAdded()) return;
+                                updateDownloadHandle = null;
+                                if (pbUpdateDownload != null) pbUpdateDownload.setIndeterminate(false);
+                                if (tvUpdateProgressText != null) tvUpdateProgressText.setText("下载失败：" + message);
+                                btnUpdateNow.setEnabled(true);
+                                btnUpdateNow.setText("重试下载");
+                                if (btnUpdateCancel != null) btnUpdateCancel.setText("收起");
+                            }
+                        });
+            });
+        }
+        if (btnUpdateCancel != null) {
+            btnUpdateCancel.setOnClickListener(v -> {
+                FastClickCheckUtil.check(v);
+                if (updateDownloadHandle != null) {
+                    updateDownloadHandle.cancel();
+                } else if (llUpdateExpandPanel != null) {
+                    llUpdateExpandPanel.setVisibility(View.GONE);
+                    if (llCheckUpdate != null) llCheckUpdate.requestFocus();
                 }
             });
         }
@@ -1491,6 +1653,11 @@ public class ModelSettingFragment extends BaseLazyFragment {
     @Override
     public void onDestroyView() {
         OkGo.getInstance().cancelTag("wp_download");
+        if (updateDownloadHandle != null) {
+            updateDownloadHandle.cancel();
+            updateDownloadHandle = null;
+        }
+        checkingUpdate = false;
         if (loadingSearchRemoteTvDialog != null) {
             try {
                 if (loadingSearchRemoteTvDialog.isShowing()) {
