@@ -1910,40 +1910,33 @@ public class DetailActivity extends BaseActivity {
         if (focused == null) return false;
 
         View next = null;
-        switch (focused.getId()) {
-            case R.id.previewPlayerBlock:
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvCollect;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
-                break;
-            case R.id.tvDes:
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = tvPlay;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && showPreview && llPlayerFragmentContainerBlock.getVisibility() == View.VISIBLE) next = llPlayerFragmentContainerBlock;
-                break;
-            case R.id.tvPlay:
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = tvQuickSearch;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
-                break;
-            case R.id.tvQuickSearch:
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvPlay;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = tvCollect;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
-                break;
-            case R.id.tvCollect:
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvQuickSearch;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && showPreview && llPlayerFragmentContainerBlock.getVisibility() == View.VISIBLE) next = llPlayerFragmentContainerBlock;
-                else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
-                break;
-            case R.id.mEmptyQuickSearch:
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = mEmptyBack;
-                break;
-            case R.id.mEmptyBack:
-                if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = mEmptyQuickSearch;
-                break;
-            default:
-                return false;
+        int id = focused.getId();
+        if (id == R.id.previewPlayerBlock) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvCollect;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
+        } else if (id == R.id.tvDes) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = tvPlay;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && showPreview && llPlayerFragmentContainerBlock.getVisibility() == View.VISIBLE) next = llPlayerFragmentContainerBlock;
+        } else if (id == R.id.tvPlay) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = tvQuickSearch;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
+        } else if (id == R.id.tvQuickSearch) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvPlay;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = tvCollect;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
+        } else if (id == R.id.tvCollect) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvQuickSearch;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && showPreview && llPlayerFragmentContainerBlock.getVisibility() == View.VISIBLE) next = llPlayerFragmentContainerBlock;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
+        } else if (id == R.id.mEmptyQuickSearch) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = mEmptyBack;
+        } else if (id == R.id.mEmptyBack) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = mEmptyQuickSearch;
+        } else {
+            return false;
         }
         if (next == null) return false;
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;

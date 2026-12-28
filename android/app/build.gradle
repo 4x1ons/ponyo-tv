@@ -1,13 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
-    compileSdkVersion 33
+    namespace 'com.github.tvbox.osc'
+    compileSdk 34
 
     defaultConfig {
         applicationId 'com.darkings.ponyotv'
         targetSdkVersion 33
-        versionCode 202612283
-        versionName 'Ponyo-20261228-jx3.1.1'
+        versionCode 202612284
+        versionName 'Ponyo-20261228-jx3.2.0'
         multiDexEnabled true
         vectorDrawables.useSupportLibrary = true
         //设置room的Schema的位置

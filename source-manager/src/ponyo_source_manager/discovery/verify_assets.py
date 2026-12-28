@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -14,6 +15,17 @@ from urllib.parse import urlsplit
 import requests
 
 from ponyo_source_manager.core.common import REPORT_DIR
+
+_TLS = threading.local()
+
+
+def _get_session() -> requests.Session:
+    session = getattr(_TLS, "session", None)
+    if session is None:
+        session = requests.Session()
+        session.trust_env = False
+        _TLS.session = session
+    return session
 
 
 def collect_assets(type_audit: dict) -> list[dict]:
@@ -39,36 +51,39 @@ def collect_assets(type_audit: dict) -> list[dict]:
     return sorted(assets.values(), key=lambda item: item["url"])
 
 
-def fetch_asset(url: str, timeout: float = 12.0) -> dict:
-    session = requests.Session()
-    session.trust_env = False
+def fetch_asset(url: str, timeout: float = 6.0) -> dict:
+    session = _get_session()
     started = time.monotonic()
+    connect_timeout = min(3.5, timeout)
     try:
         response = session.get(
             url,
             headers={"Range": "bytes=0-4095", "User-Agent": "PonyoSourceManager/1.0"},
-            timeout=timeout,
+            timeout=(connect_timeout, timeout),
             allow_redirects=True,
             stream=True,
         )
-        body = response.raw.read(4096, decode_content=True)
-        latency_ms = int((time.monotonic() - started) * 1000)
-        content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
-        path = urlsplit(response.url).path.lower()
-        looks_html = body.lstrip().lower().startswith((b"<!doctype html", b"<html"))
-        ok = response.status_code in {200, 206} and bool(body)
-        reason = None
-        if response.status_code not in {200, 206}:
-            reason = f"http_{response.status_code}"
-        elif not body:
-            reason = "empty_body"
-        elif looks_html and path.endswith((".js", ".json", ".jar", ".py")):
-            ok, reason = False, "unexpected_html"
-        return {
-            "success": bool(ok), "status_code": response.status_code,
-            "final_url": response.url, "content_type": content_type,
-            "bytes_sampled": len(body), "latency_ms": latency_ms, "error": reason,
-        }
+        try:
+            body = response.raw.read(4096, decode_content=True)
+            latency_ms = int((time.monotonic() - started) * 1000)
+            content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+            path = urlsplit(response.url).path.lower()
+            looks_html = body.lstrip().lower().startswith((b"<!doctype html", b"<html"))
+            ok = response.status_code in {200, 206} and bool(body)
+            reason = None
+            if response.status_code not in {200, 206}:
+                reason = f"http_{response.status_code}"
+            elif not body:
+                reason = "empty_body"
+            elif looks_html and path.endswith((".js", ".json", ".jar", ".py")):
+                ok, reason = False, "unexpected_html"
+            return {
+                "success": bool(ok), "status_code": response.status_code,
+                "final_url": response.url, "content_type": content_type,
+                "bytes_sampled": len(body), "latency_ms": latency_ms, "error": reason,
+            }
+        finally:
+            response.close()
     except requests.RequestException as exc:
         return {
             "success": False, "status_code": None, "final_url": None,
@@ -76,20 +91,45 @@ def fetch_asset(url: str, timeout: float = 12.0) -> dict:
             "latency_ms": int((time.monotonic() - started) * 1000),
             "error": str(exc)[:300],
         }
-    finally:
-        session.close()
 
 
 def verify_assets(
     type_audit: dict,
     *,
     fetcher: Callable[[str], dict] = fetch_asset,
-    workers: int = 12,
+    workers: int = 32,
+    timeout: float = 6.0,
+    host_fail_limit: int = 5,
 ) -> dict:
     assets = collect_assets(type_audit)
     results: list[dict] = []
+    lock = threading.Lock()
+    host_failures: dict[str, int] = {}
+
+    def _probe(url: str) -> dict:
+        host = urlsplit(url).netloc.lower()
+        if host_fail_limit > 0 and host:
+            with lock:
+                if host_failures.get(host, 0) >= host_fail_limit:
+                    return {
+                        "success": False, "status_code": None, "final_url": None,
+                        "content_type": "", "bytes_sampled": 0, "latency_ms": 0,
+                        "error": "host_circuit_open",
+                    }
+        try:
+            probe = fetcher(url, timeout=timeout) if fetcher is fetch_asset else fetcher(url)
+        except Exception as exc:  # injected/custom fetcher containment
+            probe = {"success": False, "status_code": None, "error": str(exc)[:300]}
+        if host_fail_limit > 0 and host:
+            with lock:
+                if probe.get("success") or probe.get("status_code") is not None:
+                    host_failures[host] = 0
+                else:
+                    host_failures[host] = host_failures.get(host, 0) + 1
+        return probe
+
     with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
-        pending = {executor.submit(fetcher, item["url"]): item for item in assets}
+        pending = {executor.submit(_probe, item["url"]): item for item in assets}
         for future in as_completed(pending):
             item = pending[future]
             try:
@@ -151,10 +191,17 @@ def main() -> None:
     parser.add_argument("--audit", default=str(REPORT_DIR / "source-type-audit.json"))
     parser.add_argument("--json", default=str(REPORT_DIR / "resolved-asset-health.json"))
     parser.add_argument("--markdown", default=str(REPORT_DIR / "resolved-asset-health.md"))
-    parser.add_argument("--workers", type=int, default=12)
+    parser.add_argument("--workers", type=int, default=32)
+    parser.add_argument("--timeout", type=float, default=6.0)
+    parser.add_argument("--host-fail-limit", type=int, default=5)
     args = parser.parse_args()
     audit = json.loads(Path(args.audit).read_text(encoding="utf-8"))
-    report = verify_assets(audit, workers=args.workers)
+    report = verify_assets(
+        audit,
+        workers=args.workers,
+        timeout=args.timeout,
+        host_fail_limit=args.host_fail_limit,
+    )
     json_path, md_path = Path(args.json), Path(args.markdown)
     json_path.parent.mkdir(parents=True, exist_ok=True)
     md_path.parent.mkdir(parents=True, exist_ok=True)

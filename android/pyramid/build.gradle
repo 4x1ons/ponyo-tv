@@ -4,11 +4,12 @@ plugins {
 }
 
 android {
-    compileSdk 33
+    namespace 'com.undcover.freedom.pyramid'
+    compileSdk 34
 
     defaultConfig {
-        minSdkVersion 19
-        targetSdkVersion 28
+        minSdk 21
+        targetSdk 33
         python {
             buildPython("C:/Users/Jie/AppData/Roaming/uv/python/cpython-3.11-windows-x86_64-none/python.exe")
             pip {
@@ -67,7 +68,6 @@ android {
             python.srcDirs = ["src/python"]
         }
     }
-    buildToolsVersion '30.0.3'
 }
 
 dependencies {
