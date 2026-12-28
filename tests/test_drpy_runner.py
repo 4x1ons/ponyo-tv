@@ -186,7 +186,7 @@ def test_batch_route_circuit_breaker_skips_dead_route(tmp_path, monkeypatch):
     con.close()
 
     kw_file = tmp_path / "kw.json"
-    kw_file.write_text(json.dumps({"general": ["庆余年"]}), encoding="utf-8")
+    kw_file.write_text(json.dumps({"profiles": {"general": ["庆余年", "流浪地球", "熊出没"]}}), encoding="utf-8")
 
     monkeypatch.setenv("PONYO_DRPY_ROUTE_CIRCUIT_FAILS", "2")
     monkeypatch.setattr(drpy_runner, "_backoff_fingerprints", lambda *_a, **_k: set())
@@ -202,4 +202,4 @@ def test_batch_route_circuit_breaker_skips_dead_route(tmp_path, monkeypatch):
     assert summary["failed"] == 2
     assert summary["skipped_route_circuit"] == 3
     assert summary["circuit_broken_routes"] == [drpy_runner.DRPY_EXECUTION_ROUTE]
-    assert len(calls) == 2
+    assert len(calls) == 6
