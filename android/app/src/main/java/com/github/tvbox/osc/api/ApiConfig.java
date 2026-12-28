@@ -202,12 +202,17 @@ public class ApiConfig {
     }
     public static final String PRIMARY_SUBSCRIPTION_URL = "https://api.ponyo.fun/ponyo.json";
     public static final String BACKUP_SUBSCRIPTION_URL = "https://cdn.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/ponyo.json";
+    public static final String PRIMARY_LIVE_URL = "https://api.ponyo.fun/aggregated-live.m3u";
+    public static final String BACKUP_LIVE_URL = "https://cdn.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/aggregated-live.m3u";
     private static final String SELF_HOSTED_MAIN_JAR_URL = "https://api.ponyo.fun/assets/jar/spider.jar";
 
     public static String getFallbackSubscriptionUrl(String requestUrl) {
         if (requestUrl == null || requestUrl.isEmpty()) return null;
         if (requestUrl.equals(PRIMARY_SUBSCRIPTION_URL) || requestUrl.startsWith(PRIMARY_SUBSCRIPTION_URL + "?")) {
             return BACKUP_SUBSCRIPTION_URL;
+        }
+        if (requestUrl.equals(PRIMARY_LIVE_URL) || requestUrl.startsWith(PRIMARY_LIVE_URL + "?")) {
+            return BACKUP_LIVE_URL;
         }
         return null;
     }

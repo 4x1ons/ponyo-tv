@@ -34,7 +34,6 @@ import com.github.tvbox.osc.ui.activity.HomeActivity;
 import com.github.tvbox.osc.ui.activity.FastSearchActivity;
 import com.github.tvbox.osc.ui.activity.SearchActivity;
 import com.github.tvbox.osc.ui.adapter.GridAdapter;
-import com.github.tvbox.osc.ui.adapter.GridFilterKVAdapter;
 import com.github.tvbox.osc.ui.tv.widget.LoadMoreView;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.HawkConfig;
@@ -84,6 +83,15 @@ public class GridFragment extends BaseLazyFragment {
     private boolean pullRefreshReady = false;
     private int pullRefreshThreshold = 0;
     private View loadSirView = null;
+    private View gridFilterHeader;
+    private View btnFilterChip;
+    private TextView tvFilterLabel;
+    private android.widget.ImageView ivFilterIcon;
+    private TextView tvActiveFilterTags;
+    private TextView btnFilterReset;
+    private TextView tvGridSummary;
+    private com.github.tvbox.osc.ui.tv.widget.GridFilterPanel gridFilterPanel;
+    private View filterReturnFocusView;
 
     private static class GridInfo{
         public String sortID="";
@@ -161,7 +169,175 @@ public class GridFragment extends BaseLazyFragment {
         info.loadService = this.mLoadService;
         this.mGrids.push(info);
     }
+    public boolean hasVisibleFilterChip() {
+        return gridFilterHeader != null
+                && gridFilterHeader.getVisibility() == View.VISIBLE
+                && btnFilterChip != null
+                && btnFilterChip.getVisibility() == View.VISIBLE
+                && btnFilterChip.isFocusable();
+    }
+
+    public boolean isFilterPanelVisible() {
+        return gridFilterPanel != null && gridFilterPanel.isPanelVisible();
+    }
+
+    public void toggleFilterPanel(View returnFocus) {
+        if (isFilterPanelVisible()) {
+            closeFilterPanel(true);
+        } else {
+            openFilterPanel(returnFocus);
+        }
+    }
+
+    private void applyGridColumns(boolean drawerOpen) {
+        if (mGridView == null || isFolederMode()) return;
+        RecyclerView.LayoutManager lm = mGridView.getLayoutManager();
+        if (lm instanceof V7GridLayoutManager) {
+            V7GridLayoutManager glm = (V7GridLayoutManager) lm;
+            int targetSpan = drawerOpen ? 4 : 6;
+            if (glm.getSpanCount() != targetSpan) {
+                glm.setSpanCount(targetSpan);
+            }
+        }
+        int leftPad = me.jessyan.autosize.utils.AutoSizeUtils.mm2px(mContext, drawerOpen ? 16 : 36);
+        if (mGridView.getPaddingLeft() != leftPad) {
+            mGridView.setPadding(leftPad, mGridView.getPaddingTop(), mGridView.getPaddingRight(), mGridView.getPaddingBottom());
+        }
+        mGridView.requestLayout();
+    }
+
+    public void openFilterPanel(View returnFocus) {
+        if (sortData == null || sortData.filters == null || sortData.filters.isEmpty() || gridFilterPanel == null) {
+            return;
+        }
+        filterReturnFocusView = returnFocus != null ? returnFocus : btnFilterChip;
+        gridFilterPanel.setData(sortData);
+        gridFilterPanel.setOnChange(() -> {
+            toggleFilterColor();
+            updateFilterChipState();
+            refreshForFilter();
+        });
+        gridFilterPanel.setOnUpOut(() -> {
+            if (btnFilterChip != null) {
+                btnFilterChip.requestFocus();
+            }
+        });
+        gridFilterPanel.setOnDownOut(null);
+        gridFilterPanel.setOnRightOut(this::focusPosterGrid);
+        applyGridColumns(true);
+        gridFilterPanel.showPanel();
+        updateFilterChipState();
+    }
+
+    public void closeFilterPanel(boolean restoreFocus) {
+        if (gridFilterPanel == null || !gridFilterPanel.isPanelVisible()) {
+            return;
+        }
+        View target = filterReturnFocusView;
+        filterReturnFocusView = null;
+        gridFilterPanel.hidePanel();
+        applyGridColumns(false);
+        updateFilterChipState();
+        if (restoreFocus) {
+            if (target != null
+                    && target.isAttachedToWindow()
+                    && target.isFocusable()
+                    && target.getVisibility() == View.VISIBLE) {
+                target.requestFocus();
+            } else if (btnFilterChip != null
+                    && btnFilterChip.isFocusable()
+                    && btnFilterChip.getVisibility() == View.VISIBLE) {
+                btnFilterChip.requestFocus();
+            }
+        }
+    }
+
+    public void updateFilterChipState() {
+        if (btnFilterChip == null) return;
+        boolean open = isFilterPanelVisible();
+        List<String> labels = (sortData != null)
+                ? sortData.getSelectedFilterLabels() : java.util.Collections.emptyList();
+        int count = labels.size();
+        if (tvFilterLabel != null) {
+            tvFilterLabel.setText(open ? "收起筛选" : "筛选");
+        }
+        if (ivFilterIcon != null) {
+            float targetRot = open ? 180f : 0f;
+            if (com.github.tvbox.osc.util.MotionHelper.isReduceMotion()) {
+                ivFilterIcon.animate().cancel();
+                ivFilterIcon.setRotation(targetRot);
+            } else if (Math.abs(ivFilterIcon.getRotation() - targetRot) > 0.5f) {
+                ivFilterIcon.animate().cancel();
+                ivFilterIcon.animate().rotation(targetRot).setDuration(180L).start();
+            }
+        }
+        btnFilterChip.setSelected(open || count > 0);
+        if (count > 0) {
+            if (tvActiveFilterTags != null) {
+                tvActiveFilterTags.setVisibility(View.VISIBLE);
+                tvActiveFilterTags.setText(android.text.TextUtils.join(" · ", labels));
+            }
+            if (btnFilterReset != null) {
+                btnFilterReset.setVisibility(View.VISIBLE);
+            }
+        } else {
+            if (tvActiveFilterTags != null) {
+                tvActiveFilterTags.setVisibility(View.GONE);
+            }
+            if (btnFilterReset != null) {
+                btnFilterReset.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private void updateGridSummary() {
+        if (tvGridSummary == null) return;
+        int count = (gridAdapter != null && gridAdapter.getData() != null) ? gridAdapter.getData().size() : 0;
+        if (count <= 0) {
+            tvGridSummary.setVisibility(View.GONE);
+            return;
+        }
+        tvGridSummary.setVisibility(View.VISIBLE);
+        tvGridSummary.setText((maxPage > 1 && page <= maxPage) ? ("已加载 " + count + " 部") : ("共 " + count + " 部"));
+    }
+
     // 丢弃当前页面，将页面还原成上一个保存的页面
+    public boolean focusFirstItem() {
+        if (hasVisibleFilterChip()) {
+            btnFilterChip.requestFocus();
+            return true;
+        }
+        return focusPosterGrid();
+    }
+
+    private boolean focusPosterGrid() {
+        if (!isAdded() || mGridView == null || gridAdapter == null || gridAdapter.getItemCount() == 0) {
+            return false;
+        }
+        if (focusedView != null && focusedView.getParent() == mGridView && focusedView.isAttachedToWindow()) {
+            focusedView.requestFocus();
+            return true;
+        }
+        mGridView.setSelectedPosition(0);
+        RecyclerView.LayoutManager lm = mGridView.getLayoutManager();
+        View item = lm != null ? lm.findViewByPosition(0) : null;
+        if (item != null) {
+            item.requestFocus();
+            return true;
+        }
+        mGridView.post(() -> {
+            if (isAdded() && mGridView != null && mGridView.getLayoutManager() != null) {
+                View first = mGridView.getLayoutManager().findViewByPosition(0);
+                if (first != null) {
+                    first.requestFocus();
+                } else {
+                    mGridView.requestFocus();
+                }
+            }
+        });
+        return true;
+    }
+
     public boolean restoreView(){
         if(mGrids.empty()) return false;
         this.showSuccess();
@@ -236,26 +412,118 @@ public class GridFragment extends BaseLazyFragment {
                 }
             }
         });
-        TextView btnFilterChip = findViewById(R.id.btnGridFilterChip);
-        TextView tvGridSummary = findViewById(R.id.tvGridSummary);
-        if (btnFilterChip != null) {
-            boolean hasFilters = sortData != null && sortData.filters != null && !sortData.filters.isEmpty();
-            String label = sortData == null ? "全部类型" : sortData.name;
-            btnFilterChip.setText(hasFilters ? ("筛选 · " + label + " ▾") : label);
-            btnFilterChip.setFocusable(hasFilters);
-            btnFilterChip.setClickable(hasFilters);
-            btnFilterChip.setOnClickListener(v -> {
-                if (hasFilters && getActivity() instanceof HomeActivity) {
-                    ((HomeActivity) getActivity()).showFilterPanel(GridFragment.this);
-                }
-            });
+        gridFilterHeader = findViewById(R.id.gridFilterHeader);
+        btnFilterChip = findViewById(R.id.btnGridFilterChip);
+        tvFilterLabel = findViewById(R.id.tvGridFilterLabel);
+        ivFilterIcon = findViewById(R.id.ivGridFilterIcon);
+        tvActiveFilterTags = findViewById(R.id.tvActiveFilterTags);
+        btnFilterReset = findViewById(R.id.btnGridFilterReset);
+        tvGridSummary = findViewById(R.id.tvGridSummary);
+        gridFilterPanel = findViewById(R.id.gridFilterPanel);
+        boolean hasFilters = sortData != null && sortData.filters != null && !sortData.filters.isEmpty();
+        if (hasFilters) {
+            if (gridFilterHeader != null) gridFilterHeader.setVisibility(View.VISIBLE);
+            mGridView.setPadding(
+                    mGridView.getPaddingLeft(),
+                    me.jessyan.autosize.utils.AutoSizeUtils.mm2px(mContext, 6),
+                    mGridView.getPaddingRight(),
+                    mGridView.getPaddingBottom());
+            if (btnFilterChip != null) {
+                btnFilterChip.setVisibility(View.VISIBLE);
+                btnFilterChip.setFocusable(true);
+                btnFilterChip.setClickable(true);
+                btnFilterChip.setOnFocusChangeListener((v, hasFocus) ->
+                        com.github.tvbox.osc.util.MotionHelper.applyFocusScale(v, hasFocus));
+                btnFilterChip.setOnClickListener(v -> toggleFilterPanel(btnFilterChip));
+                btnFilterChip.setOnKeyListener((v, keyCode, event) -> {
+                    if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (getActivity() instanceof HomeActivity) {
+                            ((HomeActivity) getActivity()).focusSelectedCategoryTab();
+                        }
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (isFilterPanelVisible()) {
+                            gridFilterPanel.focusFirstFilter();
+                        } else {
+                            focusPosterGrid();
+                        }
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (btnFilterReset != null && btnFilterReset.getVisibility() == View.VISIBLE) {
+                            btnFilterReset.requestFocus();
+                        } else if (isFilterPanelVisible()) {
+                            focusPosterGrid();
+                        }
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                        return true;
+                    }
+                    return false;
+                });
+            }
+            if (btnFilterReset != null) {
+                btnFilterReset.setOnFocusChangeListener((v, hasFocus) ->
+                        com.github.tvbox.osc.util.MotionHelper.applyFocusScale(v, hasFocus));
+                btnFilterReset.setOnClickListener(v -> {
+                    if (sortData != null && sortData.filterSelect != null) {
+                        sortData.filterSelect.clear();
+                    }
+                    if (isFilterPanelVisible()) {
+                        gridFilterPanel.refreshSelectionStates();
+                    }
+                    toggleFilterColor();
+                    updateFilterChipState();
+                    refreshForFilter();
+                    if (btnFilterChip != null) {
+                        btnFilterChip.requestFocus();
+                    }
+                });
+                btnFilterReset.setOnKeyListener((v, keyCode, event) -> {
+                    if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                        if (btnFilterChip != null) {
+                            btnFilterChip.requestFocus();
+                        }
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (isFilterPanelVisible()) {
+                            focusPosterGrid();
+                        }
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (getActivity() instanceof HomeActivity) {
+                            ((HomeActivity) getActivity()).focusSelectedCategoryTab();
+                        }
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (isFilterPanelVisible()) {
+                            gridFilterPanel.focusFirstFilter();
+                        } else {
+                            focusPosterGrid();
+                        }
+                        return true;
+                    }
+                    return false;
+                });
+            }
+            updateFilterChipState();
+        } else {
+            if (gridFilterHeader != null) gridFilterHeader.setVisibility(View.GONE);
+            if (gridFilterPanel != null) gridFilterPanel.setVisibility(View.GONE);
+            mGridView.setPadding(
+                    mGridView.getPaddingLeft(),
+                    me.jessyan.autosize.utils.AutoSizeUtils.mm2px(mContext, 74),
+                    mGridView.getPaddingRight(),
+                    mGridView.getPaddingBottom());
         }
-        if (tvGridSummary != null) {
-            SourceBean sb = ApiConfig.get().getHomeSourceBean();
-            String srcName = sb == null ? "" : sb.getName();
-            String sortName = sortData == null ? "" : sortData.name;
-            tvGridSummary.setText(android.text.TextUtils.isEmpty(srcName) ? sortName : (srcName + " · " + sortName));
-        }
+        updateGridSummary();
 
         gridAdapter.setOnLoadMoreListener(new BaseQuickAdapter.RequestLoadMoreListener() {
             @Override
@@ -270,11 +538,20 @@ public class GridFragment extends BaseLazyFragment {
             @Override
             public void onItemPreSelected(TvRecyclerView parent, View itemView, int position) {
                 com.github.tvbox.osc.util.MotionHelper.applyFocusScale(itemView, false);
+                if (itemView != null) {
+                    View frame = itemView.findViewById(R.id.mItemFrame);
+                    if (frame != null) frame.animate().alpha(0.78f).setDuration(140L).start();
+                }
             }
 
             @Override
             public void onItemSelected(TvRecyclerView parent, View itemView, int position) {
+                focusedView = itemView;
                 com.github.tvbox.osc.util.MotionHelper.applyFocusScale(itemView, true);
+                if (itemView != null) {
+                    View frame = itemView.findViewById(R.id.mItemFrame);
+                    if (frame != null) frame.animate().alpha(1.0f).setDuration(140L).start();
+                }
             }
 
             @Override
@@ -285,7 +562,19 @@ public class GridFragment extends BaseLazyFragment {
         mGridView.setOnInBorderKeyEventListener(new TvRecyclerView.OnInBorderKeyEventListener() {
             @Override
             public boolean onInBorderKeyEvent(int direction, View focused) {
+                if (direction == View.FOCUS_LEFT && isFilterPanelVisible()) {
+                    gridFilterPanel.focusLastOrFirstFilter();
+                    return true;
+                }
                 if (direction == View.FOCUS_UP) {
+                    if (hasVisibleFilterChip()) {
+                        btnFilterChip.requestFocus();
+                        return true;
+                    }
+                    if (getActivity() instanceof HomeActivity) {
+                        ((HomeActivity) getActivity()).focusSelectedCategoryTab();
+                        return true;
+                    }
                 }
                 return false;
             }
@@ -447,6 +736,7 @@ public class GridFragment extends BaseLazyFragment {
                     }
                     page++;
                     maxPage = absXml.movie.pagecount;
+                    updateGridSummary();
                     if (maxPage>0 && page > maxPage) {
                         gridAdapter.loadMoreEnd();
                         gridAdapter.setEnableLoadMore(false);
@@ -466,9 +756,11 @@ public class GridFragment extends BaseLazyFragment {
                             ToastUtil.error(getContext(), "筛选结果加载失败，已保留当前列表");
                             gridAdapter.loadMoreComplete();
                             gridAdapter.setEnableLoadMore(true);
+                            updateGridSummary();
                             return;
                         }
                         hasActionItems = false;
+                        updateGridSummary();
                         if (absXml == null || absXml.failed) {
                             showErrorState();
                         } else {
@@ -578,9 +870,7 @@ public class GridFragment extends BaseLazyFragment {
     }
 
     public void showFilter() {
-        if (getActivity() instanceof HomeActivity) {
-            ((HomeActivity) getActivity()).showFilterPanel(this);
-        }
+        toggleFilterPanel(btnFilterChip);
     }
 
     private void showErrorState() {

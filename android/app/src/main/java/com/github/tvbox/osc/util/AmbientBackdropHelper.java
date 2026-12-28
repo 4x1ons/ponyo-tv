@@ -177,18 +177,33 @@ public final class AmbientBackdropHelper {
         }
     }
 
+    private static final String DEFAULT_AMBIENT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
     private static Object buildGlideModel(String rawUrl) {
-        if (!rawUrl.contains("@")) {
-            return rawUrl;
-        }
-        String[] parts = rawUrl.split("@");
-        String url = parts[0];
+        String url = rawUrl;
         LazyHeaders.Builder headers = new LazyHeaders.Builder();
-        for (int i = 1; i < parts.length; i++) {
-            int eq = parts[i].indexOf('=');
-            if (eq > 0) {
-                headers.addHeader(parts[i].substring(0, eq).trim(), parts[i].substring(eq + 1).trim());
+        boolean hasReferer = false;
+        boolean hasUa = false;
+        if (rawUrl.contains("@")) {
+            String[] parts = rawUrl.split("@");
+            url = parts[0];
+            for (int i = 1; i < parts.length; i++) {
+                int eq = parts[i].indexOf('=');
+                if (eq > 0) {
+                    String k = parts[i].substring(0, eq).trim();
+                    String v = parts[i].substring(eq + 1).trim();
+                    if ("Referer".equalsIgnoreCase(k)) hasReferer = true;
+                    if ("User-Agent".equalsIgnoreCase(k)) hasUa = true;
+                    headers.addHeader(k, v);
+                }
             }
+        }
+        String lower = url.toLowerCase(java.util.Locale.US);
+        if (!hasUa) {
+            headers.addHeader("User-Agent", DEFAULT_AMBIENT_UA);
+        }
+        if (!hasReferer && lower.contains("doubanio.com")) {
+            headers.addHeader("Referer", "https://movie.douban.com/");
         }
         return new GlideUrl(url, headers.build());
     }

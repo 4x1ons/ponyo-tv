@@ -27,6 +27,14 @@ public class AppUpdateAndFailoverTest {
                 ApiConfig.BACKUP_SUBSCRIPTION_URL,
                 ApiConfig.getFallbackSubscriptionUrl(ApiConfig.PRIMARY_SUBSCRIPTION_URL + "?t=123")
         );
+        assertEquals(
+                ApiConfig.BACKUP_LIVE_URL,
+                ApiConfig.getFallbackSubscriptionUrl(ApiConfig.PRIMARY_LIVE_URL)
+        );
+        assertEquals(
+                ApiConfig.BACKUP_LIVE_URL,
+                ApiConfig.getFallbackSubscriptionUrl(ApiConfig.PRIMARY_LIVE_URL + "?v=2")
+        );
         assertNull(ApiConfig.getFallbackSubscriptionUrl("https://example.com/ponyo.json"));
         assertNull(ApiConfig.getFallbackSubscriptionUrl(null));
         assertNull(ApiConfig.getFallbackSubscriptionUrl(""));
@@ -96,6 +104,114 @@ public class AppUpdateAndFailoverTest {
         assertNull(AppUpdateChecker.parseUpdateInfo("{bad json"));
         assertNull(AppUpdateChecker.parseUpdateInfo("{\"version_code\": 0, \"apk_url\": \"https://x/a.apk\"}"));
         assertNull(AppUpdateChecker.parseUpdateInfo("{\"version_code\": 10, \"apk_url\": \"ftp://x/a.apk\"}"));
+    }
+
+    @Test
+    public void parseUpdateInfoSelectsAbiSpecificDirectApkWithUniversalFallback() {
+        String abiJson = "{"
+                + "\"version_code\": 202612281,"
+                + "\"version_name\": \"Ponyo-20261228-jx3.0.4\","
+                + "\"apk_url\": \"https://api.ponyo.fun/releases/univ.apk\","
+                + "\"sha256\": \"0000\","
+                + "\"apk_urls\": {"
+                + "  \"arm64-v8a\": {\"url\": \"https://api.ponyo.fun/releases/v8a.apk\", \"backup_url\": \"https://github.com/o/r/releases/download/v3.0.4/v8a.apk\", \"sha256\": \"AAA\"},"
+                + "  \"armeabi-v7a\": {\"url\": \"https://api.ponyo.fun/releases/v7a.apk\", \"backup_url\": \"https://github.com/o/r/releases/download/v3.0.4/v7a.apk\", \"sha256\": \"BBB\"},"
+                + "  \"universal\": {\"url\": \"https://api.ponyo.fun/releases/univ.apk\", \"backup_url\": \"https://github.com/o/r/releases/download/v3.0.4/univ.apk\", \"sha256\": \"CCC\"}"
+                + "}"
+                + "}";
+        AppUpdateChecker.UpdateInfo v8 = AppUpdateChecker.parseUpdateInfo(abiJson, new String[]{"arm64-v8a", "armeabi-v7a"});
+        assertNotNull(v8);
+        assertEquals("https://api.ponyo.fun/releases/v8a.apk", v8.apkUrl);
+        assertEquals("https://github.com/o/r/releases/download/v3.0.4/v8a.apk", v8.backupApkUrl);
+        assertEquals("aaa", v8.sha256);
+
+        AppUpdateChecker.UpdateInfo v7 = AppUpdateChecker.parseUpdateInfo(abiJson, new String[]{"armeabi-v7a"});
+        assertNotNull(v7);
+        assertEquals("https://api.ponyo.fun/releases/v7a.apk", v7.apkUrl);
+        assertEquals("bbb", v7.sha256);
+
+        AppUpdateChecker.UpdateInfo univ = AppUpdateChecker.parseUpdateInfo(abiJson, new String[]{"x86_64"});
+        assertNotNull(univ);
+        assertEquals("https://api.ponyo.fun/releases/univ.apk", univ.apkUrl);
+        assertEquals("ccc", univ.sha256);
+
+        assertFalse(AppUpdateChecker.isValidApkContentType("text/html; charset=utf-8"));
+        assertFalse(AppUpdateChecker.isValidApkContentType("application/xhtml+xml"));
+        assertTrue(AppUpdateChecker.isValidApkContentType("application/vnd.android.package-archive"));
+        assertTrue(AppUpdateChecker.isValidApkContentType("application/octet-stream"));
+        assertTrue(AppUpdateChecker.isValidApkContentType(""));
+    }
+
+    @Test
+    public void doubanPosterUrlsUpgradeToHighResPreservingSuffix() {
+        assertEquals(
+                "https://img3.doubanio.com/view/photo/l_ratio_poster/public/p2936060033.jpg@Referer=https://www.douban.com/",
+                com.github.tvbox.osc.util.ImgUtil.upgradeHighResImageUrl(
+                        "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2936060033.jpg@Referer=https://www.douban.com/"
+                )
+        );
+        assertEquals(
+                "https://img9.doubanio.com/view/photo/l_ratio_poster/public/p123.jpg",
+                com.github.tvbox.osc.util.ImgUtil.upgradeHighResImageUrl(
+                        "https://img9.doubanio.com/view/photo/m/public/p123.jpg"
+                )
+        );
+        String other = "https://cdn.example.com/view/photo/s_ratio_poster/a.jpg";
+        assertEquals(other, com.github.tvbox.osc.util.ImgUtil.upgradeHighResImageUrl(other));
+    }
+
+    @Test
+    public void inlineImageHeadersDecodeSpacesAndNormalizeDoubanReferer() {
+        assertEquals(
+                "Mozilla/5.0 (Windows NT 10.0) A+B",
+                com.github.tvbox.osc.util.ImgUtil.normalizeInlineHeaderValue("Mozilla/5.0%20(Windows%20NT%2010.0)%20A+B")
+        );
+        assertEquals(
+                "https://movie.douban.com/",
+                com.github.tvbox.osc.util.ImgUtil.normalizeDoubanReferer(
+                        "https://img3.doubanio.com/view/photo/l_ratio_poster/public/p1.jpg",
+                        "https://api.douban.com/"
+                )
+        );
+        assertEquals(
+                "https://api.douban.com/",
+                com.github.tvbox.osc.util.ImgUtil.normalizeDoubanReferer(
+                        "https://cdn.example.com/p1.jpg",
+                        "https://api.douban.com/"
+                )
+        );
+    }
+
+    @Test
+    public void sortDataSelectedFilterLabelsFollowFilterOrderAndSkipEmpty() {
+        com.github.tvbox.osc.bean.MovieSort.SortData data = new com.github.tvbox.osc.bean.MovieSort.SortData("1", "电视剧筛选");
+        com.github.tvbox.osc.bean.MovieSort.SortFilter f1 = new com.github.tvbox.osc.bean.MovieSort.SortFilter();
+        f1.key = "type";
+        f1.name = "类型";
+        f1.values = new java.util.LinkedHashMap<>();
+        f1.values.put("不限", "");
+        f1.values.put("电视剧", "tv");
+        f1.values.put("综艺", "show");
+
+        com.github.tvbox.osc.bean.MovieSort.SortFilter f2 = new com.github.tvbox.osc.bean.MovieSort.SortFilter();
+        f2.key = "genre";
+        f2.name = "形式";
+        f2.values = new java.util.LinkedHashMap<>();
+        f2.values.put("不限", "");
+        f2.values.put("悬疑", "mystery");
+        f2.values.put("喜剧", "comedy");
+
+        data.filters.add(f1);
+        data.filters.add(f2);
+        data.filterSelect.put("genre", "mystery");
+        data.filterSelect.put("type", "tv");
+        assertEquals(java.util.Arrays.asList("电视剧", "悬疑"), data.getSelectedFilterLabels());
+
+        data.filterSelect.put("type", "");
+        assertEquals(java.util.Collections.singletonList("悬疑"), data.getSelectedFilterLabels());
+
+        data.filterSelect.clear();
+        assertTrue(data.getSelectedFilterLabels().isEmpty());
     }
 
     @Test

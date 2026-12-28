@@ -30,7 +30,8 @@ import okhttp3.Response;
 
 /**
  * Android TV 客户端 OTA 版本检查与安装助手。
- * 主地址走自有 api.ponyo.fun（no-store），失败时回退至 jsDelivr CDN。
+ * 主地址走自有 api.ponyo.fun（no-store），失败时回退至 jsDelivr CDN；
+ * 支持按设备 ABI 选择直链安装包，并在主下载地址失败/返回 HTML/校验不通过时自动回退备用直链。
  */
 public final class AppUpdateChecker {
     public static final String PRIMARY_VERSION_URL = "https://api.ponyo.fun/version.json";
@@ -51,21 +52,53 @@ public final class AppUpdateChecker {
         public final int versionCode;
         public final String versionName;
         public final String apkUrl;
+        public final String backupApkUrl;
         public final String sha256;
         public final String notes;
         public final boolean force;
 
         public UpdateInfo(int versionCode, String versionName, String apkUrl, String sha256, String notes, boolean force) {
+            this(versionCode, versionName, apkUrl, "", sha256, notes, force);
+        }
+
+        public UpdateInfo(int versionCode, String versionName, String apkUrl, String backupApkUrl, String sha256, String notes, boolean force) {
             this.versionCode = versionCode;
             this.versionName = versionName == null ? "" : versionName;
             this.apkUrl = apkUrl == null ? "" : apkUrl;
+            this.backupApkUrl = backupApkUrl == null ? "" : backupApkUrl;
             this.sha256 = sha256 == null ? "" : sha256;
             this.notes = notes == null ? "" : notes;
             this.force = force;
         }
     }
 
+    private static boolean isHttpUrl(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://") || lower.startsWith("http://");
+    }
+
+    public static boolean isValidApkContentType(String contentType) {
+        if (contentType == null || contentType.trim().isEmpty()) {
+            return true;
+        }
+        String lower = contentType.toLowerCase(Locale.ROOT);
+        return !lower.contains("text/html") && !lower.contains("application/xhtml");
+    }
+
     public static UpdateInfo parseUpdateInfo(String json) {
+        String[] abis = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                abis = Build.SUPPORTED_ABIS;
+            }
+        } catch (Throwable ignored) {
+            abis = null;
+        }
+        return parseUpdateInfo(json, abis);
+    }
+
+    public static UpdateInfo parseUpdateInfo(String json, String[] supportedAbis) {
         if (json == null || json.trim().isEmpty()) return null;
         try {
             JsonElement rootEl = JsonParser.parseString(json);
@@ -73,14 +106,47 @@ public final class AppUpdateChecker {
             JsonObject obj = rootEl.getAsJsonObject();
             int versionCode = readInt(obj, "version_code", 0);
             String versionName = readString(obj, "version_name");
-            String apkUrl = readString(obj, "apk_url");
-            String sha256 = readString(obj, "sha256").toLowerCase(Locale.ROOT);
             String notes = readString(obj, "notes");
             boolean force = readBoolean(obj, "force", false);
-            if (versionCode <= 0 || apkUrl.isEmpty()) return null;
-            String lowerUrl = apkUrl.toLowerCase(Locale.ROOT);
-            if (!lowerUrl.startsWith("https://") && !lowerUrl.startsWith("http://")) return null;
-            return new UpdateInfo(versionCode, versionName, apkUrl, sha256, notes, force);
+            if (versionCode <= 0) return null;
+
+            String apkUrl = "";
+            String backupApkUrl = "";
+            String sha256 = "";
+
+            // 优先按设备 ABI 从 apk_urls 对象中匹配直链
+            if (obj.has("apk_urls") && obj.get("apk_urls").isJsonObject()) {
+                JsonObject apkUrls = obj.getAsJsonObject("apk_urls");
+                JsonObject selected = null;
+                if (supportedAbis != null) {
+                    for (String abi : supportedAbis) {
+                        if (abi != null && apkUrls.has(abi) && apkUrls.get(abi).isJsonObject()) {
+                            selected = apkUrls.getAsJsonObject(abi);
+                            break;
+                        }
+                    }
+                }
+                if (selected == null && apkUrls.has("universal") && apkUrls.get("universal").isJsonObject()) {
+                    selected = apkUrls.getAsJsonObject("universal");
+                }
+                if (selected != null) {
+                    apkUrl = readString(selected, "url");
+                    backupApkUrl = readString(selected, "backup_url");
+                    sha256 = readString(selected, "sha256").toLowerCase(Locale.ROOT);
+                }
+            }
+
+            // 回退兼容扁平字段
+            if (!isHttpUrl(apkUrl)) {
+                apkUrl = readString(obj, "apk_url");
+                backupApkUrl = readString(obj, "backup_apk_url");
+                sha256 = readString(obj, "sha256").toLowerCase(Locale.ROOT);
+            }
+            if (!isHttpUrl(backupApkUrl)) {
+                backupApkUrl = "";
+            }
+            if (!isHttpUrl(apkUrl)) return null;
+            return new UpdateInfo(versionCode, versionName, apkUrl, backupApkUrl, sha256, notes, force);
         } catch (Throwable ignored) {
             return null;
         }
@@ -185,54 +251,65 @@ public final class AppUpdateChecker {
         dialog.show();
     }
 
+    private static String downloadSingleUrl(String url, File temp, File target, String expectedSha256) {
+        Response resp = null;
+        InputStream in = null;
+        FileOutputStream out = null;
+        String error = "";
+        try {
+            if (temp.exists()) temp.delete();
+            Request req = new Request.Builder().url(url).build();
+            resp = httpClient().newCall(req).execute();
+            if (!resp.isSuccessful() || resp.body() == null) {
+                error = "HTTP " + resp.code();
+            } else if (!isValidApkContentType(resp.header("Content-Type"))) {
+                error = "下载地址返回网页而非安装包";
+            } else {
+                in = resp.body().byteStream();
+                out = new FileOutputStream(temp);
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                }
+                out.flush();
+                closeQuietly(out);
+                out = null;
+                if (!TextUtils.isEmpty(expectedSha256)) {
+                    String actual = sha256Hex(temp);
+                    if (!expectedSha256.equalsIgnoreCase(actual)) {
+                        error = "安装包校验失败（SHA256不匹配）";
+                    }
+                }
+                if (TextUtils.isEmpty(error)) {
+                    if (target.exists()) target.delete();
+                    if (!temp.renameTo(target)) {
+                        FileUtils.copyFile(temp, target);
+                        temp.delete();
+                    }
+                }
+            }
+        } catch (Throwable th) {
+            error = th.getMessage();
+            if (TextUtils.isEmpty(error)) error = "下载异常";
+        } finally {
+            closeQuietly(in);
+            closeQuietly(out);
+            if (resp != null) closeQuietly(resp.body());
+            if (!TextUtils.isEmpty(error) && temp.exists()) temp.delete();
+        }
+        return error;
+    }
+
     private static void downloadAndInstall(Activity activity, UpdateInfo info) {
         ToastUtil.info(activity, "正在下载新版本安装包...");
         final File target = new File(activity.getCacheDir(), UPDATE_APK_NAME);
         IO_EXECUTOR.execute(() -> {
             File temp = new File(activity.getCacheDir(), UPDATE_APK_NAME + ".tmp");
-            String error = "";
-            Response resp = null;
-            InputStream in = null;
-            FileOutputStream out = null;
-            try {
-                if (temp.exists()) temp.delete();
-                Request req = new Request.Builder().url(info.apkUrl).build();
-                resp = httpClient().newCall(req).execute();
-                if (!resp.isSuccessful() || resp.body() == null) {
-                    error = "HTTP " + resp.code();
-                } else {
-                    in = resp.body().byteStream();
-                    out = new FileOutputStream(temp);
-                    byte[] buf = new byte[16384];
-                    int n;
-                    while ((n = in.read(buf)) != -1) {
-                        out.write(buf, 0, n);
-                    }
-                    out.flush();
-                    closeQuietly(out);
-                    out = null;
-                    if (!TextUtils.isEmpty(info.sha256)) {
-                        String actual = sha256Hex(temp);
-                        if (!info.sha256.equalsIgnoreCase(actual)) {
-                            error = "安装包校验失败（SHA256不匹配）";
-                        }
-                    }
-                    if (TextUtils.isEmpty(error)) {
-                        if (target.exists()) target.delete();
-                        if (!temp.renameTo(target)) {
-                            FileUtils.copyFile(temp, target);
-                            temp.delete();
-                        }
-                    }
-                }
-            } catch (Throwable th) {
-                error = th.getMessage();
-                if (TextUtils.isEmpty(error)) error = "下载异常";
-            } finally {
-                closeQuietly(in);
-                closeQuietly(out);
-                if (resp != null) closeQuietly(resp.body());
-                if (!TextUtils.isEmpty(error) && temp.exists()) temp.delete();
+            String error = downloadSingleUrl(info.apkUrl, temp, target, info.sha256);
+            if (!TextUtils.isEmpty(error) && !TextUtils.isEmpty(info.backupApkUrl)
+                    && !info.backupApkUrl.equals(info.apkUrl)) {
+                error = downloadSingleUrl(info.backupApkUrl, temp, target, info.sha256);
             }
             final String finalError = error;
             MAIN_HANDLER.post(() -> {

@@ -47,6 +47,10 @@ public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
         }
 
         // 原型严格约定：海报画面 100% 纯净零角标，评分下移至海报下方副标行（杏金色）
+        View frame = helper.getView(R.id.mItemFrame);
+        if (frame != null) {
+            frame.setAlpha(helper.itemView.hasFocus() ? 1.0f : 0.78f);
+        }
         TextViewState.setBadge(helper.getView(R.id.tvYear), "");
         PosterCardLayout.apply(helper.itemView, meta);
         android.widget.TextView noteView = helper.getView(R.id.tvNote);

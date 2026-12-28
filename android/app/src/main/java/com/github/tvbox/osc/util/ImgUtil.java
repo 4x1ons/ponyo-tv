@@ -140,33 +140,59 @@ public class ImgUtil {
         return Glide.with(App.getInstance());
     }
 
-    public static void load(String url, ImageView view, int roundingRadius, int newWidth, int newHeight, String label, ImageView.ScaleType scaleType) {
-        view.setScaleType(scaleType);
-        if (roundingRadius <= 0) roundingRadius = 1;
-        Drawable placeholder = createImagePlaceholderDrawable(newWidth, newHeight, roundingRadius);
-        Drawable fallback = placeholder;
-        if (isInvalidImageUrl(url)) {
-            safeGlide(view).clear(view);
-            view.setImageDrawable(fallback);
-            return;
+    public static String upgradeHighResImageUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return rawUrl;
+        int at = rawUrl.indexOf('@');
+        String base = at >= 0 ? rawUrl.substring(0, at) : rawUrl;
+        String suffix = at >= 0 ? rawUrl.substring(at) : "";
+        if (!base.toLowerCase(java.util.Locale.US).contains("doubanio.com")) {
+            return rawUrl;
         }
-        DecodeFormat decodeFormat = newWidth >= 200 ? DecodeFormat.PREFER_ARGB_8888 : DecodeFormat.PREFER_RGB_565;
+        String upgraded = base
+                .replace("/view/photo/s_ratio_poster/", "/view/photo/l_ratio_poster/")
+                .replace("/view/photo/m/", "/view/photo/l_ratio_poster/");
+        return upgraded + suffix;
+    }
+
+    private static RequestOptions buildBitmapOptions(ImageView.ScaleType scaleType, int roundingRadius, int newWidth, int newHeight) {
         RequestOptions options = new RequestOptions()
-                .format(decodeFormat)
-                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                .transform(new FitCenter(), new RoundedCorners(roundingRadius));
+                .format(DecodeFormat.PREFER_ARGB_8888)
+                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC);
+        if (roundingRadius > 0) {
+            options = options.transform(
+                    scaleType == ImageView.ScaleType.FIT_CENTER ? new FitCenter() : new CenterCrop(),
+                    new RoundedCorners(roundingRadius));
+        } else {
+            options = options.transform(
+                    scaleType == ImageView.ScaleType.FIT_CENTER ? new FitCenter() : new CenterCrop());
+        }
         if (MotionHelper.isReduceMotion()) {
             options = options.dontAnimate();
         }
         if (newWidth > 0 && newHeight > 0) {
             options = options.override(newWidth, newHeight);
         }
+        return options;
+    }
+
+    public static void load(String url, ImageView view, int roundingRadius, int newWidth, int newHeight, String label, ImageView.ScaleType scaleType) {
+        view.setScaleType(scaleType);
+        Drawable placeholder = createImagePlaceholderDrawable(newWidth, newHeight, Math.max(0, roundingRadius));
+        Drawable fallback = placeholder;
+        if (isInvalidImageUrl(url)) {
+            safeGlide(view).clear(view);
+            view.setImageDrawable(fallback);
+            return;
+        }
+        String effectiveUrl = upgradeHighResImageUrl(url);
+        String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
+        RequestOptions options = buildBitmapOptions(scaleType, roundingRadius, newWidth, newHeight);
         com.bumptech.glide.RequestBuilder<Bitmap> builder = safeGlide(view)
                 .asBitmap()
-                .load(getUrl(url))
+                .load(getUrl(effectiveUrl))
                 .placeholder(placeholder)
                 .error(fallback)
-                .listener(getListener(view, scaleType, fallback, url, roundingRadius, newWidth, newHeight, false))
+                .listener(getListener(view, scaleType, fallback, effectiveUrl, fallbackOriginalUrl, roundingRadius, newWidth, newHeight, false))
                 .apply(options);
         if (!MotionHelper.isReduceMotion()) {
             builder = builder.transition(com.bumptech.glide.load.resource.bitmap.BitmapTransitionOptions.withCrossFade(120));
@@ -176,31 +202,22 @@ public class ImgUtil {
 
     public static void load(String url, ImageView view, int roundingRadius, int newWidth, int newHeight, String label) {
         view.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        if (roundingRadius <= 0) roundingRadius = 1;
-        Drawable fallback = createImagePlaceholderDrawable(newWidth, newHeight, roundingRadius);
-        Drawable placeholder = createImagePlaceholderDrawable(newWidth, newHeight, roundingRadius);
+        Drawable fallback = createImagePlaceholderDrawable(newWidth, newHeight, Math.max(0, roundingRadius));
+        Drawable placeholder = createImagePlaceholderDrawable(newWidth, newHeight, Math.max(0, roundingRadius));
         if (isInvalidImageUrl(url)) {
             safeGlide(view).clear(view);
             view.setImageDrawable(fallback);
             return;
         }
-        DecodeFormat decodeFormat = newWidth >= 200 ? DecodeFormat.PREFER_ARGB_8888 : DecodeFormat.PREFER_RGB_565;
-        RequestOptions options = new RequestOptions()
-                .format(decodeFormat)
-                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                .transform(new CenterCrop(), new RoundedCorners(roundingRadius));
-        if (MotionHelper.isReduceMotion()) {
-            options = options.dontAnimate();
-        }
-        if (newWidth > 0 && newHeight > 0) {
-            options = options.override(newWidth, newHeight);
-        }
+        String effectiveUrl = upgradeHighResImageUrl(url);
+        String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
+        RequestOptions options = buildBitmapOptions(ImageView.ScaleType.CENTER_CROP, roundingRadius, newWidth, newHeight);
         com.bumptech.glide.RequestBuilder<Bitmap> builder = safeGlide(view)
                 .asBitmap()
-                .load(getUrl(url))
+                .load(getUrl(effectiveUrl))
                 .placeholder(placeholder)
                 .error(fallback)
-                .listener(getListener(view, ImageView.ScaleType.CENTER_CROP, fallback, url, roundingRadius, newWidth, newHeight, false))
+                .listener(getListener(view, ImageView.ScaleType.CENTER_CROP, fallback, effectiveUrl, fallbackOriginalUrl, roundingRadius, newWidth, newHeight, false))
                 .apply(options);
         if (!MotionHelper.isReduceMotion()) {
             builder = builder.transition(com.bumptech.glide.load.resource.bitmap.BitmapTransitionOptions.withCrossFade(120));
@@ -316,6 +333,26 @@ public class ImgUtil {
         return getUrl(url, null);
     }
 
+    public static String normalizeInlineHeaderValue(String raw) {
+        if (raw == null || raw.isEmpty()) return raw;
+        if (!raw.contains("%")) return raw.trim();
+        try {
+            return URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8").trim();
+        } catch (Exception ignored) {
+            return raw.trim();
+        }
+    }
+
+    public static String normalizeDoubanReferer(String imageUrl, String referer) {
+        if (imageUrl != null
+                && hostMatches(imageUrl, "doubanio.com")
+                && referer != null
+                && referer.toLowerCase(java.util.Locale.US).contains("api.douban.com")) {
+            return "https://movie.douban.com/";
+        }
+        return referer;
+    }
+
     private static Object getUrl(String url, String fallbackReferer) {
         if (url.startsWith("data:")) return url;
         String header = null;
@@ -329,10 +366,11 @@ public class ImgUtil {
             } catch (UnsupportedEncodingException ignored) {
             }
         }
-        if (url.contains("@Cookie=")) cookie = url.split("@Cookie=")[1].split("@")[0];
-        if (url.contains("@User-Agent=")) ua = url.split("@User-Agent=")[1].split("@")[0];
-        if (url.contains("@Referer=")) referer = url.split("@Referer=")[1].split("@")[0];
+        if (url.contains("@Cookie=")) cookie = normalizeInlineHeaderValue(url.split("@Cookie=")[1].split("@")[0]);
+        if (url.contains("@User-Agent=")) ua = normalizeInlineHeaderValue(url.split("@User-Agent=")[1].split("@")[0]);
+        if (url.contains("@Referer=")) referer = normalizeInlineHeaderValue(url.split("@Referer=")[1].split("@")[0]);
         url = url.split("@")[0];
+        referer = normalizeDoubanReferer(url, referer);
         if (TextUtils.isEmpty(url)) return null;
 
         LazyHeaders.Builder builder = new LazyHeaders.Builder();
@@ -444,6 +482,7 @@ public class ImgUtil {
             final ImageView.ScaleType scaleType,
             final Drawable fallback,
             final String originalUrl,
+            final String fallbackOriginalUrl,
             final int roundingRadius,
             final int targetW,
             final int targetH,
@@ -458,6 +497,23 @@ public class ImgUtil {
                         + " headers=" + modelHeaders
                         + " retried=" + retriedWithReferer
                         + " err=" + (e == null ? "null" : e.toString()));
+                // 豆瓣高清 URL（/l_ratio_poster/）偶发 404 时自动回退一次原始 URL
+                if (!TextUtils.isEmpty(fallbackOriginalUrl)) {
+                    final int retryW = targetW > 0 ? targetW : view.getWidth();
+                    final int retryH = targetH > 0 ? targetH : view.getHeight();
+                    view.post(() -> {
+                        RequestOptions retryOpts = buildBitmapOptions(scaleType, roundingRadius, retryW, retryH);
+                        safeGlide(view)
+                                .asBitmap()
+                                .load(getUrl(fallbackOriginalUrl))
+                                .placeholder(fallback)
+                                .error(fallback)
+                                .listener(getListener(view, scaleType, fallback, fallbackOriginalUrl, null, roundingRadius, retryW, retryH, retriedWithReferer))
+                                .apply(retryOpts)
+                                .into(view);
+                    });
+                    return true;
+                }
                 // 对未显式指定 @Referer= 的 http(s) 海报，仅自动补同源 Referer 重试一次
                 boolean hasExplicitReferer = originalUrl != null && originalUrl.contains("@Referer=");
                 boolean modelHadReferer = model instanceof GlideUrl && ((GlideUrl) model).getHeaders().containsKey("Referer");
@@ -466,22 +522,14 @@ public class ImgUtil {
                 if (!TextUtils.isEmpty(originRef)) {
                     final int retryW = targetW > 0 ? targetW : view.getWidth();
                     final int retryH = targetH > 0 ? targetH : view.getHeight();
-                    final DecodeFormat decodeFormat = retryW >= 200 ? DecodeFormat.PREFER_ARGB_8888 : DecodeFormat.PREFER_RGB_565;
                     view.post(() -> {
-                        RequestOptions retryOpts = new RequestOptions()
-                                .format(decodeFormat)
-                                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                                .transform(scaleType == ImageView.ScaleType.FIT_CENTER ? new FitCenter() : new CenterCrop(),
-                                        new RoundedCorners(Math.max(1, roundingRadius)));
-                        if (retryW > 0 && retryH > 0) {
-                            retryOpts = retryOpts.override(retryW, retryH);
-                        }
+                        RequestOptions retryOpts = buildBitmapOptions(scaleType, roundingRadius, retryW, retryH);
                         safeGlide(view)
                                 .asBitmap()
                                 .load(getUrl(originalUrl, originRef))
                                 .placeholder(fallback)
                                 .error(fallback)
-                                .listener(getListener(view, scaleType, fallback, originalUrl, roundingRadius, retryW, retryH, true))
+                                .listener(getListener(view, scaleType, fallback, originalUrl, null, roundingRadius, retryW, retryH, true))
                                 .apply(retryOpts)
                                 .into(view);
                     });

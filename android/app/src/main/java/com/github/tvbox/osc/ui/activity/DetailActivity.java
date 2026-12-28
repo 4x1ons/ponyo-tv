@@ -349,6 +349,12 @@ public class DetailActivity extends BaseActivity {
         enableDpadNavigation(tvCollect);
         enableDpadNavigation(mEmptyQuickSearch);
         enableDpadNavigation(mEmptyBack);
+        for (View cta : new View[]{tvPlay, tvQuickSearch, tvDes, tvCollect, mEmptyQuickSearch, mEmptyBack}) {
+            if (cta != null) {
+                cta.setOnFocusChangeListener((v, hasFocus) ->
+                        com.github.tvbox.osc.util.MotionHelper.applyFocusScale(v, hasFocus));
+            }
+        }
         if (tvDes != null) {
             tvDes.setOnClickListener(v -> {
                 FastClickCheckUtil.check(v);

@@ -56,6 +56,29 @@ public class MovieSort implements Serializable {
             return count;
         }
 
+        public List<String> getSelectedFilterLabels() {
+            List<String> labels = new ArrayList<>();
+            if (filters == null || filterSelect == null || filterSelect.isEmpty()) {
+                return labels;
+            }
+            for (SortFilter filter : filters) {
+                if (filter == null || filter.key == null || filter.values == null) {
+                    continue;
+                }
+                String selectedVal = filterSelect.get(filter.key);
+                if (selectedVal == null || selectedVal.isEmpty()) {
+                    continue;
+                }
+                for (java.util.Map.Entry<String, String> entry : filter.values.entrySet()) {
+                    if (selectedVal.equals(entry.getValue())) {
+                        labels.add(entry.getKey());
+                        break;
+                    }
+                }
+            }
+            return labels;
+        }
+
         @Override
         public int compareTo(SortData o) {
             return this.sort - o.sort;

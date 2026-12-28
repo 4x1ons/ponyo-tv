@@ -87,10 +87,15 @@ public class UserFragment extends BaseLazyFragment {
     private TextView tvFeaturedHeading;
     private TextView tvFeaturedIndex;
     private View btnHomeContinuePill;
+    private TextView tvHomeContinuePlayIcon;
+    private TextView tvHomeContinueLabel;
+    private View vHomeContinueDivider;
     private TextView tvHomeContinueText;
     private android.widget.ProgressBar pbHomeContinue;
     private TvRecyclerView tvHotList;
     private HomeHotVodAdapter homeHotVodAdapter;
+    private int lastFocusedPosterPos = 0;
+    private boolean initialPosterFocusApplied = false;
 
     private final List<Movie.Video> continueHistoryList = new ArrayList<>();
     private int continueHistoryIdx = 0;
@@ -145,12 +150,58 @@ public class UserFragment extends BaseLazyFragment {
         }
     }
 
+    public boolean focusEntryFromTop(boolean preferContinuePill) {
+        if (!isAdded()) return false;
+        if (preferContinuePill && btnHomeContinuePill != null && btnHomeContinuePill.getVisibility() == View.VISIBLE) {
+            btnHomeContinuePill.requestFocus();
+            return true;
+        }
+        if (tvHotList == null || homeHotVodAdapter == null || homeHotVodAdapter.getItemCount() == 0) {
+            return false;
+        }
+        final int pos = Math.max(0, Math.min(lastFocusedPosterPos, homeHotVodAdapter.getItemCount() - 1));
+        tvHotList.setSelectedPosition(pos);
+        androidx.recyclerview.widget.RecyclerView.LayoutManager lm = tvHotList.getLayoutManager();
+        View item = lm != null ? lm.findViewByPosition(pos) : null;
+        if (item != null) {
+            item.requestFocus();
+            return true;
+        }
+        tvHotList.scrollToPosition(pos);
+        tvHotList.post(() -> {
+            if (!isAdded() || tvHotList == null || tvHotList.getLayoutManager() == null) return;
+            View target = tvHotList.getLayoutManager().findViewByPosition(pos);
+            if (target != null) {
+                target.requestFocus();
+            } else {
+                tvHotList.requestFocus();
+            }
+        });
+        return true;
+    }
+
+    private void tryApplyInitialPosterFocus() {
+        if (initialPosterFocusApplied || !isAdded() || tvHotList == null || homeHotVodAdapter == null) return;
+        if (homeHotVodAdapter.getItemCount() <= 0) return;
+        if (getActivity() instanceof HomeActivity && ((HomeActivity) getActivity()).hasUserMovedFocus()) {
+            // 用户已主动操作遥控器时不抢焦
+            return;
+        }
+        initialPosterFocusApplied = true;
+        tvHotList.post(() -> {
+            if (isAdded()) {
+                focusEntryFromTop(false);
+            }
+        });
+    }
+
     public void updateHotVodData(List<Movie.Video> list) {
         if (homeHotVodAdapter != null && list != null) {
             homeHotVodAdapter.setNewData(list);
             if (currentHeroVod == null && !list.isEmpty()) {
                 bindHeroImmediate(list.get(0), false);
             }
+            tryApplyInitialPosterFocus();
         }
     }
 
@@ -312,6 +363,9 @@ public class UserFragment extends BaseLazyFragment {
         tvFeaturedHeading = findViewById(R.id.tvFeaturedHeading);
         tvFeaturedIndex = findViewById(R.id.tvFeaturedIndex);
         btnHomeContinuePill = findViewById(R.id.btnHomeContinuePill);
+        tvHomeContinuePlayIcon = findViewById(R.id.tvHomeContinuePlayIcon);
+        tvHomeContinueLabel = findViewById(R.id.tvHomeContinueLabel);
+        vHomeContinueDivider = findViewById(R.id.vHomeContinueDivider);
         tvHomeContinueText = findViewById(R.id.tvHomeContinueText);
         pbHomeContinue = findViewById(R.id.pbHomeContinue);
         tvHotList = findViewById(R.id.tvHotList);
@@ -319,6 +373,17 @@ public class UserFragment extends BaseLazyFragment {
         if (btnHomeContinuePill != null) {
             btnHomeContinuePill.setOnFocusChangeListener((v, hasFocus) -> {
                 MotionHelper.applyFocusScale(v, hasFocus);
+                if (tvHomeContinuePlayIcon != null) {
+                    tvHomeContinuePlayIcon.setTextColor(hasFocus
+                            ? 0xFF140F0E
+                            : androidx.core.content.ContextCompat.getColor(mContext, R.color.md3_primary));
+                }
+                if (tvHomeContinueLabel != null) {
+                    tvHomeContinueLabel.setTextColor(hasFocus ? 0xCC140F0E : 0xB8FFFFFF);
+                }
+                if (vHomeContinueDivider != null) {
+                    vHomeContinueDivider.setBackgroundColor(hasFocus ? 0x44140F0E : 0x2EFFFFFF);
+                }
                 if (hasFocus && latestContinueVod != null) {
                     if (getActivity() instanceof HomeActivity) {
                         ((HomeActivity) getActivity()).showPonyoReview();
@@ -333,6 +398,15 @@ public class UserFragment extends BaseLazyFragment {
             });
             btnHomeContinuePill.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                    if (getActivity() instanceof HomeActivity) {
+                        ((HomeActivity) getActivity()).focusSelectedCategoryTab();
+                    }
+                    return true;
+                }
+                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                    return focusEntryFromTop(false);
+                }
                 if (continueHistoryList.size() > 1) {
                     if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
                         continueHistoryIdx = (continueHistoryIdx + 1) % continueHistoryList.size();
@@ -460,10 +534,17 @@ public class UserFragment extends BaseLazyFragment {
         });
         if (tvHotList != null) {
             tvHotList.setOnInBorderKeyEventListener((direction, view) -> {
-                if (direction == View.FOCUS_UP && btnHomeContinuePill != null
-                        && btnHomeContinuePill.getVisibility() == View.VISIBLE) {
-                    btnHomeContinuePill.requestFocus();
-                    return true;
+                if (direction == View.FOCUS_UP) {
+                    if (btnHomeContinuePill != null
+                            && btnHomeContinuePill.getVisibility() == View.VISIBLE
+                            && lastFocusedPosterPos >= 4) {
+                        btnHomeContinuePill.requestFocus();
+                        return true;
+                    }
+                    if (getActivity() instanceof HomeActivity) {
+                        ((HomeActivity) getActivity()).focusSelectedCategoryTab();
+                        return true;
+                    }
                 }
                 return false;
             });
@@ -475,12 +556,13 @@ public class UserFragment extends BaseLazyFragment {
                         View bar = itemView.findViewById(R.id.posterFocusBar);
                         if (bar != null) bar.setVisibility(View.INVISIBLE);
                         View frame = itemView.findViewById(R.id.mItemFrame);
-                        if (frame != null) frame.animate().alpha(0.84f).setDuration(140L).start();
+                        if (frame != null) frame.animate().alpha(0.78f).setDuration(140L).start();
                     }
                 }
 
                 @Override
                 public void onItemSelected(TvRecyclerView parent, View itemView, int position) {
+                    lastFocusedPosterPos = position;
                     MotionHelper.applyFocusScale(itemView, true);
                     if (itemView != null) {
                         View bar = itemView.findViewById(R.id.posterFocusBar);
@@ -660,6 +742,7 @@ public class UserFragment extends BaseLazyFragment {
             if (!homeSourceRec.isEmpty()) {
                 bindHeroImmediate(homeSourceRec.get(0), false);
             }
+            tryApplyInitialPosterFocus();
             return;
         }
         setDouBanData(adapter);
@@ -682,6 +765,7 @@ public class UserFragment extends BaseLazyFragment {
                         if (currentHeroVod == null) {
                             bindHeroImmediate(hotMovies.get(0), false);
                         }
+                        tryApplyInitialPosterFocus();
                         return;
                     }
                 }
@@ -704,6 +788,7 @@ public class UserFragment extends BaseLazyFragment {
                                 if (currentHeroVod == null && !hotMovies.isEmpty()) {
                                     bindHeroImmediate(hotMovies.get(0), false);
                                 }
+                                tryApplyInitialPosterFocus();
                             });
                         }
 

@@ -59,7 +59,6 @@ import com.github.tvbox.osc.ui.fragment.GridFragment;
 import com.github.tvbox.osc.ui.fragment.UserFragment;
 import com.github.tvbox.osc.ui.tv.widget.DefaultTransformer;
 import com.github.tvbox.osc.ui.tv.widget.FixedSpeedScroller;
-import com.github.tvbox.osc.ui.tv.widget.GridFilterPanel;
 import com.github.tvbox.osc.ui.tv.widget.NoScrollViewPager;
 import com.github.tvbox.osc.ui.tv.widget.PonyoTopBarView;
 import com.github.tvbox.osc.ui.tv.widget.ViewObj;
@@ -103,7 +102,6 @@ public class HomeActivity extends BaseActivity {
     private TvRecyclerView mGridView;
     private NoScrollViewPager mViewPager;
     private PonyoTopBarView ponyoTopBar;
-    private GridFilterPanel filterPanel;
     private SourceViewModel sourceViewModel;
     private SortAdapter sortAdapter;
     private HomePageAdapter pageAdapter;
@@ -122,6 +120,7 @@ public class HomeActivity extends BaseActivity {
     private SourceBean pendingHomeSource;
     private boolean homeSortLoading = false;
     private int homeSortAutoRetryCount = 0;
+    private boolean userHasMovedFocus = false;
     private static final int HOME_SORT_MAX_AUTO_RETRY = 1;
     private final Runnable warmSearchSpidersRunnable = this::warmSearchSpidersOnce;
     private boolean refreshHomeRec = false;
@@ -177,22 +176,24 @@ public class HomeActivity extends BaseActivity {
         this.contentLayout = findViewById(R.id.contentLayout);
         this.mGridView = findViewById(R.id.mGridView);
         this.mViewPager = findViewById(R.id.mViewPager);
-        this.ponyoTopBar = findViewById(R.id.ponyoTopBar);
-        this.ponyoTopBar.setReduceMotion(Hawk.get(HawkConfig.REDUCE_MOTION, false));
-        this.filterPanel = findViewById(R.id.filterPanel);
+        this.ponyoTopBar = null;
+        if (this.ponyoTopBar != null) {
+            this.ponyoTopBar.setReduceMotion(Hawk.get(HawkConfig.REDUCE_MOTION, false));
+        }
         bindTopQuickActions();
         this.sortAdapter = new SortAdapter();
         this.mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
-        this.mGridView.setSpacingWithMargins(0, AutoSizeUtils.dp2px(this.mContext, 4.0f));
+        this.mGridView.setSpacingWithMargins(0, AutoSizeUtils.dp2px(this.mContext, 2.0f));
         this.mGridView.setAdapter(this.sortAdapter);
         sortAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
             @Override
             public void onChanged() {
                 mGridView.post(() -> {
-                    View firstChild = Objects.requireNonNull(mGridView.getLayoutManager()).findViewByPosition(0);
-                    if (firstChild != null) {
-                        mGridView.setSelectedPosition(0);
-                        firstChild.requestFocus();
+                    int targetPos = Math.max(0, Math.min(sortFocused, Math.max(0, sortAdapter.getItemCount() - 1)));
+                    mGridView.setSelectedPosition(targetPos);
+                    if (getCurrentFocus() == null) {
+                        View child = Objects.requireNonNull(mGridView.getLayoutManager()).findViewByPosition(targetPos);
+                        if (child != null) child.requestFocus();
                     }
                 });
             }
@@ -200,42 +201,20 @@ public class HomeActivity extends BaseActivity {
         this.mGridView.setOnItemListener(new TvRecyclerView.OnItemListener() {
             public void onItemPreSelected(TvRecyclerView tvRecyclerView, View view, int position) {
                 if (view != null && !HomeActivity.this.isDownOrUp) {
-                    mHandler.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            TextView textView = view.findViewById(R.id.tvTitle);
-                            View underline = view.findViewById(R.id.sortSelectedBar);
-                            textView.getPaint().setFakeBoldText(false);
-                            if (sortFocused == p && view.isFocused()) {
-                                com.github.tvbox.osc.util.MotionHelper.applyFocusScale(view, true);
-                                textView.setTextColor(HomeActivity.this.getResources().getColor(R.color.md3_on_surface));
-                                textView.getPaint().setFakeBoldText(true);
-                                if (underline != null) underline.setVisibility(View.VISIBLE);
-                            } else {
-                                com.github.tvbox.osc.util.MotionHelper.applyFocusScale(view, false);
-                                contentLayout.invalidate();
-                                MovieSort.SortData selectedData = sortAdapter.getItem(p);
-                                boolean isSel = sortFocused == p || (selectedData != null && selectedData.select);
-                                textView.setTextColor(isSel
-                                        ? HomeActivity.this.getResources().getColor(R.color.md3_on_surface)
-                                        : 0x9EFFFFFF);
-                                textView.getPaint().setFakeBoldText(isSel);
-                                if (underline != null) underline.setVisibility(isSel ? View.VISIBLE : View.INVISIBLE);
-                                view.findViewById(R.id.tvFilter).setVisibility(View.GONE);
-                                view.findViewById(R.id.tvFilterColor).setVisibility(View.GONE);
-                            }
-                            textView.invalidate();
+                    view.post(() -> {
+                        boolean isSel = HomeActivity.this.sortFocused == position;
+                        SortAdapter.applyTabVisualState(view, isSel, view.isFocused());
+                        if (!isSel && !view.isFocused()) {
+                            contentLayout.invalidate();
                         }
-
-                        public final int p = position;
-                    }, 10);
+                    });
                 }
             }
 
             public void onItemSelected(TvRecyclerView tvRecyclerView, View view, int position) {
                 if (view != null) {
-                    if (filterPanel != null && filterPanel.isPanelVisible() && position != HomeActivity.this.sortFocused) {
-                        closeFilterPanel();
+                    if (position != HomeActivity.this.sortFocused) {
+                        closeAllGridFilterPanels();
                     }
                     if (position > HomeActivity.this.sortFocused) {
                         playPonyoOnce(PonyoTopBarView.State.DPAD_RIGHT);
@@ -245,21 +224,11 @@ public class HomeActivity extends BaseActivity {
                     HomeActivity.this.currentView = view;
                     HomeActivity.this.isDownOrUp = false;
                     HomeActivity.this.sortChange = true;
-                    com.github.tvbox.osc.util.MotionHelper.applyFocusScale(view, true);
-                    TextView textView = view.findViewById(R.id.tvTitle);
-                    textView.getPaint().setFakeBoldText(true);
-                    textView.setTextColor(HomeActivity.this.getResources().getColor(R.color.md3_on_surface));
-                    View underline = view.findViewById(R.id.sortSelectedBar);
-                    if (underline != null) underline.setVisibility(View.VISIBLE);
-                    textView.invalidate();
-                    MovieSort.SortData sortData = sortAdapter.getItem(position);
-                    if (sortData != null && sortData.filters != null && !sortData.filters.isEmpty()) {
-                        showFilterIcon(sortData.filterSelectCount());
-                    }
                     HomeActivity.this.sortFocusView = view;
                     HomeActivity.this.sortFocused = position;
-                        sortAdapter.setSelectedPosition(position);
-                        mHandler.removeCallbacks(mDataRunnable);
+                    sortAdapter.selectAndSyncVisible(tvRecyclerView, position);
+                    SortAdapter.applyTabVisualState(view, true, true);
+                    mHandler.removeCallbacks(mDataRunnable);
                     mHandler.postDelayed(mDataRunnable, 200);
                 }
             }
@@ -272,11 +241,7 @@ public class HomeActivity extends BaseActivity {
                     MovieSort.SortData item = (sortAdapter != null && position >= 0 && position < sortAdapter.getData().size())
                             ? sortAdapter.getItem(position) : null;
                     if ((baseLazyFragment instanceof GridFragment) && item != null && item.filters != null && !item.filters.isEmpty()) {// 弹出筛选
-                        if (filterPanel != null && filterPanel.isPanelVisible()) {
-                            closeFilterPanel();
-                        } else {
-                            showFilterPanel((GridFragment) baseLazyFragment);
-                        }
+                        ((GridFragment) baseLazyFragment).toggleFilterPanel(itemView);
                     } else if (baseLazyFragment instanceof UserFragment) {
                         showSiteSwitch();
                     }
@@ -286,51 +251,54 @@ public class HomeActivity extends BaseActivity {
 
         this.mGridView.setOnInBorderKeyEventListener(new TvRecyclerView.OnInBorderKeyEventListener() {
             public boolean onInBorderKeyEvent(int direction, View view) {
+                if (direction == View.FOCUS_UP) {
+                    return true;
+                }
                 if (direction != View.FOCUS_DOWN) {
                     return false;
                 }
-                if (filterPanel != null && filterPanel.isPanelVisible()) {
-                    filterPanel.focusFirstFilter();
-                    return true;
+                if (sortFocused >= 0 && sortFocused < fragments.size()) {
+                    BaseLazyFragment baseLazyFragment = fragments.get(sortFocused);
+                    if (baseLazyFragment instanceof GridFragment) {
+                        GridFragment gf = (GridFragment) baseLazyFragment;
+                        if (gf.isRequesting() && !gf.hasVisibleFilterChip()) {
+                            return true;
+                        }
+                    }
                 }
-                if (sortFocused < 0 || sortFocused >= fragments.size()) {
-                    return false;
-                }
-                BaseLazyFragment baseLazyFragment = fragments.get(sortFocused);
-                if (!(baseLazyFragment instanceof GridFragment)) {
-                    return false;
-                }
-                // 仅在加载中且无错误/空态重试按钮时阻断下移，避免 Error/Empty 页焦点困在顶栏
-                GridFragment gf = (GridFragment) baseLazyFragment;
-                return gf.isRequesting();
+                return focusCurrentContentArea(false);
             }
         });
-        View.OnClickListener refreshTopBarListener = new View.OnClickListener() {
+        View.OnClickListener sourceSwitchListener = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 FastClickCheckUtil.check(v);
-                refreshCurrentSourceFromTopBar();
+                if (!dataInitOk || !jarInitOk) {
+                    jumpActivity(SettingActivity.class);
+                    return;
+                }
+                showSiteSwitch();
             }
         };
-        topLayout.setOnClickListener(refreshTopBarListener);
-        tvName.setOnClickListener(refreshTopBarListener);
+        topLayout.setOnFocusChangeListener((v, hasFocus) -> {
+            com.github.tvbox.osc.util.MotionHelper.applyFocusScale(v, hasFocus);
+        });
+        topLayout.setOnClickListener(sourceSwitchListener);
+        tvName.setOnClickListener(sourceSwitchListener);
         topLayout.setOnKeyListener(new View.OnKeyListener() {
             @Override
             public boolean onKey(View v, int keyCode, KeyEvent event) {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    if (ApiConfig.get().getSwitchSourceBeanList().size() < 2) {
-                        ponyoTopBar.stopHeldDirection();
-                        playPonyoOnce(PonyoTopBarView.State.BLOCKED);
-                        return true;
-                    }
-                    return switchHomeSource(-1);
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                    // 边界锁死，取消左上角左键盲切源，避免遥控器丢焦/误切源
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    return focusCurrentContentArea(false);
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    // 放行右键遵循 XML nextFocusRight="@id/mGridView"，消除左上角选源胶囊焦点陷阱
                     return false;
                 }
-                // 确定键交给 View 默认处理: 短按 onClick, 长按 onLongClick
                 if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                         || keyCode == KeyEvent.KEYCODE_ENTER
                         || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
@@ -704,19 +672,63 @@ public class HomeActivity extends BaseActivity {
         }, 3000);
     }
 
-    // Cinema compact source pill title: clean contrast on both obsidian and warm-white focus pill
+    // Source name without trailing arrow (capsule appears only when focused)
     private void setHomeTitle(String sourceName) {
         String appName = getString(R.string.app_name);
         if (sourceName == null || sourceName.isEmpty()) {
             tvName.setText(appName);
             return;
         }
-        tvName.setText(sourceName + "  ▾");
+        tvName.setText(sourceName);
+    }
+
+    public void focusSelectedCategoryTab() {
+        if (mGridView == null || sortAdapter == null || sortAdapter.getItemCount() == 0) return;
+        int pos = Math.max(0, Math.min(currentSelected >= 0 ? currentSelected : sortFocused, sortAdapter.getItemCount() - 1));
+        mGridView.setSelectedPosition(pos);
+        RecyclerView.LayoutManager lm = mGridView.getLayoutManager();
+        View item = lm != null ? lm.findViewByPosition(pos) : null;
+        if (item != null) {
+            item.requestFocus();
+        } else {
+            mGridView.scrollToPosition(pos);
+            mGridView.post(() -> {
+                View target = mGridView.getLayoutManager() != null
+                        ? mGridView.getLayoutManager().findViewByPosition(pos) : null;
+                if (target != null) {
+                    target.requestFocus();
+                } else {
+                    mGridView.requestFocus();
+                }
+            });
+        }
+    }
+
+    public boolean focusCurrentContentArea(boolean preferContinuePill) {
+        if (fragments == null || fragments.isEmpty()) return false;
+        int idx = Math.max(0, Math.min(currentSelected, fragments.size() - 1));
+        BaseLazyFragment frag = fragments.get(idx);
+        if (frag instanceof UserFragment) {
+            return ((UserFragment) frag).focusEntryFromTop(preferContinuePill);
+        }
+        if (frag instanceof GridFragment) {
+            return ((GridFragment) frag).focusFirstItem();
+        }
+        return false;
     }
 
     private void bindTopQuickActions() {
         View.OnFocusChangeListener quickFocus = (v, hasFocus) -> {
             com.github.tvbox.osc.util.MotionHelper.applyFocusScale(v, hasFocus);
+            if (v.getId() == R.id.btnTopLive) {
+                View dot = v.findViewById(R.id.vLiveDot);
+                if (dot != null && dot.getBackground() != null) {
+                    dot.getBackground().mutate();
+                    androidx.core.graphics.drawable.DrawableCompat.setTint(
+                            dot.getBackground(),
+                            hasFocus ? 0xFF140F0E : androidx.core.content.ContextCompat.getColor(this, R.color.md3_primary));
+                }
+            }
             if (hasFocus) {
                 playPonyoOnce(PonyoTopBarView.State.REVIEW);
             }
@@ -733,6 +745,19 @@ public class HomeActivity extends BaseActivity {
         View btn = findViewById(id);
         if (btn == null) return;
         btn.setOnFocusChangeListener(focusListener);
+        btn.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && id == R.id.btnTopSetting) {
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                return focusCurrentContentArea(true);
+            }
+            return false;
+        });
         btn.setOnClickListener(v -> {
             FastClickCheckUtil.check(v);
             showPonyoJump();
@@ -797,53 +822,21 @@ public class HomeActivity extends BaseActivity {
         }
     }
 
-    // 筛选面板展开时 tab 图标切换为“漏斗关闭”，收起后还原为“漏斗”
-    private void updateFilterTabIcon(boolean opened) {
-        View item = sortFocusView;
-        if (item == null) return;
-        ImageView filter = item.findViewById(R.id.tvFilter);
-        ImageView filterColor = item.findViewById(R.id.tvFilterColor);
-        int res = opened ? R.drawable.icon_filter_off : R.drawable.icon_filter;
-        if (filter != null) filter.setImageResource(res);
-        if (filterColor != null) filterColor.setImageResource(res);
-    }
-
-    public void showFilterPanel(GridFragment fragment) {
-        if (fragment == null || filterPanel == null) return;
-        MovieSort.SortData sortData = fragment.getSortData();
-        if (sortData == null || sortData.filters == null || sortData.filters.isEmpty()) return;
-        filterPanel.setData(sortData);
-        filterPanel.setOnChange(() -> {
-            fragment.toggleFilterColor();
-            fragment.refreshForFilter();
-            showFilterIcon(sortData.filterSelectCount());
-        });
-        // 点选子分类后关面板；再次打开仍走 setData(sortData)，已选项从 filterSelect 恢复
-        filterPanel.setOnSelectClose(this::closeFilterPanel);
-        filterPanel.showPanel();
-        updateFilterTabIcon(true);
-    }
-
-    private void closeFilterPanel() {
-        if (filterPanel == null || !filterPanel.isPanelVisible()) return;
-        View focused = getCurrentFocus();
-        boolean focusInside = focused != null && isDescendantOf(filterPanel, focused);
-        filterPanel.hidePanel();
-        updateFilterTabIcon(false);
-        if (focusInside) {
-            mGridView.requestFocus();
+    private GridFragment getActiveGridFragment() {
+        if (fragments == null || currentSelected < 0 || currentSelected >= fragments.size()) {
+            return null;
         }
+        BaseLazyFragment frag = fragments.get(currentSelected);
+        return (frag instanceof GridFragment) ? (GridFragment) frag : null;
     }
 
-    private boolean isDescendantOf(ViewGroup ancestor, View view) {
-        if (view == null) return false;
-        View current = view;
-        while (current != null) {
-            if (current == ancestor) return true;
-            if (!(current.getParent() instanceof View)) return false;
-            current = (View) current.getParent();
+    private void closeAllGridFilterPanels() {
+        if (fragments == null) return;
+        for (BaseLazyFragment frag : fragments) {
+            if (frag instanceof GridFragment) {
+                ((GridFragment) frag).closeFilterPanel(false);
+            }
         }
-        return false;
     }
 
     private void clearHomePages() {
@@ -890,8 +883,9 @@ public class HomeActivity extends BaseActivity {
     @SuppressLint("NotifyDataSetChanged")
     @Override
     public void onBackPressed() {
-        if (filterPanel != null && filterPanel.isPanelVisible()) {
-            closeFilterPanel();
+        GridFragment activeGrid = getActiveGridFragment();
+        if (activeGrid != null && activeGrid.isFilterPanelVisible()) {
+            activeGrid.closeFilterPanel(true);
             return;
         }
         // 打断加载
@@ -995,12 +989,16 @@ public class HomeActivity extends BaseActivity {
         mHandler.removeCallbacks(mRunnable);
     }
 
+    public boolean hasUserMovedFocus() {
+        return userHasMovedFocus;
+    }
+
     private void refreshTopInfoTextSize() {
         if (tvName == null || tvDate == null) {
             return;
         }
         tvName.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_18));
-        tvDate.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_18));
+        tvDate.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_15));
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -1014,31 +1012,13 @@ public class HomeActivity extends BaseActivity {
                 HomeActivity.this.startActivity(newIntent);
             }
         } else if (event.type == RefreshEvent.TYPE_FILTER_CHANGE) {
-            if (currentView != null) {
-                showFilterIcon((int) event.obj);
+            if (currentSelected >= 0 && currentSelected < fragments.size()
+                    && fragments.get(currentSelected) instanceof GridFragment) {
+                ((GridFragment) fragments.get(currentSelected)).updateFilterChipState();
             }
         } else if (event.type == RefreshEvent.TYPE_HOME_SOURCE_CHANGE) {
             refreshHome(false);
         }
-    }
-
-    private void showFilterIcon(int count) {
-        if (currentView == null) return;
-        View filter = currentView.findViewById(R.id.tvFilter);
-        View filterColor = currentView.findViewById(R.id.tvFilterColor);
-        if (filter == null || filterColor == null) return;
-        // 仅当前分类支持筛选时才显示筛选图标（防止主页/无筛选分类误显示）
-        if (sortFocused < 0 || sortFocused >= sortAdapter.getData().size()) return;
-        MovieSort.SortData sortData = sortAdapter.getItem(sortFocused);
-        boolean filterable = sortData != null && sortData.filters != null && !sortData.filters.isEmpty();
-        if (!filterable) {
-            filter.setVisibility(View.GONE);
-            filterColor.setVisibility(View.GONE);
-            return;
-        }
-        boolean visible = count > 0;
-        filterColor.setVisibility(visible ? View.VISIBLE : View.GONE);
-        filter.setVisibility(visible ? View.GONE : View.VISIBLE);
     }
 
     private final Runnable mDataRunnable = new Runnable() {
@@ -1084,6 +1064,21 @@ public class HomeActivity extends BaseActivity {
             return false;
         int keyCode = event.getKeyCode();
         int action = event.getAction();
+        boolean isDpad = keyCode == KeyEvent.KEYCODE_DPAD_UP
+                || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (action == KeyEvent.ACTION_DOWN && isDpad) {
+            userHasMovedFocus = true;
+            if (getCurrentFocus() == null
+                    && (mSiteSwitchDialog == null || !mSiteSwitchDialog.isShowing())
+                    && (mConfigErrorDialog == null || !mConfigErrorDialog.isShowing())) {
+                if (!focusCurrentContentArea(false)) {
+                    focusSelectedCategoryTab();
+                }
+                return true;
+            }
+        }
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
             if (action == KeyEvent.ACTION_DOWN) {
                 if (event.getRepeatCount() == 0 && isCategoryDirectionBlocked(keyCode)) {

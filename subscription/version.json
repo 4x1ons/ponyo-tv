@@ -1,8 +1,26 @@
 {
-  "version_code": 202612251,
-  "version_name": "Ponyo-20261225-jx3.0.3",
-  "apk_url": "https://github.com/darkings/lat3ncy-tvbox/releases/latest",
-  "sha256": "c3ebe3a3471bc897776a16f6dea617c096e92f91966482eebff733311aeaef88",
-  "notes": "1. 修复自有托管 MD5 校验主 spider.jar 加载被拦截的问题\n2. 解除 JsLoader 全局锁竞争，将配置拉取与搜索预热解耦并延迟至首页就绪后\n3. 新增 api.ponyo.fun → jsDelivr 订阅容灾回退与设置页检查更新（OTA）\n4. 修复直播页静态引用泄漏、有界化 HLS 轮询线程池，Android 5.0+ 隐藏失效 XWalkView\n5. targetSdkVersion 升级至 30",
+  "version_code": 202612281,
+  "version_name": "Ponyo-20261228-jx3.0.4",
+  "apk_url": "https://api.ponyo.fun/releases/PonyoTV-3.0.4-20261228-java-release.apk",
+  "backup_apk_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.0.4/PonyoTV-3.0.4-20261228-java-release.apk",
+  "sha256": "6679be8db581a48594b2c81307b3c35ef00612341490e11f61997a471b000d64",
+  "apk_urls": {
+    "arm64-v8a": {
+      "url": "https://api.ponyo.fun/releases/PonyoTV-3.0.4-20261228-java64-release.apk",
+      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.0.4/PonyoTV-3.0.4-20261228-java64-release.apk",
+      "sha256": "9a2fcaf2560aa7143f1ae489b3011d08389eb39b8ee93a5d42a3844ef6c1de84"
+    },
+    "armeabi-v7a": {
+      "url": "https://api.ponyo.fun/releases/PonyoTV-3.0.4-20261228-java32-release.apk",
+      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.0.4/PonyoTV-3.0.4-20261228-java32-release.apk",
+      "sha256": "c76739c12d2105699aed4fcaeaac5d86d64bfc7d5f7f9130a0eb7cf23bfdc8a1"
+    },
+    "universal": {
+      "url": "https://api.ponyo.fun/releases/PonyoTV-3.0.4-20261228-java-release.apk",
+      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.0.4/PonyoTV-3.0.4-20261228-java-release.apk",
+      "sha256": "6679be8db581a48594b2c81307b3c35ef00612341490e11f61997a471b000d64"
+    }
+  },
+  "notes": "1. 首页顶部栏与筛选重构：品牌立绘无背景、源切换珊瑚粉聚焦、分类纯文字自适应下划线\n2. 筛选面板升级为左侧竖向磨砂抽屉（与右侧4列2:3海报并排联动，收起恢复6列，图标180°翻转无多余箭头）\n3. 修复 OTA 在线更新地址，新增自有直链与按 ABI 分包下载及 HTML 错误拦截\n4. 直播源新增 api.ponyo.fun → jsDelivr 自动容灾回退\n5. 移除未使用的 Cronet 依赖，安装包大幅瘦身（64位 19.8MB / 32位 19.1MB）",
   "force": false
 }
