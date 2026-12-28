@@ -370,11 +370,26 @@ def collect_routes(
     """
     pool: dict[str, list[tuple[str, str, str]]] = {}
     stats = []
-    for src in sources:
+    contents: dict[int, str | None] = {}
+    if len(sources) > 1:
+        max_w = min(12, len(sources))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_w) as ex:
+            fut_map = {ex.submit(fetch_source_content, str(s.get("url", ""))): i for i, s in enumerate(sources)}
+            for fut in concurrent.futures.as_completed(fut_map):
+                idx = fut_map[fut]
+                try:
+                    contents[idx] = fut.result()
+                except Exception:
+                    contents[idx] = None
+    else:
+        for i, s in enumerate(sources):
+            contents[i] = fetch_source_content(str(s.get("url", "")))
+
+    for idx, src in enumerate(sources):
         key = src.get("key", "?")
         url = str(src.get("url", ""))
         canonical = src.get("canonical_url") or _real_url(url)
-        content = fetch_source_content(url)
+        content = contents.get(idx)
         if not content:
             if registry is not None:
                 registry.record_fetch_result(
