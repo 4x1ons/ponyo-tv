@@ -264,7 +264,8 @@ def test_scheduler_deep_deadlines_fit_within_90m_window():
     drpy_args = calls["drpy_test"]
     assert drpy_args[drpy_args.index("--deadline-seconds") + 1] == "1800"
     scan_args = calls["scan_security_full"]
-    assert scan_args[scan_args.index("--fetch-deadline") + 1] == "1500"
+    assert scan_args[scan_args.index("--scope") + 1] == "active"
+    assert scan_args[scan_args.index("--fetch-deadline") + 1] == "600"
 
 
 def test_aggregate_live_blocks_eu_cdn_redge():
