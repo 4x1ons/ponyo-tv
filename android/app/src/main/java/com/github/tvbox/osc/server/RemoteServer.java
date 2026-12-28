@@ -272,9 +272,9 @@ public class RemoteServer extends NanoHTTPD {
                     }
                 } else if (fileName.equals("/dns-query")) {
                     String name = session.getParms().get("name");
-                    byte[] rs = null;
+                    byte[] rs;
                     try {
-                        rs = OkGoHelper.dnsOverHttps.lookupHttpsForwardSync(name);
+                        rs = OkGoHelper.forwardDohQuery(name);
                     } catch (Throwable th) {
                         rs = new byte[0];
                     }

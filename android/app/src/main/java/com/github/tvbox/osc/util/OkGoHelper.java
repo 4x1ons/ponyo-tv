@@ -45,7 +45,6 @@ import okhttp3.Dns;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.dnsoverhttps.DnsOverHttps;
-import okhttp3.internal.Version;
 import xyz.doikki.videoplayer.exo.ExoMediaSourceHelper;
 
 
@@ -117,6 +116,39 @@ public class OkGoHelper {
         ItvClient=builder.build();
 
         ExoMediaSourceHelper.getInstance(App.getInstance()).setOkClient(ItvClient);
+    }
+
+    public static byte[] forwardDohQuery(String dnsParam) {
+        if (dnsParam == null || dnsParam.trim().isEmpty()) {
+            return new byte[0];
+        }
+        String dohUrl = getDohUrl(Hawk.get(HawkConfig.DOH_URL, 0));
+        if (dohUrl == null || dohUrl.trim().isEmpty() || defaultClient == null) {
+            return new byte[0];
+        }
+        okhttp3.HttpUrl base = okhttp3.HttpUrl.parse(dohUrl);
+        if (base == null) {
+            return new byte[0];
+        }
+        okhttp3.HttpUrl url = base.newBuilder().addQueryParameter("dns", dnsParam.trim()).build();
+        okhttp3.Request req = new okhttp3.Request.Builder()
+                .url(url)
+                .header("Accept", "application/dns-message")
+                .get()
+                .build();
+        okhttp3.Response resp = null;
+        try {
+            resp = defaultClient.newCall(req).execute();
+            if (resp.isSuccessful() && resp.body() != null) {
+                return resp.body().bytes();
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (resp != null && resp.body() != null) {
+                resp.body().close();
+            }
+        }
+        return new byte[0];
     }
 
     public static DnsOverHttps dnsOverHttps = null;
@@ -252,15 +284,21 @@ public class OkGoHelper {
         builder.cache(dohCache);
         OkHttpClient dohClient = builder.build();
         String dohUrl = getDohUrl(Hawk.get(HawkConfig.DOH_URL, 0));
-//        if (!dohUrl.isEmpty()) is_doh = true;
-//        LOG.i("echo-initDnsOverHttps dohUrl:"+dohUrl);
-//        LOG.i("echo-initDnsOverHttps ips:"+ips);
-        dnsOverHttps = new DnsOverHttps.Builder()
+        if (dohUrl == null || dohUrl.trim().isEmpty()) {
+            dnsOverHttps = null;
+            return;
+        }
+        DnsOverHttps.Builder dohBuilder = new DnsOverHttps.Builder()
                 .client(dohClient)
-                .url(dohUrl.isEmpty() ? null : HttpUrl.get(dohUrl))
-                .bootstrapDnsHosts((ips!=null && !dohUrl.equals("https://doh.pub/dns-query"))?DohIps(ips):null)
-                .resolvePrivateAddresses(true)
-                .build();
+                .url(HttpUrl.get(dohUrl))
+                .resolvePrivateAddresses(true);
+        if (ips != null && !dohUrl.equals("https://doh.pub/dns-query")) {
+            List<InetAddress> bootstrap = DohIps(ips);
+            if (!bootstrap.isEmpty()) {
+                dohBuilder.bootstrapDnsHosts(bootstrap);
+            }
+        }
+        dnsOverHttps = dohBuilder.build();
     }
 
     // 自定义 DNS 解析器
@@ -382,7 +420,7 @@ public class OkGoHelper {
             th.printStackTrace();
         }
 
-        HttpHeaders.setUserAgent(Version.userAgent());
+        HttpHeaders.setUserAgent("okhttp/4.12.0");
 
         OkHttpClient okHttpClient = builder.build();
         OkGo.getInstance().setOkHttpClient(okHttpClient);
@@ -426,7 +464,7 @@ public class OkGoHelper {
             th.printStackTrace();
         }
 
-        HttpHeaders.setUserAgent(Version.userAgent());
+        HttpHeaders.setUserAgent("okhttp/4.12.0");
 
         OkHttpClient okHttpClient = builder.build();
         OkGo.getInstance().setOkHttpClient(okHttpClient);

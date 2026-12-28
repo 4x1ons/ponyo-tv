@@ -197,6 +197,7 @@ public class LivePlayActivity extends BaseActivity {
     private int pendingLiveRefreshSourceIndex = -1;
     private boolean refreshingLiveChannelList = false;
     private LivePlayerManager livePlayerManager = new LivePlayerManager();
+    private final com.github.tvbox.osc.util.LiveRouteCooldown liveRouteCooldown = new com.github.tvbox.osc.util.LiveRouteCooldown();
     // 直播源自动降级标记：防止空源之间循环切换，成功出频道后由 initLiveState 重置
     private boolean liveSourceFallbackTried = false;
     private ArrayList<Integer> channelGroupPasswordConfirmed = new ArrayList<>();
@@ -2075,6 +2076,15 @@ public class LivePlayActivity extends BaseActivity {
             currentChannelGroupIndex = channelGroupIndex;
             currentLiveChannelIndex = liveChannelIndex;
             currentLiveChannelItem = getLiveChannels(currentChannelGroupIndex).get(currentLiveChannelIndex);
+            if (currentLiveChannelItem.getSourceNum() > 1 && currentLiveChannelItem.getChannelUrls() != null) {
+                int bestIdx = liveRouteCooldown.pickInitialBestIndex(
+                        currentLiveChannelItem.getChannelUrls(),
+                        currentLiveChannelItem.getSourceIndex()
+                );
+                if (bestIdx != currentLiveChannelItem.getSourceIndex()) {
+                    currentLiveChannelItem.setSourceIndex(bestIdx);
+                }
+            }
             Hawk.put(HawkConfig.LIVE_CHANNEL, currentLiveChannelItem.getChannelName());
             livePlayerManager.getLiveChannelPlayer(mVideoView, currentLiveChannelItem.getChannelName());
         }
@@ -2155,7 +2165,15 @@ public class LivePlayActivity extends BaseActivity {
 
     public void playNextSource() {
         if (!isCurrentLiveChannelValid()) return;
-        currentLiveChannelItem.nextSource();
+        if (currentLiveChannelItem.getSourceNum() > 1 && currentLiveChannelItem.getChannelUrls() != null) {
+            int nextIdx = liveRouteCooldown.pickNextBestIndex(
+                    currentLiveChannelItem.getChannelUrls(),
+                    currentLiveChannelItem.getSourceIndex()
+            );
+            currentLiveChannelItem.setSourceIndex(nextIdx);
+        } else {
+            currentLiveChannelItem.nextSource();
+        }
         playChannel(currentChannelGroupIndex, currentLiveChannelIndex, true);
     }
 
@@ -2775,13 +2793,19 @@ public class LivePlayActivity extends BaseActivity {
                             LOG.i("echo-live-started url:" + (currentLiveChannelItem != null ? currentLiveChannelItem.getUrl() : "null"));
                         }
                         liveHasStarted = true;
+                        if (currentLiveChannelItem != null) {
+                            liveRouteCooldown.markSuccess(currentLiveChannelItem.getUrl());
+                        }
                         mLastPlayingStartTime = android.os.SystemClock.elapsedRealtime();
                         // liveSamePlayerReplayCount 仅在 STATE_BUFFERED 稳定播放 30s 后才清零，防止坏源无限重连死循环
                         break;
                     case VideoView.STATE_ERROR:
                     case VideoView.STATE_PLAYBACK_COMPLETED:
                         // 错误或播放结束状态：播放器遇到错误或播放完毕时，
-                        // 启动自动换源任务，等待3秒后尝试切换至备选源
+                        // 记录失败线路短期冷却并等待自动切换至备选源
+                        if (currentLiveChannelItem != null && playState == VideoView.STATE_ERROR) {
+                            liveRouteCooldown.markFailed(currentLiveChannelItem.getUrl());
+                        }
                         LOG.i("echo-live-playState-error:" + playState + " url:" + (currentLiveChannelItem != null ? currentLiveChannelItem.getUrl() : "null"));
                         hideSwitchChannelSnapshot();
                         mHandler.postDelayed(mConnectTimeoutChangeSourceRun, 3500);

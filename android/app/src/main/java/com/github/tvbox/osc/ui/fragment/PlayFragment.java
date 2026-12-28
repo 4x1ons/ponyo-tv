@@ -282,6 +282,23 @@ public class PlayFragment extends BaseLazyFragment {
                     markPlaybackStarted();
                     hideTipOnUiThread();
                 }
+                if (!previewMode && mVodInfo != null && mVideoView != null) {
+                    long dur = mVideoView.getDuration();
+                    VodInfo.VodSeries vs = getCurrentSeries(mVodInfo.playFlag, mVodInfo.playIndex);
+                    java.util.List<VodInfo.VodSeries> list = VodPlayData.getSeriesList(mVodInfo, mVodInfo.playFlag);
+                    boolean isSeries = list != null && list.size() > 1;
+                    com.github.tvbox.osc.util.TvWatchNextHelper.publishOrUpdate(
+                            getContext(),
+                            mVodInfo.sourceKey,
+                            mVodInfo.id,
+                            mVodInfo.name,
+                            vs == null ? "" : vs.name,
+                            mVodInfo.pic,
+                            progress,
+                            dur,
+                            isSeries
+                    );
+                }
             }
 
             @Override
@@ -1447,6 +1464,12 @@ public class PlayFragment extends BaseLazyFragment {
         if (!hasNext) {
             ToastUtil.info(requireContext(), "已经是最后一集了!");
             return;
+        }
+        if (isProgress && !previewMode && mController != null) {
+            VodInfo.VodSeries nextEp = nextList.get(nextIdx);
+            if (nextEp != null && !TextUtils.isEmpty(nextEp.name)) {
+                ToastUtil.info(requireContext(), "即将播放：" + nextEp.name);
+            }
         }
         mVodInfo.playIndex = nextIdx;
         play(false);
