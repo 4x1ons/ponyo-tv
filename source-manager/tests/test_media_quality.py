@@ -151,3 +151,27 @@ def test_duration_rules_are_type_specific():
     assert evaluate_duration(45, "short_drama")["duration_pass"] == 1
     assert evaluate_duration(8, "short_drama")["duration_pass"] == 0
     assert evaluate_duration(None, "unknown")["duration_pass"] == 0
+
+
+def test_run_ffprobe_injects_default_user_agent_and_preserves_explicit(monkeypatch):
+    from types import SimpleNamespace
+    from ponyo_source_manager.core import net
+    from ponyo_source_manager.probes.media_quality import run_ffprobe
+
+    captured_cmds = []
+
+    def fake_run(cmd, **_kwargs):
+        captured_cmds.append(cmd)
+        return SimpleNamespace(returncode=0, stdout='{"streams":[],"format":{}}', stderr="")
+
+    monkeypatch.setattr(net, "check_public_url", lambda url, timeout=15.0: url)
+    monkeypatch.setattr("ponyo_source_manager.probes.media_quality.subprocess.run", fake_run)
+
+    run_ffprobe("https://cdn.example.com/v.m3u8")
+    idx = captured_cmds[0].index("-headers")
+    assert "User-Agent: Mozilla/5.0" in captured_cmds[0][idx + 1]
+
+    run_ffprobe("https://cdn.example.com/v.m3u8", request_headers={"user-agent": "CustomTV/1.0"})
+    idx2 = captured_cmds[1].index("-headers")
+    assert "user-agent: CustomTV/1.0" in captured_cmds[1][idx2 + 1]
+    assert "Mozilla/5.0" not in captured_cmds[1][idx2 + 1]

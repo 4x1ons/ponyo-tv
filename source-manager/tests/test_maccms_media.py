@@ -251,3 +251,42 @@ def test_attempt_cursor_rotates_even_when_quick_probe_is_incomplete(tmp_path):
 
     assert first["results"][0]["fingerprint"] == "fp-1"
     assert second["results"][0]["fingerprint"] == "fp-2"
+
+
+def test_playback_backfill_with_duration_pass_clears_ffprobe_failure_stage(tmp_path):
+    db = tmp_path / "sources.db"
+    init_db(db)
+    insert_candidate(db, keyword="熊出没")
+
+    def pb_with_dims(*_args, **_kwargs):
+        return {
+            "success": 1,
+            "m3u8_ok": 1,
+            "segments_total": 5,
+            "segments_checked": 3,
+            "segments_ok": 3,
+            "ffprobe_valid": 1,
+            "video_width": 1920,
+            "video_height": 1080,
+            "video_codec": "h264",
+            "hls_duration_s": 600.0,
+            "latency_ms": 400,
+            "first_frame_ms": 200,
+            "error": None,
+        }
+
+    def failing_url_ffprobe(*_args, **_kwargs):
+        return {"success": False, "error": "HTTP 403 Forbidden"}
+
+    bridge = MacCMSMediaBridge(
+        db,
+        playback_check=pb_with_dims,
+        ffprobe_runner=failing_url_ffprobe,
+        safety_check=lambda _url: True,
+        now=lambda: "2026-12-28T01:00:00+00:00",
+    )
+    report = bridge.run(limit=1)
+    assert report["summary"]["media_passed"] == 1
+    assert report["summary"]["media_failed"] == 0
+    assert report["results"][0]["success"] is True
+    assert report["results"][0]["failure_stage"] is None

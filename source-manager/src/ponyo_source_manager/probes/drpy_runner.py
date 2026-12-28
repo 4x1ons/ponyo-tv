@@ -923,6 +923,8 @@ def run_batch_test(
         "passed": 0,
         "failed": 0,
         "skipped_backoff": skipped_backoff,
+        "skipped_route_circuit": 0,
+        "circuit_broken_routes": [],
         "routed_out": len(discovered_rows) - len(rows) - skipped_backoff,
         "stopped_early_deadline": False,
         "routing_counts": dict(sorted(routing_counts.items())),
@@ -993,12 +995,24 @@ def run_batch_test(
 
     rows.sort(key=_drpy_priority)
 
+    try:
+        route_circuit_threshold = int(os.environ.get("PONYO_DRPY_ROUTE_CIRCUIT_FAILS", "20"))
+    except ValueError:
+        route_circuit_threshold = 20
+    route_passes: Counter[str] = Counter()
+    route_fails: Counter[str] = Counter()
+    broken_routes: set[str] = set()
+
     all_results = []
 
     for fp, api, ext, name, origin, content_lane, reviewed_rule_url in rows:
         if deadline_seconds and deadline_seconds > 0 and (time.monotonic() - batch_started) >= deadline_seconds:
             summary["stopped_early_deadline"] = True
             break
+        current_route = route_by_fp.get(str(fp), "")
+        if current_route and current_route in broken_routes:
+            summary["skipped_route_circuit"] += 1
+            continue
         rule_path = reviewed_rule_url or select_rule_path(api, ext, origin)
         if not rule_path:
             missing = classify_failure_stage(
@@ -1072,8 +1086,19 @@ def run_batch_test(
         summary["tested"] += 1
         if source_success:
             summary["passed"] += 1
+            if current_route:
+                route_passes[current_route] += 1
         else:
             summary["failed"] += 1
+            if current_route:
+                route_fails[current_route] += 1
+                if (
+                    route_circuit_threshold > 0
+                    and route_passes[current_route] == 0
+                    and route_fails[current_route] >= route_circuit_threshold
+                    and current_route not in broken_routes
+                ):
+                    broken_routes.add(current_route)
 
         all_results.append(
             {
@@ -1091,6 +1116,7 @@ def run_batch_test(
             }
         )
 
+    summary["circuit_broken_routes"] = sorted(broken_routes)
     summary["failure_stages"] = dict(sorted(failure_counts.items()))
     summary["failure_signatures"] = dict(sorted(failure_signature_counts.items()))
     finished_at = _now()

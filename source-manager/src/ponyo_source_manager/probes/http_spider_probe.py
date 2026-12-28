@@ -23,7 +23,7 @@ from urllib.parse import quote, urljoin, urlsplit
 
 from ponyo_source_manager.core import net
 from ponyo_source_manager.core.common import DATA_DIR, REPORT_DIR
-from ponyo_source_manager.core.source_filters import is_adult_source, strip_github_proxy
+from ponyo_source_manager.core.source_filters import canonical_api_key, is_adult_source, strip_github_proxy
 from ponyo_source_manager.probes import media_quality, playback
 
 ADAPTER_VERSION = "http-spider-v1"
@@ -259,10 +259,20 @@ def probe_xbpq(
     }
 
 
-def load_http_spider_candidates(db_path: str | Path, limit: int = 30) -> list[dict[str, Any]]:
+def load_http_spider_candidates(db_path: str | Path, limit: int = 80) -> list[dict[str, Any]]:
     placeholders = ",".join("?" for _ in SUPPORTED_APIS)
     con = sqlite3.connect(str(db_path))
     try:
+        allow_keys: set[str] = set()
+        for a_api, a_ext in con.execute(
+            "SELECT r.api, COALESCE(r.ext, '') FROM norm_source n "
+            "JOIN raw_source r ON r.id = n.raw_id "
+            "JOIN list_state ls ON ls.fingerprint = n.fingerprint "
+            "WHERE ls.state = 'allow'"
+        ).fetchall():
+            ck = canonical_api_key(str(a_ext or a_api or ""))
+            if ck:
+                allow_keys.add(ck)
         rows = con.execute(
             "SELECT r.id, n.fingerprint, r.name, r.api, COALESCE(r.ext, ''), "
             "  (SELECT MAX(t.tested_at) FROM drpy_test_result t "
@@ -278,15 +288,21 @@ def load_http_spider_candidates(db_path: str | Path, limit: int = 30) -> list[di
             "GROUP BY n.fingerprint "
             "ORDER BY (last_at IS NOT NULL), COALESCE(last_at, ''), r.id "
             "LIMIT ?",
-            (ADAPTER_VERSION, *SUPPORTED_APIS, max(1, int(limit) * 2)),
+            (ADAPTER_VERSION, *SUPPORTED_APIS, max(1, int(limit) * 4)),
         ).fetchall()
     finally:
         con.close()
 
     selected: list[dict[str, Any]] = []
+    seen_keys: set[str] = set(allow_keys)
     for raw_id, fp, name, api, ext, _last_at in rows:
         if is_adult_source(str(name or ""), str(api or "")):
             continue
+        ck = canonical_api_key(_clean_ext_url(str(ext or "")) or str(api or ""))
+        if ck and ck in seen_keys:
+            continue
+        if ck:
+            seen_keys.add(ck)
         selected.append(
             {
                 "raw_id": raw_id,
@@ -304,7 +320,7 @@ def load_http_spider_candidates(db_path: str | Path, limit: int = 30) -> list[di
 def run_http_spider_probe(
     db_path: str | Path,
     *,
-    limit: int = 30,
+    limit: int = 80,
     report_path: str | Path | None = None,
     fetch_text: Callable[..., str] = net.fetch_text,
     playback_check: Callable[..., dict[str, Any]] = playback.verify_playback,
@@ -402,7 +418,7 @@ def run_http_spider_probe(
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--db", default=str(DATA_DIR / "sources.db"))
-    p.add_argument("--limit", type=int, default=int(os.environ.get("PONYO_HTTP_SPIDER_BUDGET", "30")))
+    p.add_argument("--limit", type=int, default=int(os.environ.get("PONYO_HTTP_SPIDER_BUDGET", "80")))
     p.add_argument("--report", default=str(REPORT_DIR / "http-spider-report.json"))
     args = p.parse_args()
     print(json.dumps(run_http_spider_probe(args.db, limit=args.limit, report_path=args.report), ensure_ascii=False))

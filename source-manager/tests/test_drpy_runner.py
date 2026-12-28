@@ -158,3 +158,48 @@ def test_backoff_marks_search_ok_with_failed_playback_as_failed(tmp_path):
     backed_off = _backoff_fingerprints(db, min_fails=3, hours=72)
     assert "fp_bad_pb" in backed_off
     assert "fp_good" not in backed_off
+
+
+def test_batch_route_circuit_breaker_skips_dead_route(tmp_path, monkeypatch):
+    import sqlite3
+    from ponyo_source_manager.probes import drpy_runner
+
+    db = tmp_path / "drpy_cb.db"
+    con = sqlite3.connect(str(db))
+    con.execute("CREATE TABLE raw_source (id INT, origin TEXT, site_key TEXT, name TEXT, type INT, api TEXT, ext TEXT, raw_json TEXT)")
+    con.execute("CREATE TABLE norm_source (raw_id INT, fingerprint TEXT)")
+    con.execute("CREATE TABLE list_state (fingerprint TEXT, state TEXT)")
+    con.execute(
+        "CREATE TABLE drpy_test_result ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, fingerprint TEXT, test_type TEXT, "
+        "keyword TEXT, success INT, result_count INT, latency_ms INT, error TEXT, "
+        "tested_at TEXT, failure_stage TEXT, run_id TEXT, adapter_version TEXT, evidence_json TEXT)"
+    )
+    for i in range(1, 6):
+        con.execute(
+            "INSERT INTO raw_source VALUES (?,?,?,?,?,?,?,?)",
+            (i, "http://127.0.0.1:5757/config/1", f"k{i}", f"源{i}", 3, f"http://127.0.0.1:5757/api/s{i}", "", "{}"),
+        )
+        con.execute("INSERT INTO norm_source VALUES (?,?)", (i, f"fp{i}"))
+        con.execute("INSERT INTO list_state VALUES (?,?)", (f"fp{i}", "candidate"))
+    con.commit()
+    con.close()
+
+    kw_file = tmp_path / "kw.json"
+    kw_file.write_text(json.dumps({"general": ["庆余年"]}), encoding="utf-8")
+
+    monkeypatch.setenv("PONYO_DRPY_ROUTE_CIRCUIT_FAILS", "2")
+    monkeypatch.setattr(drpy_runner, "_backoff_fingerprints", lambda *_a, **_k: set())
+    calls = []
+
+    def always_fail(rule, action, params):
+        calls.append(rule)
+        return {"error": "ECONNRESET"}
+
+    summary = drpy_runner.run_batch_test(db, kw_file, runner=always_fail)
+    assert summary["tested"] == 2
+    assert summary["passed"] == 0
+    assert summary["failed"] == 2
+    assert summary["skipped_route_circuit"] == 3
+    assert summary["circuit_broken_routes"] == [drpy_runner.DRPY_EXECUTION_ROUTE]
+    assert len(calls) == 2

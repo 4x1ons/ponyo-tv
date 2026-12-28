@@ -120,3 +120,16 @@ def test_content_fingerprint_keeps_dir_for_generic_ts_segments():
         )
         == "ts:cdn.test/live/cctv1/segment"
     )
+
+
+def test_sample_routes_interleaves_sources_round_robin():
+    agg = _load_script("aggregate_live.py")
+    routes = [
+        ("http://a.test/1.m3u8", "src_a", ""),
+        ("http://a.test/2.m3u8", "src_a", ""),
+        ("http://a.test/3.m3u8", "src_a", ""),
+        ("http://b.test/1.m3u8", "src_b", ""),
+        ("http://c.test/1.m3u8", "src_c", ""),
+    ]
+    picked = agg.sample_routes(routes, max_probe=4, per_source=6)
+    assert [k for _u, k, _e in picked] == ["src_a", "src_b", "src_c", "src_a"]

@@ -222,15 +222,25 @@ def run_ffprobe(
         "-timeout",
         str(timeout * 1_000_000),  # ffprobe 用微秒
     ]
+    effective_headers: dict[str, str] = {}
+    has_ua = False
     if request_headers:
-        header_lines = []
         for key, value in request_headers.items():
             k, v = str(key), str(value)
             if "\r" in k or "\n" in k or "\r" in v or "\n" in v:
                 continue
-            header_lines.append(f"{k}: {v}\r\n")
-        if header_lines:
-            cmd.extend(["-headers", "".join(header_lines)])
+            if k.lower() == "user-agent":
+                has_ua = True
+            effective_headers[k] = v
+    if not has_ua:
+        effective_headers["User-Agent"] = (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/124.0.0.0 Safari/537.36"
+        )
+    header_lines = [f"{k}: {v}\r\n" for k, v in effective_headers.items()]
+    if header_lines:
+        cmd.extend(["-headers", "".join(header_lines)])
     cmd.extend(["-i", safe_url])
     try:
         result = subprocess.run(
