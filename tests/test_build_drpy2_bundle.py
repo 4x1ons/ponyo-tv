@@ -88,3 +88,32 @@ def test_build_bundle_rejects_failed_asset(tmp_path, monkeypatch):
     )
     assert report["summary"]["accepted_rules"] == 0
     assert report["summary"]["rejected_sources"] == 1
+
+
+def test_fetch_rule_opens_host_circuit_on_blocked_fallback(monkeypatch):
+    calls = []
+
+    def fake_candidate(candidate, **_kwargs):
+        calls.append(candidate)
+        if "cdn.jsdelivr.net" in candidate:
+            if "ok.js" in candidate:
+                return {"success": True, "url": candidate, "final_url": candidate, "status_code": 200,
+                        "content_type": "text/javascript", "bytes": 10, "sha256": "abc", "text": "var rule={}"}
+            return {"success": False, "url": candidate, "status_code": 404, "error": "HTTPError: 404"}
+        return {"success": False, "url": candidate, "status_code": None, "error": "URLError: timeout"}
+
+    monkeypatch.setattr(bundle, "_fetch_rule_candidate", fake_candidate)
+    failures = {}
+    r1 = bundle.fetch_rule("https://raw.githubusercontent.com/o/r/main/1.js",
+                           host_failures=failures, host_fail_limit=2)
+    r2 = bundle.fetch_rule("https://raw.githubusercontent.com/o/r/main/2.js",
+                           host_failures=failures, host_fail_limit=2)
+    r3 = bundle.fetch_rule("https://raw.githubusercontent.com/o/r/main/3.js",
+                           host_failures=failures, host_fail_limit=2)
+    r_ok = bundle.fetch_rule("https://raw.githubusercontent.com/o/r/main/ok.js",
+                             host_failures=failures, host_fail_limit=2)
+
+    assert not r1["success"] and not r2["success"] and not r3["success"]
+    assert any(a["error"] == "host_circuit_open" for a in r3["attempts"])
+    assert len([c for c in calls if "raw.githubusercontent.com" in c]) == 2
+    assert r_ok["success"] is True
