@@ -148,6 +148,8 @@ BLOCKED_KEYS = {
     "木偶",
     "多多",
     "二小",
+    "JD",
+    "韩圈",
 }
 
 # 官源（VIP 解析源）：腾讯/芒果/爱奇艺/优酷 官方源。它们 play 返回 VIP 页面地址 + jx 标记，
@@ -758,6 +760,9 @@ DEAD_MACCMS_HOSTS = {
     "api.000zy.com",
     "api.dbyunzy.com",
     "ukuzy.com",
+    "8day.icu",
+    "haowywz.com",
+    "pz.v88.qzz.io",
 }
 
 # 已确认失效的解析域名

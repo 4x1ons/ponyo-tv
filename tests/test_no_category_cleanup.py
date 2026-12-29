@@ -164,6 +164,11 @@ def test_dead_maccms_hosts_include_six_confirmed_failures():
         "http://api.000zy.com/provide/vod/",
         "http://api.dbyunzy.com/api.php/provide/vod/",
         "http://ukuzy.com/api.php/provide/vod/",
+        "https://8day.icu/api.php/provide/vod/",
+        "http://haowywz.com/api.php/provide/vod/at/xml",
+        "https://pz.v88.qzz.io/?url=https%3A%2F%2Flovedan.net%2Fapi.php%2Fprovide%2Fvod",
     ):
         assert gen._is_dead_maccms_api(dead), f"expected dead: {dead}"
     assert not gen._is_dead_maccms_api("https://bfzyapi.com/api.php/provide/vod/")
+    assert "JD" in gen.BLOCKED_KEYS
+    assert "韩圈" in gen.BLOCKED_KEYS
