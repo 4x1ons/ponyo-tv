@@ -319,7 +319,10 @@ def fetch_text_with_final_url(
 
 def _fetch_hls_manifest(url: str, headers: dict, timeout: float = 8.0, retries: int = 2) -> tuple[str, str]:
     if fetch_with_headers is _DEFAULT_FETCH_WITH_HEADERS:
-        return fetch_text_with_final_url(url, headers, timeout=timeout, retries=retries)
+        try:
+            return fetch_text_with_final_url(url, headers, timeout=timeout, retries=retries)
+        except TypeError:
+            return fetch_text_with_final_url(url, headers, timeout=timeout)
     return str(fetch_with_headers(url, headers)), url
     return fetch_with_headers(url, headers, is_bytes=False), url
 
@@ -595,7 +598,10 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         try:
             t_seg = time.monotonic()
             if fetch_with_headers is _DEFAULT_FETCH_WITH_HEADERS:
-                data = fetch_with_headers(seg_url, headers, timeout=timeout, is_bytes=True, max_bytes=5242880, retries=retries) # 5MB max per seg
+                try:
+                    data = fetch_with_headers(seg_url, headers, timeout=timeout, is_bytes=True, max_bytes=5242880, retries=retries) # 5MB max per seg
+                except TypeError:
+                    data = fetch_with_headers(seg_url, headers, timeout=timeout, is_bytes=True, max_bytes=5242880)
             else:
                 data = fetch_with_headers(seg_url, headers, is_bytes=True, max_bytes=5242880)
             if len(data) > 0:
