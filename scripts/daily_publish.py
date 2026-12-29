@@ -232,7 +232,7 @@ def run_daily_health_summary() -> None:
         summary_path.write_text(
             json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        daily_health_summary.check_health_alerts(summary)
+        daily_health_summary.check_health_alerts(summary, min_allow=15, min_hard_pass=15)
     except Exception as summary_exc:
         print(f"WARN: health summary skipped: {summary_exc}", file=sys.stderr)
 

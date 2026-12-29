@@ -1235,6 +1235,9 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                                     res_label=r["res_label"],
                                     official_cdn=bool(r.get("official_cdn")),
                                 )
+                        elif r["status"] == "candidate" and r.get("official_cdn"):
+                            # Do not 7-day ban whitelisted mainland candidate routes from overseas probes
+                            ok_urls.add(r["url"])
                         if fast_verified >= max_keep:
                             break
             except concurrent.futures.TimeoutError:
@@ -1245,15 +1248,17 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
         if fast_verified >= max_keep:
             break
 
-    # 只对真正执行完成的失败线路记失败（避免早停取消的在途健康线路被误杀），同时收录新发现的死候选
+    # 只对真正执行完成的失败线路记失败（避免早停取消的在途健康线路被误杀）；
+    # 尚无历史已验证线路的稀缺频道缩短冷封天数至 2 天，加速恢复缺失台。
     if registry is not None:
+        eff_skip_days = min(dead_skip_days, 2) if not cached_good else dead_skip_days
         for u in completed_urls:
             if u not in ok_urls:
                 registry.record_route_fail(
                     norm, u,
                     source_key=source_by_url.get(u, ""),
                     max_consec_fails=route_max_consec_fails,
-                    dead_skip_days=dead_skip_days,
+                    dead_skip_days=eff_skip_days,
                 )
 
     verified = [r for r in results if r["status"] in ("verified", "sniffed")]

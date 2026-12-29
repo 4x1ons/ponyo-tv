@@ -357,7 +357,6 @@ def run_http_spider_probe(
             test_type = "playback"
         if res.get("success"):
             passed += 1
-            # Optionally store quality if playback already got dimensions
             pb = res.get("playback") or {}
             if pb.get("success") and (pb.get("video_width") or pb.get("m3u8_width")):
                 w = int(pb.get("video_width") or pb.get("m3u8_width") or 0)
@@ -366,6 +365,31 @@ def run_http_spider_probe(
                     h, 0, width=w, video_codec=str(pb.get("video_codec") or "")
                 )
                 res["quality_tier"] = tier
+                try:
+                    con_mq = sqlite3.connect(str(db_path))
+                    try:
+                        con_mq.execute(
+                            "INSERT INTO media_probe "
+                            "(fingerprint,media_url,sample_title,width,height,bitrate_kbps,"
+                            "quality_tier,duration_s,ffprobe_success,duration_pass,success,error,probed_at) "
+                            "VALUES(?,?,?,?,?,?,?,?,0,0,1,'via_playback_http_spider',?)",
+                            (
+                                item["fingerprint"],
+                                str(pb.get("final_url") or pb.get("url") or ""),
+                                str(res.get("keyword") or ""),
+                                w,
+                                h,
+                                0,
+                                tier,
+                                None,
+                                now,
+                            ),
+                        )
+                        con_mq.commit()
+                    finally:
+                        con_mq.close()
+                except Exception:
+                    pass
         entry = {
             "fingerprint": item["fingerprint"],
             "name": item["name"],

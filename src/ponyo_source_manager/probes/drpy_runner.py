@@ -84,10 +84,18 @@ def _resolve_drpy2_rule_url(source: dict) -> str:
     if ext.startswith(("http://", "https://")):
         return strip_github_proxy(ext)
     try:
-        resolved = resolve_source_assets(source)
-        for dep in resolved.get("dependencies") or []:
-            if dep.get("field") == "ext":
-                val = str(dep.get("resolved") or "").strip()
+        resolved = resolve_source_assets(
+            str(source.get("origin") or ""),
+            source.get("api"),
+            source.get("ext"),
+            None,
+        )
+        eff_ext = str((resolved or {}).get("effective_ext") or "").strip()
+        if eff_ext.startswith(("http://", "https://")):
+            return strip_github_proxy(eff_ext)
+        for rec in (resolved or {}).get("records") or []:
+            if rec.get("source_field") == "ext":
+                val = str(rec.get("effective_url") or "").strip()
                 if val.startswith(("http://", "https://")):
                     return strip_github_proxy(val)
     except Exception:
@@ -393,6 +401,10 @@ def classify_failure_signature(
         return "timeout", "transient_network"
     if "placeholder" in error:
         return "placeholder_response", "configuration"
+    if "drpy2 runtime http 500" in error or "t4 http 500" in error:
+        return "t4_http_500", "upstream_error"
+    if "drpy2 search returned an empty list" in error or "t4 search returned an empty list" in error:
+        return "search_empty", "empty_result"
     if not error:
         return f"{stage_type}_empty", "empty_result"
     return f"{stage_type}_runtime_other", "unknown"
@@ -463,7 +475,7 @@ def _run_drpy(
     *,
     runner_cmd="node",
     drpy_entry=None,
-    timeout=15,
+    timeout=25,
 ) -> dict:
     """调用 drpy2 Node 进程，返回解析后的 JSON 结果。
 

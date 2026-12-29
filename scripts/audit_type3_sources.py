@@ -62,20 +62,32 @@ def _encode_url(u: str) -> str:
 MAX_JAR_BYTES = 16 * 1024 * 1024
 
 
-def _fetch(url: str, timeout: int = 8, max_bytes: int = MAX_JAR_BYTES) -> tuple[int, str, bytes]:
+def _fetch(
+    url: str,
+    timeout: int = 8,
+    max_bytes: int = MAX_JAR_BYTES,
+    *,
+    allow_insecure_tls: bool | None = None,
+) -> tuple[int, str, bytes]:
     from ponyo_source_manager.core import net as _net
     safe_url = _encode_url(url)
     _net.check_public_url(safe_url, timeout=timeout)
+    low_path = urllib.parse.urlsplit(safe_url).path.lower()
+    if allow_insecure_tls is None:
+        # Never bypass TLS verification for executable JAR downloads
+        allow_insecure_tls = not low_path.endswith(".jar")
     req = urllib.request.Request(
         safe_url,
         headers={"User-Agent": "Mozilla/5.0 (Linux; Android 11) Chrome/120.0"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _net._ssrf_opener.open(req, timeout=timeout) as r:
             return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read(max_bytes)
     except urllib.error.HTTPError:
         raise
     except ssl.SSLError:
+        if not allow_insecure_tls:
+            raise
         with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx()) as r:
             return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read(max_bytes)
 

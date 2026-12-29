@@ -356,6 +356,70 @@ def ensure_hot_indexes(con: sqlite3.Connection) -> list[str]:
     return created
 
 
+def cleanup_expired_jar_files(
+    con: sqlite3.Connection,
+    jar_dir: str | Path,
+    *,
+    dry_run: bool = False,
+) -> dict[str, int]:
+    """Delete unreferenced expired/rejected {sha256}.jar files under jar_dir."""
+    import json as _json
+    import re as _re
+
+    target_dir = Path(jar_dir)
+    if not target_dir.is_dir():
+        return {"scanned": 0, "removed": 0, "freed_bytes": 0}
+    has_tbl = _table_exists(con, "dependency_asset_approval")
+    if not has_tbl:
+        return {"scanned": 0, "removed": 0, "freed_bytes": 0}
+
+    now_iso = utc_now_iso()
+    protected: set[str] = set()
+    map_path = target_dir / "custom_jar_map.json"
+    if map_path.is_file():
+        try:
+            m = _json.loads(map_path.read_text(encoding="utf-8"))
+            if isinstance(m, dict):
+                for v in m.values():
+                    if isinstance(v, dict) and v.get("sha256"):
+                        protected.add(str(v["sha256"]).lower())
+        except Exception:
+            pass
+
+    active_shas = {
+        str(r[0]).lower()
+        for r in con.execute(
+            "SELECT content_sha256 FROM dependency_asset_approval "
+            "WHERE asset_type='jar' AND status='approved' AND expires_at IS NOT NULL AND expires_at > ?",
+            (now_iso,),
+        ).fetchall()
+        if r[0]
+    }
+    sha_re = _re.compile(r"^[0-9a-f]{64}$")
+    scanned = 0
+    removed = 0
+    freed = 0
+    for f in target_dir.glob("*.jar"):
+        stem = f.stem.lower()
+        if not sha_re.fullmatch(stem):
+            continue  # Never touch spider.jar or named assets
+        scanned += 1
+        if stem in active_shas or stem in protected:
+            continue
+        size = f.stat().st_size
+        if not dry_run:
+            try:
+                f.unlink()
+                removed += 1
+                freed += size
+            except OSError:
+                continue
+        else:
+            removed += 1
+            freed += size
+    return {"scanned": scanned, "removed": removed, "freed_bytes": freed}
+
+
 if __name__ == "__main__":
     import argparse
     import json

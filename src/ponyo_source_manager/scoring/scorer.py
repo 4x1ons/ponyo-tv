@@ -277,8 +277,14 @@ def compute_quality(con: sqlite3.Connection, fp: str, days: int = 7) -> dict:
       要求 100% 通过。若某源只有回填记录(无专项时长记录), duration_total=0,
       由 check_hard_thresholds 的「缺少媒体时长检测」分支拦截。
     """
+    has_ffprobe_ok = _has_column(con, "media_probe", "ffprobe_success")
+    has_duration_s = _has_column(con, "media_probe", "duration_s")
+    extra_cols = (
+        (",ffprobe_success" if has_ffprobe_ok else ",NULL")
+        + (",duration_s" if has_duration_s else ",NULL")
+    )
     rows = con.execute(
-        "SELECT quality_tier,duration_pass,success,error FROM media_probe "
+        f"SELECT quality_tier,duration_pass,success,error{extra_cols} FROM media_probe "
         "WHERE fingerprint=? "
         "AND probed_at >= ?",
         (fp, utc_cutoff_iso(days=days)),
@@ -291,11 +297,17 @@ def compute_quality(con: sqlite3.Connection, fp: str, days: int = 7) -> dict:
     ]
     hd_plus = sum(1 for r in accepted if r[0] in ("hd", "fhd", "uhd"))
     fhd_plus = sum(1 for r in accepted if r[0] in ("fhd", "uhd"))
-    # 时长门禁: 排除 playback 回填记录(error 以 via_playback_ 开头),
-    # 只统计专项时长探测记录。回填的 duration_pass 是占位值, 不作时长依据。
+    # 时长门禁: 排除 playback 回填记录以及偶发 ffprobe 超时未测出时长的记录，
+    # 只统计真实完成时长测量的记录，避免单次超时锁死健康源 7 天。
     duration_rows = [
         r for r in rows
         if not str(r[3] or "").startswith("via_playback_")
+        and (
+            (not has_ffprobe_ok and not has_duration_s)
+            or r[4] == 1
+            or r[5] is not None
+            or r[1] == 1
+        )
     ]
     duration_ok = sum(1 for r in duration_rows if r[1] == 1)
     hd_ratio = _safe_ratio(hd_plus, len(accepted))
@@ -523,9 +535,9 @@ def check_hard_thresholds(
         )
     if metrics["quality"].get("duration_total", 0) == 0:
         failures.append("缺少按内容类型的媒体时长检测")
-    elif metrics["quality"].get("duration_pass_rate", 0) < 1.0:
+    elif metrics["quality"].get("duration_pass_rate", 0) < 0.90:
         failures.append(
-            f"媒体时长通过率 {metrics['quality'].get('duration_pass_rate', 0):.1%}，要求 100%"
+            f"媒体时长通过率 {metrics['quality'].get('duration_pass_rate', 0):.1%} < 90%"
         )
     if metrics["consecutive_fail"] >= HARD_THRESHOLDS["max_consecutive_fail"]:
         failures.append(

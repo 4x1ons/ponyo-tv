@@ -72,8 +72,8 @@ def build_health_summary(db_path: str | Path) -> dict[str, Any]:
                     "  SELECT fingerprint, hard_pass, "
                     "         ROW_NUMBER() OVER(PARTITION BY fingerprint ORDER BY scored_at DESC) rn "
                     "  FROM score_snapshot"
-                    ") s JOIN list_state ls ON ls.fingerprint = s.fingerprint "
-                    "WHERE s.rn = 1 AND s.hard_pass = 1 AND ls.state = 'candidate'"
+                    ") s LEFT JOIN list_state ls ON ls.fingerprint = s.fingerprint "
+                    "WHERE s.rn = 1 AND s.hard_pass = 1 AND COALESCE(ls.state, 'candidate') = 'candidate'"
                 ).fetchone()[0] or 0
             )
             try:
