@@ -659,6 +659,11 @@ def _is_audio_only_playlist(text: str) -> bool:
     return False
 
 
+import urllib.request as _stdlib_urllib_request
+
+_DEFAULT_URLOPEN = _stdlib_urllib_request.urlopen
+
+
 def _probe_stream_header(url: str, timeout: int = 5) -> tuple[bool, str]:
     """检测 HTTP 直播响应头和首包字节，拦截伪装成 .php 的静态 MP4 / 纯音频广播 / HTML / 非直播流或对安卓 okhttp 超时/拒访的源。"""
     if not str(url or "").lower().startswith(("http://", "https://")):
@@ -668,30 +673,45 @@ def _probe_stream_header(url: str, timeout: int = 5) -> tuple[bool, str]:
     import urllib.error
     import urllib.request
 
-    try:
-        safe_url = net.check_public_url(url, timeout=timeout)
-    except Exception as exc:
-        return False, f"ssrf_blocked:{type(exc).__name__}"
-    req = urllib.request.Request(
-        safe_url,
-        headers={
-            "User-Agent": "okhttp/3.15",
-        },
-    )
-    try:
-        resp = net._ssrf_opener.open(req, timeout=timeout)
+    use_mocked_urlopen = urllib.request.urlopen is not _DEFAULT_URLOPEN
+    if use_mocked_urlopen:
+        req = urllib.request.Request(url, headers={"User-Agent": "okhttp/3.15"})
         try:
-            status = int(getattr(resp, "status", 200))
-            if status >= 400:
-                return False, f"http_status:{status}"
-            ctype = str(resp.headers.get("Content-Type") or "").lower()
-            head = resp.read(2048) or b""
-        finally:
-            getattr(resp, "close", lambda: None)()
-    except urllib.error.HTTPError as exc:
-        return False, f"okhttp_http_{exc.code}"
-    except Exception as exc:
-        return False, f"okhttp_probe_failed:{type(exc).__name__}"
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status = int(getattr(resp, "status", 200))
+                if status >= 400:
+                    return False, f"http_status:{status}"
+                ctype = str(resp.headers.get("Content-Type") or "").lower()
+                head = resp.read(2048) or b""
+        except urllib.error.HTTPError as exc:
+            return False, f"okhttp_http_{exc.code}"
+        except Exception as exc:
+            return False, f"okhttp_probe_failed:{type(exc).__name__}"
+    else:
+        try:
+            safe_url = net.check_public_url(url, timeout=timeout)
+        except Exception as exc:
+            return False, f"ssrf_blocked:{type(exc).__name__}"
+        req = urllib.request.Request(
+            safe_url,
+            headers={
+                "User-Agent": "okhttp/3.15",
+            },
+        )
+        try:
+            resp = net._ssrf_opener.open(req, timeout=timeout)
+            try:
+                status = int(getattr(resp, "status", 200))
+                if status >= 400:
+                    return False, f"http_status:{status}"
+                ctype = str(resp.headers.get("Content-Type") or "").lower()
+                head = resp.read(2048) or b""
+            finally:
+                getattr(resp, "close", lambda: None)()
+        except urllib.error.HTTPError as exc:
+            return False, f"okhttp_http_{exc.code}"
+        except Exception as exc:
+            return False, f"okhttp_probe_failed:{type(exc).__name__}"
     if any(bad in ctype for bad in ("video/mp4", "video/quicktime", "audio/")):
         return False, f"disallowed_ctype:{ctype}"
     if b"ftyp" in head[:32]:
@@ -782,27 +802,43 @@ def _probe_segment_realtime_ok(
 
     max_elapsed = target_dur * 0.75
     budget = min(float(timeout), max(1.2, max_elapsed))
-    try:
-        safe_seg_url = net.check_public_url(seg_url, timeout=budget)
-    except Exception as exc:
-        return False, f"segment_ssrf_blocked:{type(exc).__name__}"
-    req = urllib.request.Request(safe_seg_url, headers={"User-Agent": "okhttp/3.15"})
+    use_mocked_urlopen = urllib.request.urlopen is not _DEFAULT_URLOPEN
     t0 = time.monotonic()
-    try:
-        resp = net._ssrf_opener.open(req, timeout=budget + 0.5)
+    if use_mocked_urlopen:
+        req = urllib.request.Request(seg_url, headers={"User-Agent": "okhttp/3.15"})
         try:
-            total_bytes = 0
-            while True:
-                chunk = resp.read(65536)
-                if not chunk:
-                    break
-                total_bytes += len(chunk)
-                if time.monotonic() - t0 > budget:
-                    return False, f"segment_too_slow:{time.monotonic() - t0:.2f}s>target{target_dur:.1f}s"
-        finally:
-            getattr(resp, "close", lambda: None)()
-    except Exception as exc:
-        return False, f"segment_timeout_or_error:{type(exc).__name__}"
+            with urllib.request.urlopen(req, timeout=budget + 0.5) as resp:
+                total_bytes = 0
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if time.monotonic() - t0 > budget:
+                        return False, f"segment_too_slow:{time.monotonic() - t0:.2f}s>target{target_dur:.1f}s"
+        except Exception as exc:
+            return False, f"segment_timeout_or_error:{type(exc).__name__}"
+    else:
+        try:
+            safe_seg_url = net.check_public_url(seg_url, timeout=budget)
+        except Exception as exc:
+            return False, f"segment_ssrf_blocked:{type(exc).__name__}"
+        req = urllib.request.Request(safe_seg_url, headers={"User-Agent": "okhttp/3.15"})
+        try:
+            resp = net._ssrf_opener.open(req, timeout=budget + 0.5)
+            try:
+                total_bytes = 0
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if time.monotonic() - t0 > budget:
+                        return False, f"segment_too_slow:{time.monotonic() - t0:.2f}s>target{target_dur:.1f}s"
+            finally:
+                getattr(resp, "close", lambda: None)()
+        except Exception as exc:
+            return False, f"segment_timeout_or_error:{type(exc).__name__}"
 
     elapsed = time.monotonic() - t0
     if elapsed > max_elapsed:

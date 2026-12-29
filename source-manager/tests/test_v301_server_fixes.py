@@ -53,9 +53,17 @@ def test_loopback_api_detection_and_daily_publish_validate():
     assert gts._is_loopback_api("https://api.ponyo.fun/ponyo.json") is False
     assert gts._is_loopback_api("csp_Wogg") is False
 
-    # Reject loopback API
+    # Reject non-drpyS loopback APIs
     with pytest.raises(RuntimeError, match="本机不可达 api"):
-        dp.validate({"sites": [{"name": "奇珍异兽", "type": 4, "api": "http://127.0.0.1:5757/api/x"}]})
+        dp.validate({"sites": [{"name": "坏采集", "type": 1, "api": "http://127.0.0.1:8080/api.php/provide/vod/"}]})
+    with pytest.raises(RuntimeError, match="本机不可达 api"):
+        dp.validate({"sites": [{"name": "未知本地", "type": 4, "api": "http://localhost:9999/api/x"}]})
+
+    # Allow Android local DrpySServer type=4 rule (127.0.0.1:5757/api/<module>)
+    desc_drpys = dp.validate({
+        "sites": [{"name": "哔哩影视", "type": 4, "api": "http://127.0.0.1:5757/api/哔哩影视[官]?pwd=ponyo-local-drpy"}]
+    })
+    assert "总源 1" in desc_drpys
 
     # Reject non-int type
     with pytest.raises(RuntimeError, match="非法 type"):

@@ -2,25 +2,26 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import io
 import json
-import sys
 import zipfile
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT / "src"))
-if str(ROOT / "scripts") not in sys.path:
-    sys.path.insert(0, str(ROOT / "scripts"))
-
 from ponyo_source_manager.api import children, direct_parse
 from ponyo_source_manager.probes import playback
-import aggregate_live
-import audit_type3_sources
-import daily_publish
-import generate_temp_subscription as gen_sub
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+
+
+def _load_script(name: str):
+    path = SCRIPTS_DIR / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def test_epg_normalize_spaces_and_aliases():
@@ -102,6 +103,7 @@ def test_direct_parse_candidate_score_uses_lang_bucket():
 
 
 def test_audit_type3_does_not_rescue_dangerous_jar():
+    audit_type3_sources = _load_script("audit_type3_sources")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("classes.dex", b"dex\n035\x00" + b"Lcom/github/catvod/spider/Init;killProcessLandroid/os/Process;")
@@ -116,6 +118,7 @@ def test_audit_type3_does_not_rescue_dangerous_jar():
 
 
 def test_daily_publish_allows_formal_quota_switch(tmp_path: Path):
+    daily_publish = _load_script("daily_publish")
     prev = tmp_path / "prev.json"
     prev.write_text(json.dumps({"sites": [{"key": f"s{i}"} for i in range(95)]}), encoding="utf-8")
     new_data = {"sites": [{"key": f"s{i}"} for i in range(29)]}
@@ -123,6 +126,7 @@ def test_daily_publish_allows_formal_quota_switch(tmp_path: Path):
 
 
 def test_generate_temp_subscription_clean_name_and_local_drpys(tmp_path: Path):
+    gen_sub = _load_script("generate_temp_subscription")
     assert "\u200d" not in gen_sub.clean_name("\u200d七味-4K\u200d")
     drpys_dir = tmp_path / "drpys" / "js"
     drpys_dir.mkdir(parents=True)
@@ -133,6 +137,7 @@ def test_generate_temp_subscription_clean_name_and_local_drpys(tmp_path: Path):
 
 
 def test_aggregate_live_audio_and_hijack_and_groups():
+    aggregate_live = _load_script("aggregate_live")
     assert aggregate_live._is_audio_only_live_url("https://example.com/audio/cetv4.m3u8") is True
     assert aggregate_live._is_audio_only_playlist('#EXTM3U\n#EXT-X-STREAM-INF:CODECS="mp4a.40.2"\na.m3u8\n') is True
     assert aggregate_live._is_audio_only_playlist('#EXTM3U\n#EXT-X-STREAM-INF:CODECS="avc1.4d401f,mp4a.40.2"\na.m3u8\n') is False
