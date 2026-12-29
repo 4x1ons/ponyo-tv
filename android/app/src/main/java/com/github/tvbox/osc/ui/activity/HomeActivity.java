@@ -1367,7 +1367,7 @@ public class HomeActivity extends BaseActivity {
             // 根据 sites 数量动态计算列数
             int spanCount = (int) Math.floor(sites.size() / 20.0);
             spanCount = Math.min(spanCount, 2);
-            tvRecyclerView.setLayoutManager(new V7GridLayoutManager(mSiteSwitchDialog.getContext(), spanCount + 1));
+            tvRecyclerView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(mSiteSwitchDialog.getContext(), spanCount + 1));
             // 设置对话框宽度
             ConstraintLayout cl_root = mSiteSwitchDialog.findViewById(R.id.cl_root);
             ViewGroup.LayoutParams clp = cl_root.getLayoutParams();

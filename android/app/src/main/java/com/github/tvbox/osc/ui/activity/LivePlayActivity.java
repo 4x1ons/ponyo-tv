@@ -129,7 +129,6 @@ import com.github.tvbox.osc.util.ToastUtil;
  * @description:
  */
 public class LivePlayActivity extends BaseActivity {
-    public static Context context;
     private VideoView<xyz.doikki.videoplayer.player.AbstractPlayer> mVideoView;
     private View switchChannelSnapshotOverlay;
     private ImageView switchChannelSnapshotImage;
@@ -164,7 +163,7 @@ public class LivePlayActivity extends BaseActivity {
     private static final int RESOLUTION_INFO_MAX_RETRY = 10;
     private static final long RESOLUTION_INFO_RETRY_DELAY = 300L;
     private static final long RESOLUTION_INFO_HIDE_DELAY = 3000L;
-    private static final String DEFAULT_EPG_ADDRESS = "http://epg.51zmt.top:8000/api/diyp/?ch={name}&date={date}";
+    public static final String DEFAULT_EPG_ADDRESS = "https://api.ponyo.fun/epg?ch={name}&date={date}";
     private final Runnable mLoadEpgRun = new Runnable() {
         @Override
         public void run() {
@@ -300,7 +299,6 @@ public class LivePlayActivity extends BaseActivity {
 
     @Override
     protected void init() {
-        context = this;
         epgStringAddress = getConfiguredEpgAddress();
 
         setLoadSir(findViewById(R.id.live_root));
@@ -780,6 +778,12 @@ public class LivePlayActivity extends BaseActivity {
             return;
         }
         updateEpgPanelState(false);
+        if (tip_epg1 != null) {
+            tip_epg1.setText("暂无节目单");
+        }
+        if (tvEpgDotSep != null) {
+            tvEpgDotSep.setVisibility(View.GONE);
+        }
 //        showEpg(date, new ArrayList<>());
 //        showBottomEpg();
     }
@@ -803,8 +807,13 @@ public class LivePlayActivity extends BaseActivity {
         } catch (JSONException jSONException) {
             jSONException.printStackTrace();
         }
-        if (arrayList.isEmpty() && requestNextEpgQueryName(date, channelNameReal, finalEpgTagName, savedEpgKey, epgQueryNames, timeFormat, queryIndex)) {
-            return;
+        if (arrayList.isEmpty()) {
+            if (requestNextEpgQueryName(date, channelNameReal, finalEpgTagName, savedEpgKey, epgQueryNames, timeFormat, queryIndex)) {
+                return;
+            }
+            if (requestDefaultEpgOnFailure(date, channelNameReal, finalEpgTagName, savedEpgKey, epgQueryNames, timeFormat, queryIndex)) {
+                return;
+            }
         }
         hsEpg.put(savedEpgKey, arrayList);
         if (!isCurrentEpgRequest(savedEpgKey)) return;
@@ -825,7 +834,7 @@ public class LivePlayActivity extends BaseActivity {
 
     private boolean requestNextEpgQueryName(Date date, String channelNameReal, String finalEpgTagName, String savedEpgKey,
                                             ArrayList<String> epgQueryNames, SimpleDateFormat timeFormat, int queryIndex) {
-        if (!isTemplateEpgAddress(epgStringAddress) || epgQueryNames == null || queryIndex + 1 >= epgQueryNames.size()) {
+        if (!supportsPerChannelEpgQuery(epgStringAddress) || epgQueryNames == null || queryIndex + 1 >= epgQueryNames.size()) {
             return false;
         }
         int nextIndex = queryIndex + 1;
@@ -833,6 +842,18 @@ public class LivePlayActivity extends BaseActivity {
         LOG.i("echo-epg retry query name:" + epgQueryNames.get(nextIndex));
         requestEpg(nextUrl, date, channelNameReal, finalEpgTagName, savedEpgKey, epgQueryNames, timeFormat, nextIndex);
         return true;
+    }
+
+    public static boolean supportsPerChannelEpgQuery(String address) {
+        if (address == null || address.trim().isEmpty()) {
+            return false;
+        }
+        String lowerAddress = address.trim().toLowerCase(Locale.ROOT);
+        int queryIndex = lowerAddress.indexOf("?");
+        if (queryIndex >= 0) {
+            lowerAddress = lowerAddress.substring(0, queryIndex);
+        }
+        return !lowerAddress.endsWith(".xml");
     }
 
     private boolean isTemplateEpgAddress(String address) {
@@ -1193,6 +1214,13 @@ public class LivePlayActivity extends BaseActivity {
                     if (tvEpgDotSep != null) {
                         boolean hasNext = !TextUtils.isEmpty(tip_epg2.getText()) || !TextUtils.isEmpty(tv_next_program_name.getText());
                         tvEpgDotSep.setVisibility(hasNext ? View.VISIBLE : View.GONE);
+                    }
+                } else {
+                    if (tip_epg1 != null) {
+                        tip_epg1.setText("暂无节目单");
+                    }
+                    if (tvEpgDotSep != null) {
+                        tvEpgDotSep.setVisibility(View.GONE);
                     }
                 }
                 epgListAdapter.CanBack(currentLiveChannelItem.getinclude_back());
@@ -1861,9 +1889,6 @@ public class LivePlayActivity extends BaseActivity {
             countDownTimer3 = null;
         }
         channel_Name = null;
-        if (context == this) {
-            context = null;
-        }
         LoadingCallback.unbindRetry(this);
     }
 
@@ -4506,10 +4531,10 @@ public class LivePlayActivity extends BaseActivity {
         }
         if(mVideoView.isPlaying()){
             iv_play.setVisibility(View.INVISIBLE);
- iv_playpause.setBackground(ContextCompat.getDrawable(LivePlayActivity.context, R.drawable.icon_pause));
+ iv_playpause.setBackground(ContextCompat.getDrawable(LivePlayActivity.this, R.drawable.icon_pause));
         }else{
             iv_play.setVisibility(View.VISIBLE);
-            iv_playpause.setBackground(ContextCompat.getDrawable(LivePlayActivity.context, R.drawable.icon_play));
+            iv_playpause.setBackground(ContextCompat.getDrawable(LivePlayActivity.this, R.drawable.icon_play));
         }
         if(countDownTimer3==null){
             countDownTimer3 = new CountDownTimer(postTimeout, 1000) {

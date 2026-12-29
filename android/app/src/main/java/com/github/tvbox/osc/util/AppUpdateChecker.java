@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.util;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -449,53 +450,81 @@ public final class AppUpdateChecker {
 
     private static void downloadAndInstall(Activity activity, UpdateInfo info) {
         ToastUtil.info(activity, "正在下载新版本安装包...");
-        final android.app.ProgressDialog[] pd = new android.app.ProgressDialog[1];
+        final AlertDialog[] dlgRef = new AlertDialog[1];
+        final android.widget.TextView[] msgRef = new android.widget.TextView[1];
+        final android.widget.ProgressBar[] barRef = new android.widget.ProgressBar[1];
         try {
-            android.app.ProgressDialog dialog = new android.app.ProgressDialog(activity);
-            dialog.setTitle("正在下载更新");
-            dialog.setMessage("准备连接服务器...");
-            dialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
-            dialog.setMax(100);
-            dialog.setCancelable(false);
+            int padH = Math.round(24 * activity.getResources().getDisplayMetrics().density);
+            int padV = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+            android.widget.LinearLayout root = new android.widget.LinearLayout(activity);
+            root.setOrientation(android.widget.LinearLayout.VERTICAL);
+            root.setPadding(padH, padV, padH, padV);
+
+            android.widget.TextView msgView = new android.widget.TextView(activity);
+            msgView.setText("准备连接服务器...");
+            msgView.setTextSize(14f);
+            root.addView(msgView);
+
+            android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                    activity, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setIndeterminate(true);
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Math.round(12 * activity.getResources().getDisplayMetrics().density);
+            root.addView(bar, lp);
+
+            AlertDialog dialog = new AlertDialog.Builder(activity)
+                    .setTitle("正在下载更新")
+                    .setView(root)
+                    .setCancelable(false)
+                    .create();
             dialog.show();
-            pd[0] = dialog;
+            dlgRef[0] = dialog;
+            msgRef[0] = msgView;
+            barRef[0] = bar;
         } catch (Throwable ignored) {
         }
         downloadApkAsync(activity, info, new DownloadCallback() {
             @Override
             public void onProgress(long downloadedBytes, long totalBytes, int percent) {
-                if (pd[0] != null && pd[0].isShowing()) {
-                    if (percent >= 0) {
-                        pd[0].setIndeterminate(false);
-                        pd[0].setProgress(percent);
-                    } else {
-                        pd[0].setIndeterminate(true);
+                if (dlgRef[0] != null && dlgRef[0].isShowing()) {
+                    if (barRef[0] != null) {
+                        if (percent >= 0) {
+                            barRef[0].setIndeterminate(false);
+                            barRef[0].setProgress(percent);
+                        } else {
+                            barRef[0].setIndeterminate(true);
+                        }
                     }
-                    pd[0].setMessage(formatProgressText(downloadedBytes, totalBytes, percent));
+                    if (msgRef[0] != null) {
+                        msgRef[0].setText(formatProgressText(downloadedBytes, totalBytes, percent));
+                    }
                 }
             }
 
             @Override
             public void onVerifying() {
-                if (pd[0] != null && pd[0].isShowing()) {
-                    pd[0].setIndeterminate(true);
-                    pd[0].setMessage("正在校验安装包...");
+                if (dlgRef[0] != null && dlgRef[0].isShowing()) {
+                    if (barRef[0] != null) barRef[0].setIndeterminate(true);
+                    if (msgRef[0] != null) msgRef[0].setText("正在校验安装包...");
                 }
             }
 
             @Override
             public void onCompleted(File apkFile) {
-                if (pd[0] != null && pd[0].isShowing()) pd[0].dismiss();
+                if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
             }
 
             @Override
             public void onCancelled() {
-                if (pd[0] != null && pd[0].isShowing()) pd[0].dismiss();
+                if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
             }
 
             @Override
             public void onError(String message) {
-                if (pd[0] != null && pd[0].isShowing()) pd[0].dismiss();
+                if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
                 ToastUtil.info(activity, "更新失败：" + message);
             }
         });

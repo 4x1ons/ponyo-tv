@@ -179,5 +179,19 @@ public class V321UxFixesTest {
         cd.markFailed("http://u0", 1000L);
         cd.markFailed("http://u2", 1000L);
         assertEquals(1, cd.pickPrevBestIndex(urls, 2, 2000L));
+
+        // Default EPG fallback uses self-hosted HTTPS proxy
+        org.junit.Assert.assertTrue(
+                LivePlayActivity.DEFAULT_EPG_ADDRESS.startsWith("https://api.ponyo.fun/epg")
+        );
+        org.junit.Assert.assertTrue(
+                LivePlayActivity.supportsPerChannelEpgQuery("https://api.ponyo.fun/epg")
+        );
+        org.junit.Assert.assertTrue(
+                LivePlayActivity.supportsPerChannelEpgQuery("https://api.ponyo.fun/epg?ch={name}&date={date}")
+        );
+        org.junit.Assert.assertFalse(
+                LivePlayActivity.supportsPerChannelEpgQuery("https://example.com/guide.xml")
+        );
     }
 }

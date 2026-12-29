@@ -703,7 +703,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
                 ArrayList<String> history = Hawk.get(HawkConfig.API_HISTORY, new ArrayList<String>());
                 // FIX-07: 历史为空时给出提示，避免用户误以为按钮失效（原代码静默 return）
                 if (history.isEmpty()) {
-                    Toast.makeText(mContext, "暂无配置历史", Toast.LENGTH_SHORT).show();
+                    com.github.tvbox.osc.util.ToastUtil.info(mContext, "暂无配置历史");
                     return;
                 }
                 String current = Hawk.get(HawkConfig.API_URL, "");

@@ -75,7 +75,7 @@ public class SearchCheckboxDialog extends BaseDialog{
         int spanCount = (int) Math.floor(size / 10);
         if (spanCount <= 0) spanCount = 1;
         if (spanCount > 3) spanCount = 3;
-        mGridView.setLayoutManager(new V7GridLayoutManager(getContext(), spanCount));
+        mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(getContext(), spanCount));
         View root = findViewById(R.id.root);
         ViewGroup.LayoutParams clp = root.getLayoutParams();
         clp.width = AutoSizeUtils.mm2px(getContext(), 400 + 260 * (spanCount - 1));
