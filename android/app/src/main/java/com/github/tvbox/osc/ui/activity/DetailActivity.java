@@ -2090,12 +2090,12 @@ public class DetailActivity extends BaseActivity {
             if (mGridViewQuality != null) mGridViewQuality.setVisibility(qualityOptions.isEmpty() ? View.GONE : View.VISIBLE);
             tvSeriesGroup.setVisibility(list != null && list.size() > 1 ? View.VISIBLE : View.GONE);
             seriesFlagAdapter.notifyDataSetChanged();
+            if (!showPreview && playFragment != null) {
+                playFragment.pauseForHidden();
+            }
             if (singleMovie && tvPlay != null) {
                 tvPlay.requestFocus();
-            } else if (showPreview) {
-                mGridView.requestFocus();
             } else {
-                if (playFragment != null) playFragment.pauseForHidden();
                 mGridView.requestFocus();
             }
         }

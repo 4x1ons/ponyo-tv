@@ -264,10 +264,11 @@ def is_short_vod_media(
     return not bool(info.get("ok", True))
 
 
-def fetch_with_headers(url: str, headers: dict, timeout: float = 8.0, is_bytes=False, max_bytes=8388608):
+def fetch_with_headers(url: str, headers: dict, timeout: float = 8.0, is_bytes=False, max_bytes=8388608, retries: int = 2):
     safe_url = net.check_public_url(url, timeout)
     last_error = None
-    for attempt in range(2):
+    attempts = max(1, int(retries))
+    for attempt in range(attempts):
         try:
             req = urllib.request.Request(safe_url, headers=headers)
             resp = net._ssrf_opener.open(req, timeout=timeout)
@@ -282,7 +283,7 @@ def fetch_with_headers(url: str, headers: dict, timeout: float = 8.0, is_bytes=F
             raise
         except (URLError, TimeoutError, OSError) as exc:
             last_error = exc
-            if attempt == 1:
+            if attempt + 1 >= attempts:
                 raise
     raise last_error  # pragma: no cover
 
@@ -291,12 +292,13 @@ _DEFAULT_FETCH_WITH_HEADERS = fetch_with_headers
 
 
 def fetch_text_with_final_url(
-    url: str, headers: dict, timeout: float = 8.0, max_bytes: int = 2 * 1024 * 1024
+    url: str, headers: dict, timeout: float = 8.0, max_bytes: int = 2 * 1024 * 1024, retries: int = 2
 ) -> tuple[str, str]:
     """Fetch UTF-8 text while returning the post-redirect final URL."""
     safe_url = net.check_public_url(url, timeout)
     last_error = None
-    for attempt in range(2):
+    attempts = max(1, int(retries))
+    for attempt in range(attempts):
         try:
             req = urllib.request.Request(safe_url, headers=headers)
             resp = net._ssrf_opener.open(req, timeout=timeout)
@@ -310,14 +312,15 @@ def fetch_text_with_final_url(
             raise
         except (URLError, TimeoutError, OSError) as exc:
             last_error = exc
-            if attempt == 1:
+            if attempt + 1 >= attempts:
                 raise
     raise last_error  # pragma: no cover
 
 
-def _fetch_hls_manifest(url: str, headers: dict) -> tuple[str, str]:
+def _fetch_hls_manifest(url: str, headers: dict, timeout: float = 8.0, retries: int = 2) -> tuple[str, str]:
     if fetch_with_headers is _DEFAULT_FETCH_WITH_HEADERS:
-        return fetch_text_with_final_url(url, headers)
+        return fetch_text_with_final_url(url, headers, timeout=timeout, retries=retries)
+    return str(fetch_with_headers(url, headers, timeout=timeout)), url
     return fetch_with_headers(url, headers, is_bytes=False), url
 
 
@@ -444,7 +447,7 @@ def check_media_with_ffprobe(data: bytes) -> dict:
         os.unlink(tmp_path)
 
 
-def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff_depth: int = 0) -> dict:
+def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff_depth: int = 0, *, timeout: float = 8.0, retries: int = 2) -> dict:
     """完整播放验证流程。mode 可选 'fast' 或 'deep'。
 
     当直链返回网页/非媒体时，尝试一次静态嗅探回退（提取 m3u8/mp4 等媒体地址），
@@ -492,6 +495,8 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
                             mode=mode,
                             ext_str=ext_str,
                             _sniff_depth=_sniff_depth + 1,
+                            timeout=timeout,
+                            retries=retries,
                         )
                         sub["sniffed_from"] = play_url
                         sub["sniffed_url"] = sniffed
@@ -511,7 +516,7 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         m3u8_text = preloaded_m3u8
     else:
         try:
-            m3u8_text, final_m3u8_url = _fetch_hls_manifest(play_url, headers)
+            m3u8_text, final_m3u8_url = _fetch_hls_manifest(play_url, headers, timeout=timeout, retries=retries)
             play_url = final_m3u8_url or play_url
         except Exception as e:
             result["error"] = f"m3u8 fetch failed: {e}"
@@ -547,7 +552,7 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         variant_url = best["url"]
         variant_url = resolve_hls_child_url(play_url, variant_url)
         try:
-            m3u8_text, final_var_url = _fetch_hls_manifest(variant_url, headers)
+            m3u8_text, final_var_url = _fetch_hls_manifest(variant_url, headers, timeout=timeout, retries=retries)
             variant_url = final_var_url or variant_url
         except Exception as e:
             result["error"] = f"variant m3u8 fetch failed: {e}"
@@ -561,6 +566,7 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         play_url = variant_url
 
     result["final_url"] = play_url
+    result["playlist_text"] = m3u8_text[:131072] if m3u8_text else ""
 
     segments = parsed.get("segments", [])
     result["segments_total"] = len(segments)
@@ -588,7 +594,7 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         seg_url = resolve_hls_child_url(play_url, seg_url)
         try:
             t_seg = time.monotonic()
-            data = fetch_with_headers(seg_url, headers, is_bytes=True, max_bytes=5242880) # 5MB max per seg
+            data = fetch_with_headers(seg_url, headers, timeout=timeout, is_bytes=True, max_bytes=5242880, retries=retries) # 5MB max per seg
             if len(data) > 0:
                 result["segments_ok"] += 1
                 total_bytes += len(data)

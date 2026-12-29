@@ -648,35 +648,43 @@ public class SearchActivity extends BaseActivity {
         loadSearchTrendingPosters();
     }
 
-    private void loadSearchTrendingPosters() {
-        if (hotPosterAdapter == null) return;
+    private boolean trendingPostersRequested = false;
+
+    private ArrayList<Movie.Video> parseTrendingPosters(String json) {
+        ArrayList<Movie.Video> items = new ArrayList<>();
+        if (TextUtils.isEmpty(json)) return items;
         try {
-            String json = Hawk.get("home_hot", "");
-            if (!TextUtils.isEmpty(json)) {
-                ArrayList<Movie.Video> items = new ArrayList<>();
-                JsonObject infoJson = new Gson().fromJson(json, JsonObject.class);
-                JsonArray array = infoJson != null && infoJson.has("data") ? infoJson.getAsJsonArray("data") : null;
-                if (array != null && array.size() > 0) {
-                    int limit = Math.min(array.size(), 4);
-                    for (int i = 0; i < limit; i++) {
-                        JsonObject obj = array.get(i).getAsJsonObject();
-                        Movie.Video vod = new Movie.Video();
-                        vod.name = obj.has("title") && !obj.get("title").isJsonNull() ? obj.get("title").getAsString() : "";
-                        vod.note = obj.has("rate") && !obj.get("rate").isJsonNull() ? obj.get("rate").getAsString() : "";
-                        if (!TextUtils.isEmpty(vod.note)) vod.note += " 分";
-                        String cover = obj.has("cover") && !obj.get("cover").isJsonNull() ? obj.get("cover").getAsString() : "";
-                        vod.pic = TextUtils.isEmpty(cover) ? "" : (cover
-                                + "@User-Agent=" + com.github.tvbox.osc.util.UA.randomOne()
-                                + "@Referer=https://www.douban.com/");
-                        if (!TextUtils.isEmpty(vod.name)) items.add(vod);
-                    }
-                    hotPosterAdapter.setNewData(items);
-                    return;
-                }
+            JsonObject infoJson = new Gson().fromJson(json, JsonObject.class);
+            JsonArray array = infoJson != null && infoJson.has("data") ? infoJson.getAsJsonArray("data") : null;
+            if (array == null || array.size() == 0) return items;
+            int limit = Math.min(array.size(), 4);
+            for (int i = 0; i < limit; i++) {
+                JsonObject obj = array.get(i).getAsJsonObject();
+                Movie.Video vod = new Movie.Video();
+                vod.name = obj.has("title") && !obj.get("title").isJsonNull() ? obj.get("title").getAsString() : "";
+                vod.note = obj.has("rate") && !obj.get("rate").isJsonNull() ? obj.get("rate").getAsString() : "";
+                if (!TextUtils.isEmpty(vod.note)) vod.note += " 分";
+                String cover = obj.has("cover") && !obj.get("cover").isJsonNull() ? obj.get("cover").getAsString() : "";
+                vod.pic = TextUtils.isEmpty(cover) ? "" : (cover
+                        + "@User-Agent=" + com.github.tvbox.osc.util.UA.randomOne()
+                        + "@Referer=https://www.douban.com/");
+                if (!TextUtils.isEmpty(vod.name)) items.add(vod);
             }
         } catch (Throwable ignored) {
         }
-        // Fallback: fetch Douban hot list directly if home_hot cache isn't warm yet
+        return items;
+    }
+
+    private void loadSearchTrendingPosters() {
+        if (hotPosterAdapter == null) return;
+        ArrayList<Movie.Video> cachedItems = parseTrendingPosters(Hawk.get("home_hot", ""));
+        if (!cachedItems.isEmpty()) {
+            hotPosterAdapter.setNewData(cachedItems);
+            return;
+        }
+        if (trendingPostersRequested) return;
+        trendingPostersRequested = true;
+        // Fallback: fetch Douban hot list directly once if home_hot cache isn't warm yet
         try {
             int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
             String url = "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=&playable=1&start=0&year_range=" + year + "," + year;
@@ -688,11 +696,12 @@ public class SearchActivity extends BaseActivity {
                         public void onSuccess(Response<String> response) {
                             try {
                                 String body = response.body();
-                                if (TextUtils.isEmpty(body)) return;
+                                ArrayList<Movie.Video> items = parseTrendingPosters(body);
+                                if (items.isEmpty()) return;
                                 Hawk.put("home_hot", body);
                                 runOnUiThread(() -> {
-                                    if (!isFinishing() && !isDestroyed()) {
-                                        loadSearchTrendingPosters();
+                                    if (!isFinishing() && !isDestroyed() && hotPosterAdapter != null) {
+                                        hotPosterAdapter.setNewData(items);
                                     }
                                 });
                             } catch (Throwable ignored) {

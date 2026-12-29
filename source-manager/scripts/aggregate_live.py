@@ -527,16 +527,57 @@ def content_fingerprint(playlist_text: str, base_url: str = "") -> str:
 
 
 # 稳定官方国内 CDN 域名白名单：优先作为首台和首选线路
+# 注意：移除 zohi.tv（福州地方台域名），避免错排抢占甘肃卫视等外省台首选
 OFFICIAL_CDN_HOSTS = (
     "bestv.cn",
     "hebtv.com",
     "hljtv.com",
-    "zohi.tv",
     "cctv.cn",
     "voc.com.cn",
     "yunshicloud.com",
     "fengshows.cn",
 )
+
+
+def _canonical_live_url(url: str) -> str:
+    """规范化直播 URL 用于跨频道去重（忽略 http/https 协议差异与默认端口）。"""
+    raw = str(url or "").strip()
+    if not raw:
+        return ""
+    try:
+        p = urlparse(raw)
+        host = (p.hostname or "").lower().strip(".")
+        if not host:
+            return raw.lower()
+        port = p.port
+        if (p.scheme.lower() == "http" and port == 80) or (p.scheme.lower() == "https" and port == 443):
+            port = None
+        netloc = f"{host}:{port}" if port else host
+        path = p.path or ""
+        query = f"?{p.query}" if p.query else ""
+        return f"{netloc}{path}{query}"
+    except Exception:
+        return raw.lower()
+
+
+_CHANNEL_URL_MISMATCH_RULES: dict[str, tuple[str, ...]] = {
+    "陕西卫视": ("g_shanxi", "sxrtv", "shanxi"),
+    "山西卫视": ("g_shaanxi", "snrtv", "shaanxi"),
+}
+
+
+def _is_mismatched_channel_url(channel: str, url: str) -> bool:
+    """拦截明显的跨省台 URL 错配（如福州台 fztv- 挂到外省台、山西台挂到陕西卫视）。"""
+    ch = str(channel or "").strip()
+    low = str(url or "").lower()
+    if not ch or not low:
+        return False
+    if "fztv-" in low and "福州" not in ch:
+        return True
+    bad_tokens = _CHANNEL_URL_MISMATCH_RULES.get(ch)
+    if bad_tokens and any(tok in low for tok in bad_tokens):
+        return True
+    return False
 
 _IPV4_HOST_RE = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")
 
@@ -858,7 +899,8 @@ def probe_route(url: str, extinf: str, timeout: int = 8,
         return None
     if host_tracker is not None and host_tracker.should_skip(url):
         return None
-    res = playback.verify_playback(url)
+    eff_timeout = max(3.0, float(min(timeout, 6)))
+    res = playback.verify_playback(url, timeout=eff_timeout, retries=1)
     latency = int(res.get("latency_ms") or 9999)
     ok = res.get("success") == 1
     if host_tracker is not None:
@@ -867,46 +909,64 @@ def probe_route(url: str, extinf: str, timeout: int = 8,
         return None
 
     target_url = (res.get("sniffed_url") or res.get("final_url") or url) if ok else url
-    # 拒绝伪装成 php/api 的静态 MP4 或非直播流（如 hnws4k 返回 video/mp4 ftypisom）
-    if ok:
-        stream_ok, _reason = _probe_stream_header(target_url, timeout=5)
-        if not stream_ok:
-            return None
-
-    # 分辨率优先级：M3U8 清单 > EXTINF 标记 > URL 推断 > ffprobe
     tier = None
     playlist_text = ""
     playlist_base_url = target_url
     if ok:
-        try:
-            playlist_text, playlist_final_url = _fetch_playlist_with_final_url(target_url, timeout=5)
-            playlist_base_url = playlist_final_url or target_url
-            if playlist_text:
-                if _is_stale_or_vod_playlist(playlist_text):
-                    return None
-                seg_ok, _seg_reason = _probe_segment_realtime_ok(playlist_base_url, playlist_text, timeout=6.0)
+        # 复用 verify_playback() 返回的播放列表文本与首片耗时，避免 4-6 倍重复请求
+        playlist_text = str(res.get("playlist_text") or "")
+        first_frame_ms = int(res.get("first_frame_ms") or 0)
+        if playlist_text:
+            if _is_stale_or_vod_playlist(playlist_text):
+                return None
+            if first_frame_ms <= 0 or first_frame_ms > 3500:
+                seg_ok, _seg_reason = _probe_segment_realtime_ok(playlist_base_url, playlist_text, timeout=5.0)
                 if not seg_ok:
                     return None
-                tier = parse_m3u8_resolution(playlist_text)
-        except Exception:
-            playlist_text = ""
+            tier = parse_m3u8_resolution(playlist_text)
+        else:
+            stream_ok, _reason = _probe_stream_header(target_url, timeout=4)
+            if not stream_ok:
+                return None
+            try:
+                playlist_text, playlist_final_url = _fetch_playlist_with_final_url(target_url, timeout=4)
+                playlist_base_url = playlist_final_url or target_url
+                if playlist_text:
+                    if _is_stale_or_vod_playlist(playlist_text):
+                        return None
+                    if first_frame_ms <= 0 or first_frame_ms > 3500:
+                        seg_ok, _seg_reason = _probe_segment_realtime_ok(playlist_base_url, playlist_text, timeout=5.0)
+                        if not seg_ok:
+                            return None
+                    tier = parse_m3u8_resolution(playlist_text)
+            except Exception:
+                playlist_text = ""
+
+        if tier is None and res.get("m3u8_height"):
+            mh = int(res.get("m3u8_height") or 0)
+            tier = (
+                RES_TIER["4K"] if mh >= 2000 else
+                RES_TIER["1080"] if mh >= 1000 else
+                RES_TIER["720"] if mh >= 700 else
+                RES_TIER["576"] if mh > 0 else None
+            )
 
         # 裸 IP / :9901 中转流二次连续探测防抖，剔除偶发超时节点
         if _is_raw_ip_or_relay_stream(playlist_base_url) and not is_official_cdn(playlist_base_url):
             if stability_sleep > 0:
                 time.sleep(stability_sleep)
-            stream_ok2, _reason2 = _probe_stream_header(playlist_base_url, timeout=5)
+            stream_ok2, _reason2 = _probe_stream_header(playlist_base_url, timeout=4)
             if not stream_ok2:
                 return None
             if "#EXTM3U" in playlist_text:
                 try:
-                    playlist_text2, playlist_final_url2 = _fetch_playlist_with_final_url(playlist_base_url, timeout=5)
+                    playlist_text2, playlist_final_url2 = _fetch_playlist_with_final_url(playlist_base_url, timeout=4)
                     playlist_base_url2 = playlist_final_url2 or playlist_base_url
                 except Exception:
                     return None
                 if not playlist_text2:
                     return None
-                seg_ok2, _seg_reason2 = _probe_segment_realtime_ok(playlist_base_url2, playlist_text2, timeout=6.0)
+                seg_ok2, _seg_reason2 = _probe_segment_realtime_ok(playlist_base_url2, playlist_text2, timeout=5.0)
                 if not seg_ok2:
                     return None
 
@@ -1163,18 +1223,23 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   early_stop_latency_ms: int = 3000,
                   grace_hours: int = 36,
                   route_max_consec_fails: int = 3,
-                  dead_skip_days: int = 7) -> dict | None:
-    """测一个频道的采样线路（支持历史好线路优先 + 凑够快线早停 + 宽容期防雪崩）。"""
-    # 1. 过滤 dead/banned，把历史已验证好线路放在最前实现秒测早停
+                  dead_skip_days: int = 7,
+                  executor: concurrent.futures.ThreadPoolExecutor | None = None,
+                  global_fp_lock: threading.Lock | None = None) -> dict | None:
+    """测一个频道的采样线路（支持历史好线路优先 + 凑够快线早停 + 宽容期防雪崩 + 共享线程池）。"""
+    # 1. 过滤 dead/banned 与跨省错配 URL，把历史已验证好线路放在最前实现秒测早停
     source_by_url: dict[str, str] = {}
     filtered_routes: list[tuple[str, str, str]] = []
     for u, k, e in routes:
+        if _is_mismatched_channel_url(norm, u):
+            continue
         source_by_url.setdefault(u, k)
         if registry is not None and registry.is_banned_or_dead(norm, u):
             continue
         filtered_routes.append((u, k, e))
 
     cached_good = registry.get_cached_good_routes(norm, grace_hours=grace_hours) if registry is not None else []
+    cached_good = [c for c in cached_good if not _is_mismatched_channel_url(norm, c.get("url", ""))]
     cached_urls = [c["url"] for c in cached_good]
     cached_set = set(cached_urls)
     for c in cached_good:
@@ -1203,11 +1268,12 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
         if time.monotonic() >= deadline:
             break
         batch = uniq[start:start + batch_size]
-        rem_timeout = max(4.0, deadline - time.monotonic())
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(batch)))
+        rem_timeout = max(0.5, deadline - time.monotonic())
+        owns_executor = executor is None
+        ex = executor if executor is not None else concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(batch)))
         try:
             futures = {
-                ex.submit(probe_route, u, e, 8, 6, max_latency_ms, host_tracker): u
+                ex.submit(probe_route, u, e, 6, 5, max_latency_ms, host_tracker): u
                 for u, e in batch
             }
             tested_urls.extend(u for u, _e in batch)
@@ -1242,8 +1308,13 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                             break
             except concurrent.futures.TimeoutError:
                 pass
+            if not owns_executor:
+                for fut in futures:
+                    if not fut.done():
+                        fut.cancel()
         finally:
-            ex.shutdown(wait=False, cancel_futures=True)
+            if owns_executor:
+                ex.shutdown(wait=False, cancel_futures=True)
 
         if fast_verified >= max_keep:
             break
@@ -1327,19 +1398,21 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
     # 跨频道串台判定：同一内容指纹若已被其它频道占用(典型: tl.php?id=xxx
     # 无论 id 传什么都返回同一频道), 则本频道里这些线路全是串台, 全部丢弃。
     if global_fp is not None:
+        from contextlib import nullcontext
         cross_ok = []
         dropped_cross = 0
-        for r in fp_deduped:
-            fp = r.get("fingerprint") or ""
-            if fp:
-                owner = global_fp.get(fp)
-                if owner is not None and owner != norm:
-                    dropped_cross += 1
-                    continue
-                # 首次占用该指纹：登记归属(verified 优先登记, 避免被 candidate 抢注)
-                if owner is None or r["status"] == "verified":
-                    global_fp[fp] = norm
-            cross_ok.append(r)
+        with (global_fp_lock if global_fp_lock is not None else nullcontext()):
+            for r in fp_deduped:
+                fp = r.get("fingerprint") or ""
+                if fp:
+                    owner = global_fp.get(fp)
+                    if owner is not None and owner != norm:
+                        dropped_cross += 1
+                        continue
+                    # 首次占用该指纹：登记归属(verified 优先登记, 避免被 candidate 抢注)
+                    if owner is None or r["status"] == "verified":
+                        global_fp[fp] = norm
+                cross_ok.append(r)
         if dropped_cross:
             print(f"    [跨台串台] {norm}: 丢弃 {dropped_cross} 条与他台同指纹线路")
         results = cross_ok
@@ -1483,16 +1556,16 @@ def build_channel_logo_url(channel_name: str) -> str:
 
 
 def deduplicate_cross_channel_urls(built: list[dict]) -> list[dict]:
-    """剔除跨频道复用同一直播 URL 的串台线路（如陕西卫视复用山西卫视、甘肃卫视复用福州台）。"""
+    """剔除跨频道复用同一直播 URL 的串台线路（按协议/主机/默认端口归一化后去重）。"""
     from collections import defaultdict
     url_claims: dict[str, list[str]] = defaultdict(list)
     for ch in built:
         cname = str(ch.get("channel") or "")
         for rt in ch.get("routes") or []:
-            u = str(rt.get("url") or "").strip()
-            if u:
-                url_claims[u].append(cname)
-    shared = {u for u, names in url_claims.items() if len(set(names)) > 1}
+            cu = _canonical_live_url(str(rt.get("url") or ""))
+            if cu:
+                url_claims[cu].append(cname)
+    shared = {cu for cu, names in url_claims.items() if len(set(names)) > 1}
     if not shared:
         return built
     cleaned: list[dict] = []
@@ -1501,11 +1574,11 @@ def deduplicate_cross_channel_urls(built: list[dict]) -> list[dict]:
         cname = str(ch.get("channel") or "")
         kept = []
         for rt in ch.get("routes") or []:
-            u = str(rt.get("url") or "").strip()
-            if u in shared:
-                if u not in claimed_owner:
-                    claimed_owner[u] = cname
-                elif claimed_owner[u] != cname:
+            cu = _canonical_live_url(str(rt.get("url") or ""))
+            if cu in shared:
+                if cu not in claimed_owner:
+                    claimed_owner[cu] = cname
+                elif claimed_owner[cu] != cname:
                     continue
             kept.append(rt)
         if kept:
@@ -1632,12 +1705,15 @@ def main() -> None:
             prev_included = set()
     print(f"上轮收录频道: {len(prev_included)} 个")
 
-    # 全局内容指纹表 {指纹: 首个占用频道名}, 用于跨频道串台识别
+    # 全局内容指纹表 {指纹: 首个占用频道名}, 用于跨频道串台识别（并发探测加锁）
     global_fp: dict = {}
+    global_fp_lock = threading.Lock()
     host_tracker = HostFailTracker(threshold=6)
     source_yield: dict[str, int] = {}
     probed_source_keys: set[str] = set()
     canonical_by_key = {str(s.get("key")): (s.get("canonical_url") or _real_url(str(s.get("url", "")))) for s in sources}
+
+    channel_tasks: list[tuple[int, str, list[tuple[str, str, str]], int, int]] = []
     for i, norm in enumerate(targets, 1):
         norm = _normalize_channel_name(norm)
         if not norm:
@@ -1653,30 +1729,53 @@ def main() -> None:
         t_rule = tier_rules.get(norm) or {}
         ch_max_keep = int(t_rule.get("max_keep", args.max_keep))
         ch_max_probe = int(t_rule.get("max_probe", args.max_probe))
-        ch = build_channel(norm, routes, ch_max_keep, args.workers,
-                           max_probe=ch_max_probe, per_source=args.per_source,
-                           global_fp=global_fp, prev_included=prev_included,
-                           max_latency_ms=args.max_latency_ms,
-                           host_tracker=host_tracker,
-                           registry=registry,
-                           early_stop_latency_ms=int(gates["early_stop_latency_ms"]),
-                           grace_hours=int(gates["grace_hours"]),
-                           route_max_consec_fails=int(gates["route_max_consec_fails"]),
-                           dead_skip_days=int(gates["dead_skip_days"]))
-        if ch:
-            built.append(ch)
-            for rt in ch.get("routes") or []:
-                sk = str(rt.get("source_key") or "")
-                if sk and rt.get("status") in ("verified", "sniffed"):
-                    source_yield[sk] = source_yield.get(sk, 0) + 1
-            status_mark = "V" if ch["best_status"] == "verified" else "~"
-            print(
-                f"  [{i}/{len(target_set)}] {norm}: {ch['playable']}/{ch['tested']} 可用 "
-                f"(verified={ch['verified']} candidate={ch['candidate']}), "
-                f"首选 {status_mark}{ch['best_res']} {ch['best_latency_ms']}ms"
-            )
-        else:
-            print(f"  [{i}/{len(target_set)}] {norm}: 全部不可用")
+        channel_tasks.append((i, norm, routes, ch_max_keep, ch_max_probe))
+
+    route_pool_workers = max(16, args.workers * 2)
+    channel_workers = min(4, max(1, len(channel_tasks)))
+    with (
+        concurrent.futures.ThreadPoolExecutor(max_workers=route_pool_workers) as shared_route_pool,
+        concurrent.futures.ThreadPoolExecutor(max_workers=channel_workers) as ch_pool,
+    ):
+        future_map = {
+            ch_pool.submit(
+                build_channel,
+                norm, routes, ch_max_keep, args.workers,
+                max_probe=ch_max_probe, per_source=args.per_source,
+                global_fp=global_fp, prev_included=prev_included,
+                max_latency_ms=args.max_latency_ms,
+                host_tracker=host_tracker,
+                registry=registry,
+                early_stop_latency_ms=int(gates["early_stop_latency_ms"]),
+                grace_hours=int(gates["grace_hours"]),
+                route_max_consec_fails=int(gates["route_max_consec_fails"]),
+                dead_skip_days=int(gates["dead_skip_days"]),
+                executor=shared_route_pool,
+                global_fp_lock=global_fp_lock,
+            ): (i, norm)
+            for i, norm, routes, ch_max_keep, ch_max_probe in channel_tasks
+        }
+        for fut in concurrent.futures.as_completed(future_map):
+            i, norm = future_map[fut]
+            try:
+                ch = fut.result()
+            except Exception as exc:
+                print(f"  [{i}/{len(target_set)}] {norm}: 异常 ({exc})")
+                continue
+            if ch:
+                built.append(ch)
+                for rt in ch.get("routes") or []:
+                    sk = str(rt.get("source_key") or "")
+                    if sk and rt.get("status") in ("verified", "sniffed"):
+                        source_yield[sk] = source_yield.get(sk, 0) + 1
+                status_mark = "V" if ch["best_status"] == "verified" else "~"
+                print(
+                    f"  [{i}/{len(target_set)}] {norm}: {ch['playable']}/{ch['tested']} 可用 "
+                    f"(verified={ch['verified']} candidate={ch['candidate']}), "
+                    f"首选 {status_mark}{ch['best_res']} {ch['best_latency_ms']}ms"
+                )
+            else:
+                print(f"  [{i}/{len(target_set)}] {norm}: 全部不可用")
 
     # 回写上游源产出统计：仅对真正参与本轮探测的源更新产出/零产出计数
     if registry is not None:

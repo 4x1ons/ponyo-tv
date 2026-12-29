@@ -135,28 +135,37 @@ public class JsLoader {
             }
         }
         try (Response response = OkGo.<File>get(jar).execute()) {
-            if (response.body() == null) return null;
+            if (!response.isSuccessful() || response.body() == null) return null;
             if (cache.getParentFile() != null && !cache.getParentFile().exists()) {
                 cache.getParentFile().mkdirs();
             }
-            if (cache.exists()) {
-                try { cache.setWritable(true); } catch (Throwable ignored) {}
-                cache.delete();
-            }
+            File tmp = new File(cache.getParentFile(), key + ".jar.tmp");
+            if (tmp.exists()) tmp.delete();
             try (InputStream is = response.body().byteStream();
-                 OutputStream os = new FileOutputStream(cache)) {
+                 OutputStream os = new FileOutputStream(tmp)) {
                 byte[] buffer = new byte[4096];
                 int length;
                 while ((length = is.read(buffer)) > 0) {
                     os.write(buffer, 0, length);
                 }
             }
-            if (!md5.isEmpty() && !MD5.getFileMd5(cache).equalsIgnoreCase(md5)) {
+            if (!md5.isEmpty() && !MD5.getFileMd5(tmp).equalsIgnoreCase(md5)) {
+                tmp.delete();
+                return null;
+            }
+            if (cache.exists()) {
+                try { cache.setWritable(true); } catch (Throwable ignored) {}
+                cache.delete();
+            }
+            if (!tmp.renameTo(cache)) {
+                FileUtils.copyFile(tmp, cache);
+                tmp.delete();
+            }
+            if (!loadClassLoader(cache.getAbsolutePath(), key)) {
                 cache.delete();
                 return null;
             }
             try { cache.setReadOnly(); } catch (Throwable ignored) {}
-            loadClassLoader(cache.getAbsolutePath(), key);
             return classes.get(key);
         } catch (Throwable e) {
             e.printStackTrace();

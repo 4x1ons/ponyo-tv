@@ -3815,13 +3815,22 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private void initLiveChannelList() {
-        if (ApiConfig.get().shouldReloadLiveConfig()) {
+        initLiveChannelList(false);
+    }
+
+    private void initLiveChannelList(boolean fromReload) {
+        if (!fromReload && ApiConfig.get().shouldReloadLiveConfig()) {
             loadLiveConfigOnEnter();
             return;
         }
         List<LiveChannelGroup> list = ApiConfig.get().getChannelGroupList();
         if (list.isEmpty()) {
-            loadLiveConfigOnEnter();
+            if (fromReload) {
+                clearLiveChannelList(true);
+                showLiveConfigError("直播源列表为空");
+            } else {
+                loadLiveConfigOnEnter();
+            }
             return;
         }
         initLiveObj();
@@ -3874,8 +3883,9 @@ public class LivePlayActivity extends BaseActivity {
                 mHandler.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (isFinishing() || isDestroyed()) return;
                         loadingLiveConfigOnEnter = false;
-                        initLiveChannelList();
+                        initLiveChannelList(true);
                         initLiveSettingGroupList();
                     }
                 });
@@ -3886,6 +3896,7 @@ public class LivePlayActivity extends BaseActivity {
                 mHandler.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (isFinishing() || isDestroyed()) return;
                         loadingLiveConfigOnEnter = false;
                         clearLiveChannelList(true);
                         showLiveConfigError(msg);
@@ -3898,6 +3909,7 @@ public class LivePlayActivity extends BaseActivity {
                 mHandler.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (isFinishing() || isDestroyed()) return;
                         ToastUtil.info(LivePlayActivity.this, msg);
                     }
                 });
@@ -4020,31 +4032,35 @@ public class LivePlayActivity extends BaseActivity {
                     // 关键诊断日志：记录拉到的列表字节数，判断是"没拉到"还是"解析为空"
                     final String body = response.body();
                     LOG.i("echo-live-list-len:" + (body == null ? -1 : body.length()));
-                    snapshotExecutor.execute(() -> {
-                        JsonArray livesArray = TxtSubscribe.parseToJsonArray(body);
-                        ApiConfig.get().loadLives(livesArray);
-                        final List<LiveChannelGroup> list = ApiConfig.get().getChannelGroupList();
-                        // 记录解析结果：分组数与首组频道数，定位"拉到但解析失败"
-                        int firstGroupChannels = list.isEmpty() ? 0 : list.get(0).getLiveChannels().size();
-                        LOG.i("echo-live-parse groups:" + list.size() + " firstGroupChannels:" + firstGroupChannels);
-                        mHandler.post(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            // 当前线路解析为空时，自动 fallback 到下一条有频道的线路，避免直播页空白
-                            if (list.isEmpty() && tryFallbackToNextLiveSource()) {
-                                return;
-                            }
-                            if (list.isEmpty()) {
-                                setEmptyLiveChannelList();
-                                return;
-                            }
-                            liveChannelGroupList.clear();
-                            liveChannelGroupList.addAll(list);
-                            // 成功解析出频道，重置降级标记，允许下次空源时再次自动切换
-                            liveSourceFallbackTried = false;
-                            LivePlayActivity.this.showSuccess();
-                            initLiveState();
+                    if (isFinishing() || isDestroyed() || snapshotExecutor.isShutdown()) return;
+                    try {
+                        snapshotExecutor.execute(() -> {
+                            JsonArray livesArray = TxtSubscribe.parseToJsonArray(body);
+                            ApiConfig.get().loadLives(livesArray);
+                            final List<LiveChannelGroup> list = ApiConfig.get().getChannelGroupList();
+                            // 记录解析结果：分组数与首组频道数，定位"拉到但解析失败"
+                            int firstGroupChannels = list.isEmpty() ? 0 : list.get(0).getLiveChannels().size();
+                            LOG.i("echo-live-parse groups:" + list.size() + " firstGroupChannels:" + firstGroupChannels);
+                            mHandler.post(() -> {
+                                if (isFinishing() || isDestroyed()) return;
+                                // 当前线路解析为空时，自动 fallback 到下一条有频道的线路，避免直播页空白
+                                if (list.isEmpty() && tryFallbackToNextLiveSource()) {
+                                    return;
+                                }
+                                if (list.isEmpty()) {
+                                    setEmptyLiveChannelList();
+                                    return;
+                                }
+                                liveChannelGroupList.clear();
+                                liveChannelGroupList.addAll(list);
+                                // 成功解析出频道，重置降级标记，允许下次空源时再次自动切换
+                                liveSourceFallbackTried = false;
+                                LivePlayActivity.this.showSuccess();
+                                initLiveState();
+                            });
                         });
-                    });
+                    } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                    }
                 }
 
                 @Override

@@ -390,8 +390,7 @@ public class VodController extends BaseController {
         @SuppressLint("SetTextI18n")
         @Override
         public void run() {
-            if (previewMode) {
-                mHandler.postDelayed(this, 1000);
+            if (previewMode || !isAttachedToWindow()) {
                 return;
             }
             mPlayPauseTime.setText(hudTimeFormat.format(new Date()));
@@ -597,9 +596,13 @@ public class VodController extends BaseController {
                 initialPlayPosition = (int) cur;
             }
         }
-        // 退回预览（全屏 -> 预览）时，隐藏并重置回片头提示，小窗内不残留
+        // 退回预览（全屏 -> 预览）时，隐藏并重置回片头提示，小窗内不残留，并停止 1Hz 空转定时器
         if (previewMode) {
             resetStartTipState();
+            mHandler.removeCallbacks(myRunnable2);
+        } else {
+            mHandler.removeCallbacks(myRunnable2);
+            mHandler.post(myRunnable2);
         }
         // 预览模式切换时立即刷新屏显（详情页预览隐藏技术信息，进入播放页再显示）
         try {
@@ -1417,7 +1420,7 @@ public class VodController extends BaseController {
     }
 
     private void hideLiveAboutBtn() {
-        if (mControlWrapper != null && mControlWrapper.getDuration() == 0) {
+        if (mControlWrapper != null && mControlWrapper.getDuration() <= 0) {
             mPlayerSpeedBtn.setVisibility(GONE);
             mPlayerTimeStartEndText.setVisibility(GONE);
             mPlayerTimeStartBtn.setVisibility(GONE);

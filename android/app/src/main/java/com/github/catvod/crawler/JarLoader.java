@@ -244,34 +244,41 @@ public class JarLoader {
             return cached;
         }
 
-        try {
-            if (!MAIN_KEY.equals(jaKey)) parseJar(jaKey, jar);
-            // 危险 jar（含 killProcess 自杀/包名检测）不实例化 spider，避免搜索时触发 jar 代码自杀
-            if (Boolean.TRUE.equals(dangerousJars.get(jaKey))) {
-                // 自有托管并经 MD5 校验的 main spider.jar 已由 ProtectedInitJar 拦截 Init.init，允许实例化其站点类；
-                // 其他危险 jar 仅放行无自杀调用的纯工具类（Config/LocalFile）
-                boolean allowTrustedMain = MAIN_KEY.equals(jaKey) && trustedMainJar;
-                if (!allowTrustedMain) {
-                    String clzName = className(api);
-                    if (!"Config".equals(clzName) && !"LocalFile".equals(clzName)) {
-                        Log.i(TAG, "getSpider skip dangerous jar key=" + jaKey);
-                        return new SpiderNull();
+        synchronized (lock("sp:" + spKey)) {
+            cached = spiders.get(spKey);
+            if (cached != null) {
+                Log.i(TAG, "getSpider cached key=" + spKey);
+                return cached;
+            }
+            try {
+                if (!MAIN_KEY.equals(jaKey)) parseJar(jaKey, jar);
+                // 危险 jar（含 killProcess 自杀/包名检测）不实例化 spider，避免搜索时触发 jar 代码自杀
+                if (Boolean.TRUE.equals(dangerousJars.get(jaKey))) {
+                    // 自有托管并经 MD5 校验的 main spider.jar 已由 ProtectedInitJar 拦截 Init.init，允许实例化其站点类；
+                    // 其他危险 jar 仅放行无自杀调用的纯工具类（Config/LocalFile）
+                    boolean allowTrustedMain = MAIN_KEY.equals(jaKey) && trustedMainJar;
+                    if (!allowTrustedMain) {
+                        String clzName = className(api);
+                        if (!"Config".equals(clzName) && !"LocalFile".equals(clzName)) {
+                            Log.i(TAG, "getSpider skip dangerous jar key=" + jaKey);
+                            return new SpiderNull();
+                        }
                     }
                 }
+                DexClassLoader loader = loaders.get(jaKey);
+                if (loader == null) return new SpiderNull();
+                Spider spider = (Spider) loader.loadClass("com.github.catvod.spider." + className(api)).newInstance();
+                spider.siteKey = key;
+                spider.initApi(new SpiderApi());
+                spider.init(App.getInstance(), ext);
+                spiders.put(spKey, spider);
+                Log.i(TAG, "getSpider success key=" + spKey);
+                return spider;
+            } catch (Throwable e) {
+                Log.i(TAG, "getSpider error key=" + spKey + ", msg=" + e.getMessage());
+                e.printStackTrace();
+                return new SpiderNull();
             }
-            DexClassLoader loader = loaders.get(jaKey);
-            if (loader == null) return new SpiderNull();
-            Spider spider = (Spider) loader.loadClass("com.github.catvod.spider." + className(api)).newInstance();
-            spider.siteKey = key;
-            spider.initApi(new SpiderApi());
-            spider.init(App.getInstance(), ext);
-            spiders.put(spKey, spider);
-            Log.i(TAG, "getSpider success key=" + spKey);
-            return spider;
-        } catch (Throwable e) {
-            Log.i(TAG, "getSpider error key=" + spKey + ", msg=" + e.getMessage());
-            e.printStackTrace();
-            return new SpiderNull();
         }
     }
 

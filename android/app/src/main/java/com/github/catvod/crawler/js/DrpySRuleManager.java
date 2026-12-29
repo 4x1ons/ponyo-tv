@@ -100,6 +100,10 @@ public class DrpySRuleManager {
             } else {
                 js = fetchRule(base, module);
                 if (js == null || js.trim().isEmpty() || js.trim().startsWith("{\"error\"")) continue;
+                if (!sha.equalsIgnoreCase(sha256String(js))) {
+                    LOG.i("echo-drpys-rule-sha-mismatch " + module);
+                    continue;
+                }
                 writeFile(f, js);
                 LOG.i("echo-drpys-rule-updated " + module);
             }
@@ -121,6 +125,10 @@ public class DrpySRuleManager {
             if (f.isFile() && sha.equals(sha256(f))) continue;
             String js = fetchRule(base, libModule);
             if (js == null || js.trim().isEmpty() || js.trim().startsWith("{\"error\"")) continue;
+            if (!sha.equalsIgnoreCase(sha256String(js))) {
+                LOG.i("echo-drpys-lib-sha-mismatch " + lib);
+                continue;
+            }
             writeFile(f, js);
             LOG.i("echo-drpys-lib-updated " + lib);
         }
@@ -239,12 +247,25 @@ public class DrpySRuleManager {
             Request request = new Request.Builder().url(url)
                     .header("User-Agent", "Mozilla/5.0").get().build();
             try (Response res = client.newCall(request).execute()) {
-                if (res.body() == null) return null;
+                if (!res.isSuccessful() || res.body() == null) return null;
                 return res.body().string();
             }
         } catch (Throwable e) {
             Log.e(TAG, "httpGet error " + url + " " + e.getMessage());
             return null;
+        }
+    }
+
+    public static String sha256String(String content) {
+        if (content == null) return "";
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(content.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Throwable e) {
+            return "";
         }
     }
 

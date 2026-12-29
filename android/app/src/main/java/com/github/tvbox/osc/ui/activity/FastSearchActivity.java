@@ -1069,7 +1069,7 @@ public class FastSearchActivity extends BaseActivity {
     private boolean releaseSearchSlot(String sourceKey, String searchToken) {
         if (!isCurrentSearchToken(searchToken) || TextUtils.isEmpty(sourceKey)) return false;
         if (releasedSearchKeys.add(sourceKey)) {
-            inFlightSearchCount.decrementAndGet();
+            inFlightSearchCount.updateAndGet(v -> Math.max(0, v - 1));
             return true;
         }
         return false;
@@ -1236,6 +1236,7 @@ public class FastSearchActivity extends BaseActivity {
                 sourceViewModel.getSearch(sourceKey, title, searchToken);
             } catch (Throwable th) {
                 th.printStackTrace();
+                releaseSearchSlotAndStartNext(sourceKey, searchToken);
                 if (markSearchFinished(sourceKey, searchToken)) {
                     runOnUiThread(new Runnable() {
                         @Override

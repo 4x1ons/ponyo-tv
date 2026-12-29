@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -27,6 +28,7 @@ from ponyo_source_manager.core.source_filters import canonical_api_key, is_adult
 from ponyo_source_manager.probes import media_quality, playback
 
 ADAPTER_VERSION = "http-spider-v1"
+logger = logging.getLogger(__name__)
 SUPPORTED_APIS = ("csp_AppYsV2", "csp_AppYs", "csp_AppGet", "csp_XBPQ")
 DEFAULT_KEYWORDS = ("庆余年", "流浪地球", "熊出没")
 MAX_BYTES = 524_288
@@ -170,7 +172,10 @@ def probe_app_ys(
         }
 
     play_url = play_urls[0]
-    pb = playback_check(play_url, mode="fast")
+    try:
+        pb = playback_check(play_url, mode="deep")
+    except TypeError:
+        pb = playback_check(play_url)
     return {
         "success": int(bool(pb.get("success"))),
         "stage": None if pb.get("success") else "playback",
@@ -366,21 +371,32 @@ def run_http_spider_probe(
                 )
                 res["quality_tier"] = tier
                 try:
+                    dur_s = pb.get("hls_duration_s")
+                    ff_ok = int(bool(pb.get("ffprobe_valid") or pb.get("video_width")))
+                    dur_pass = 1 if (dur_s is not None and float(dur_s) >= 180.0) else 0
                     con_mq = sqlite3.connect(str(db_path))
                     try:
                         con_mq.execute(
                             "INSERT INTO media_probe "
-                            "(fingerprint,media_url,sample_title,width,height,bitrate_kbps,"
-                            "quality_tier,duration_s,ffprobe_success,duration_pass,success,error,probed_at) "
-                            "VALUES(?,?,?,?,?,?,?,?,0,0,1,'via_playback_http_spider',?)",
+                            "(fingerprint, play_url, content_title, content_type, width, height, "
+                            "video_bitrate, quality_tier, duration_s, min_duration_s, duration_pass, "
+                            "duration_reason, ffprobe_success, success, error, probed_at) "
+                            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                             (
                                 item["fingerprint"],
-                                str(pb.get("final_url") or pb.get("url") or ""),
+                                str(pb.get("final_url") or pb.get("url") or res.get("play_url") or ""),
                                 str(res.get("keyword") or ""),
+                                "movie",
                                 w,
                                 h,
-                                0,
+                                int(pb.get("throughput_kbps") or 0),
                                 tier,
+                                dur_s,
+                                180.0,
+                                dur_pass,
+                                "via_playback_http_spider",
+                                ff_ok,
+                                1,
                                 None,
                                 now,
                             ),
@@ -388,8 +404,8 @@ def run_http_spider_probe(
                         con_mq.commit()
                     finally:
                         con_mq.close()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("media_probe insert failed for %s: %s", item["fingerprint"][:12], exc)
         entry = {
             "fingerprint": item["fingerprint"],
             "name": item["name"],

@@ -185,9 +185,18 @@ def _get_drpys_manifest() -> dict[str, str]:
     try:
         dir_mtime = DRPYS_DIR.stat().st_mtime_ns if DRPYS_DIR.is_dir() else 0
         sub_mtime = ponyo_path.stat().st_mtime_ns if ponyo_path.is_file() else 0
+        files_sig = (
+            tuple(
+                (f.name, st.st_mtime_ns, st.st_size)
+                for f in sorted(DRPYS_DIR.glob("*.js"))
+                if (st := f.stat())
+            )
+            if DRPYS_DIR.is_dir()
+            else ()
+        )
     except OSError:
         return {}
-    sig = (dir_mtime, sub_mtime)
+    sig = (dir_mtime, sub_mtime, files_sig)
     if _manifest_cache["sig"] == sig:
         return _manifest_cache["data"]
     allowed = _allowed_drpys_modules()
@@ -252,11 +261,16 @@ def _spider_jar_health() -> dict[str, Any]:
 
 @app.get("/healthz")
 async def healthz():
+    sub, jar, manifest = await asyncio.gather(
+        asyncio.to_thread(_subscription_health),
+        asyncio.to_thread(_spider_jar_health),
+        asyncio.to_thread(_get_drpys_manifest),
+    )
     return {
         "status": "ok",
-        "subscription": _subscription_health(),
-        "spider_jar": _spider_jar_health(),
-        "drpys_modules": len(_get_drpys_manifest()),
+        "subscription": sub,
+        "spider_jar": jar,
+        "drpys_modules": len(manifest),
     }
 
 
@@ -647,6 +661,9 @@ _JX_RATE_BUCKETS: dict[str, list[float]] = {}
 _JX_RATE_WINDOW_S = 60.0
 
 
+_JX_RATE_MAX_BUCKETS = 4096
+
+
 def _check_jx_rate_limit(client_ip: str, *, now: float | None = None, limit: int | None = None) -> bool:
     """Sliding-window per-IP rate limiter for /jx/parse. Returns True when allowed."""
     import time as _time
@@ -659,6 +676,9 @@ def _check_jx_rate_limit(client_ip: str, *, now: float | None = None, limit: int
         stale = [k for k, v in _JX_RATE_BUCKETS.items() if not v or v[-1] < cutoff]
         for k in stale:
             _JX_RATE_BUCKETS.pop(k, None)
+    while len(_JX_RATE_BUCKETS) >= _JX_RATE_MAX_BUCKETS and client_ip not in _JX_RATE_BUCKETS:
+        oldest_k = min(_JX_RATE_BUCKETS, key=lambda k: _JX_RATE_BUCKETS[k][-1] if _JX_RATE_BUCKETS[k] else 0.0)
+        _JX_RATE_BUCKETS.pop(oldest_k, None)
     bucket = [t for t in _JX_RATE_BUCKETS.get(client_ip, []) if t > cutoff]
     if len(bucket) >= max_req:
         _JX_RATE_BUCKETS[client_ip] = bucket
@@ -680,7 +700,7 @@ def _extract_client_ip(request: Request) -> str:
             return real_ip
         xff = request.headers.get("x-forwarded-for", "").strip()
         if xff:
-            return xff.split(",", 1)[0].strip()
+            return xff.rsplit(",", 1)[-1].strip()
     return peer or "unknown"
 
 
@@ -922,7 +942,7 @@ async def self_hosted_spider_jar():
 
 @app.get("/assets/jar/{sha256}.jar")
 async def approved_jar(sha256: str):
-    target = resolve_approved_jar(sha256)
+    target = await asyncio.to_thread(resolve_approved_jar, sha256)
     if target is None:
         raise HTTPException(status_code=404, detail="approved asset not found")
     return FileResponse(
@@ -957,7 +977,7 @@ async def _fetch_maccms_json(url: str) -> dict | None:
         await asyncio.to_thread(net.check_public_url, url, 10.0)
         client = _HTTP_CLIENT
         if client is not None:
-            r = await client.get(url, headers={"User-Agent": "ponyo-children"}, timeout=20.0)
+            r = await client.get(url, headers={"User-Agent": "ponyo-children"}, timeout=20.0, follow_redirects=False)
             r.raise_for_status()
             data = r.json()
             return data if isinstance(data, dict) else None
@@ -1118,14 +1138,13 @@ async def provide_vod(
     ids: Optional[str] = Query(None),
 ):
 
-    if ac == "list":
-        # App 端 macCMS 首页推荐从 ac=list 的 list 字段读取；返回全量列表前 20 条
+    def _load_home_list() -> list[dict]:
         con = _get_db()
         try:
             rows = con.execute(
                 "SELECT id, name, pic, latest FROM videos ORDER BY rowid LIMIT 20"
             ).fetchall()
-            home_list = [
+            return [
                 {
                     "vod_id": r["id"],
                     "vod_name": r["name"],
@@ -1136,155 +1155,146 @@ async def provide_vod(
             ]
         finally:
             con.close()
-        return JSONResponse({"class": CATEGORIES, "list": home_list})
 
-    con = _get_db()
-    try:
-        if ac == "detail" or ids:
-            # 修复: TVBox type=1 源点分类发的是 ac=detail&t=N&pg=N (无 ids)
-            # 原先直接返回空 list 导致 App 显示"暂无内容"
-            # 无 ids 但有 t 时, 按分类返回列表 (等价 videolist 逻辑)
-            if not ids and t:
-                # App 点分类发 ac=detail&t=N&pg=N，按分类分页返回列表
-                return JSONResponse(_query_video_page(con, t, None, pg))
-            if not ids:
-                return JSONResponse({"list": []})
-            id_list = [x.strip() for x in ids.split(",") if x.strip()][:MAX_DETAIL_BATCH_IDS]
-            if not id_list:
-                return JSONResponse({"list": []})
+    def _query_page_sync(cat_t: Optional[str], query_wd: Optional[str], page_pg: Optional[str]) -> dict:
+        con = _get_db()
+        try:
+            return _query_video_page(con, cat_t, query_wd, page_pg)
+        finally:
+            con.close()
 
-            # 主页推荐批量详情(ids 多个): 只返回基本信息, 不解析 drpy 播放地址。
-            # 否则 14 个视频 x (detail+episode+每集 playurl) 个 drpy 子进程会超时,
-            # 导致 App 端 homeSourceRec 为 null 回退到豆瓣热播综合剧。
-            # 主页列表展示只需 vod_id/name/pic; 播放地址在用户点播单个视频时
-            # 由 DetailActivity 用单个 id 重新请求(走下方单条 drpy 解析分支)。
-            if len(id_list) > 1:
-                placeholders = ",".join("?" * len(id_list))
-                rows = con.execute(
-                    f"SELECT * FROM videos WHERE id IN ({placeholders})", id_list
-                ).fetchall()
-                batch_list = [
-                    {
-                        "vod_id": r["id"],
-                        "vod_name": r["name"],
-                        "vod_pic": r["pic"],
-                        "type_name": "儿童",
-                        "vod_remarks": r["latest"],
-                        "vod_play_from": "儿童专线",
-                        "vod_play_url": "",
-                    }
-                    for r in rows
-                ]
-                return JSONResponse({"list": batch_list})
-
-            # 点播详情(ids 单个): 解析 drpy 播放地址。
-            # 只解析第一条线路、最多 MAX_PLAYURL_RESOLVE 集；已是 m3u8/mp4 的直链不再二次 playurl。
-            # 网页 URL（v.qq.com / iqiyi / youku）不算可播，避免 App 显示假线路后播不了。
-            loop = asyncio.get_event_loop()
+    def _load_rows_by_ids(id_list: list[str]) -> list[dict]:
+        con = _get_db()
+        try:
             placeholders = ",".join("?" * len(id_list))
             rows = con.execute(
                 f"SELECT * FROM videos WHERE id IN ({placeholders})", id_list
             ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            con.close()
 
-            result_list = []
-            for r in rows:
-                from ponyo_source_manager.probes.drpy_runner import (
-                    run_drpy_detail,
-                    run_drpy_episode,
-                    run_drpy_playurl,
-                )
+    if ac == "list":
+        home_list = await asyncio.to_thread(_load_home_list)
+        return JSONResponse({"class": CATEGORIES, "list": home_list})
 
-                row_dict = dict(r)
-                rule_path = row_dict.get("api") or row_dict.get("ext") or ""
-                if not rule_path:
-                    continue
+    if ac == "detail" or ids:
+        if not ids and t:
+            return JSONResponse(await asyncio.to_thread(_query_page_sync, t, None, pg))
+        if not ids:
+            return JSONResponse({"list": []})
+        id_list = [x.strip() for x in ids.split(",") if x.strip()][:MAX_DETAIL_BATCH_IDS]
+        if not id_list:
+            return JSONResponse({"list": []})
 
-                # MacCMS 采集源：直接请求 ac=detail&ids=原始 vod_id，不走 drpy
-                if is_maccms_endpoint(row_dict.get("api") or "", row_dict.get("ext") or ""):
-                    play = await _resolve_maccms_detail(
-                        row_dict.get("api") or "", r["source_id"]
-                    )
-                    result_list.append({
-                        "vod_id": r["id"],
-                        "vod_name": r["name"],
-                        "vod_pic": r["pic"],
-                        "type_name": "儿童",
-                        "vod_remarks": r["latest"],
-                        "vod_play_from": play["vod_play_from"],
-                        "vod_play_url": play["vod_play_url"],
-                    })
-                    continue
-
-                # 阻塞的 drpy 子进程调用移入线程池；优先从 detail 结果解析选集，避免重复拉详情
-                detail_res = await loop.run_in_executor(
-                    _DRPY_EXECUTOR, run_drpy_detail, rule_path, r["source_id"]
-                )
-                episodes = _episodes_from_detail(
-                    detail_res.get("detail") if isinstance(detail_res, dict) else None
-                )
-                if not episodes:
-                    ep_res = await loop.run_in_executor(
-                        _DRPY_EXECUTOR, run_drpy_episode, rule_path, r["source_id"]
-                    )
-                    if ep_res.get("success") and ep_res.get("episodes"):
-                        episodes = ep_res["episodes"]
-
-                vod_play_from, picked = _pick_line_episodes(episodes)
-                vod_play_url = ""
-
-                async def _resolve_episode(ep):
-                    title = ep.get("name", ep.get("title", ""))
-                    flag = ep.get("url", ep.get("flag", ""))
-                    if not (title and flag):
-                        return None
-                    # 详情里已经是直链：不再打 playurl
-                    if _is_media_url(str(flag)):
-                        return f"{title}${flag}"
-                    playurl_res = await loop.run_in_executor(
-                        _DRPY_EXECUTOR, run_drpy_playurl, rule_path, flag
-                    )
-                    play_url = ""
-                    if playurl_res.get("success"):
-                        play_url = str(playurl_res.get("play_url") or "")
-                    if _is_media_url(play_url):
-                        return f"{title}${play_url}"
-                    # 网页/空地址一律丢弃，不把假线路交给 App
-                    return None
-
-                if picked:
-                    try:
-                        ep_results = await asyncio.wait_for(
-                            asyncio.gather(
-                                *(_resolve_episode(ep) for ep in picked),
-                                return_exceptions=True,
-                            ),
-                            timeout=20.0,
-                        )
-                    except asyncio.TimeoutError:
-                        ep_results = []
-                    episodes_str_list = [e for e in ep_results if isinstance(e, str) and e]
-                    if episodes_str_list:
-                        vod_play_url = "#".join(episodes_str_list)
-                    else:
-                        vod_play_from = "儿童专线"
-
-                vod = {
+        rows = await asyncio.to_thread(_load_rows_by_ids, id_list)
+        if len(id_list) > 1:
+            batch_list = [
+                {
                     "vod_id": r["id"],
                     "vod_name": r["name"],
                     "vod_pic": r["pic"],
                     "type_name": "儿童",
                     "vod_remarks": r["latest"],
-                    "vod_play_from": vod_play_from if vod_play_url else "儿童专线",
-                    "vod_play_url": vod_play_url,
+                    "vod_play_from": "儿童专线",
+                    "vod_play_url": "",
                 }
-                result_list.append(vod)
-            return JSONResponse({"list": result_list})
+                for r in rows
+            ]
+            return JSONResponse({"list": batch_list})
 
-        elif ac == "videolist" or wd or t:
-            return JSONResponse(_query_video_page(con, t, wd, pg))
+        # 点播详情(ids 单个)：DB 连接已关闭，下面异步 I/O 不再持有 SQLite 连接
+        loop = asyncio.get_event_loop()
+        result_list = []
+        for row_dict in rows:
+            from ponyo_source_manager.probes.drpy_runner import (
+                run_drpy_detail,
+                run_drpy_episode,
+                run_drpy_playurl,
+            )
 
-    finally:
-        con.close()
+            rule_path = row_dict.get("api") or row_dict.get("ext") or ""
+            if not rule_path:
+                continue
+
+            if is_maccms_endpoint(row_dict.get("api") or "", row_dict.get("ext") or ""):
+                play = await _resolve_maccms_detail(
+                    row_dict.get("api") or "", row_dict["source_id"]
+                )
+                result_list.append({
+                    "vod_id": row_dict["id"],
+                    "vod_name": row_dict["name"],
+                    "vod_pic": row_dict["pic"],
+                    "type_name": "儿童",
+                    "vod_remarks": row_dict["latest"],
+                    "vod_play_from": play["vod_play_from"],
+                    "vod_play_url": play["vod_play_url"],
+                })
+                continue
+
+            detail_res = await loop.run_in_executor(
+                _DRPY_EXECUTOR, run_drpy_detail, rule_path, row_dict["source_id"]
+            )
+            episodes = _episodes_from_detail(
+                detail_res.get("detail") if isinstance(detail_res, dict) else None
+            )
+            if not episodes:
+                ep_res = await loop.run_in_executor(
+                    _DRPY_EXECUTOR, run_drpy_episode, rule_path, row_dict["source_id"]
+                )
+                if ep_res.get("success") and ep_res.get("episodes"):
+                    episodes = ep_res["episodes"]
+
+            vod_play_from, picked = _pick_line_episodes(episodes)
+            vod_play_url = ""
+
+            async def _resolve_episode(ep):
+                title = ep.get("name", ep.get("title", ""))
+                flag = ep.get("url", ep.get("flag", ""))
+                if not (title and flag):
+                    return None
+                if _is_media_url(str(flag)):
+                    return f"{title}${flag}"
+                playurl_res = await loop.run_in_executor(
+                    _DRPY_EXECUTOR, run_drpy_playurl, rule_path, flag
+                )
+                play_url = ""
+                if playurl_res.get("success"):
+                    play_url = str(playurl_res.get("play_url") or "")
+                if _is_media_url(play_url):
+                    return f"{title}${play_url}"
+                return None
+
+            if picked:
+                try:
+                    ep_results = await asyncio.wait_for(
+                        asyncio.gather(
+                            *(_resolve_episode(ep) for ep in picked),
+                            return_exceptions=True,
+                        ),
+                        timeout=20.0,
+                    )
+                except asyncio.TimeoutError:
+                    ep_results = []
+                episodes_str_list = [e for e in ep_results if isinstance(e, str) and e]
+                if episodes_str_list:
+                    vod_play_url = "#".join(episodes_str_list)
+                else:
+                    vod_play_from = "儿童专线"
+
+            result_list.append({
+                "vod_id": row_dict["id"],
+                "vod_name": row_dict["name"],
+                "vod_pic": row_dict["pic"],
+                "type_name": "儿童",
+                "vod_remarks": row_dict["latest"],
+                "vod_play_from": vod_play_from if vod_play_url else "儿童专线",
+                "vod_play_url": vod_play_url,
+            })
+        return JSONResponse({"list": result_list})
+
+    if ac == "videolist" or wd or t:
+        return JSONResponse(await asyncio.to_thread(_query_page_sync, t, wd, pg))
 
     return JSONResponse({"list": []})
 

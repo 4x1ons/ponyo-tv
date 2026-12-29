@@ -97,23 +97,26 @@ public class DrpySServer extends NanoHTTPD {
             String flag = params.get("flag");
             String filter = params.get("filter");
 
-            DrpySRuntime runtime = getRuntime(module);
+            DrpySRuntime runtime = acquireRuntime(module);
             if (runtime == null) return jsonError("rule not found: " + module);
-
             String result;
-            if (!TextUtils.isEmpty(play)) {
-                // drpy-node: play(flag, id) -> lazy 的 this.input = id(=play 参数)，this.flag = flag
-                result = runtime.playContent(play, flag);
-            } else if (!TextUtils.isEmpty(wd)) {
-                result = runtime.searchContent(wd, pg == null ? "1" : pg);
-            } else if (!TextUtils.isEmpty(ids)) {
-                result = runtime.detailContent(ids);
-            } else if ("detail".equals(ac) && !TextUtils.isEmpty(t)) {
-                // ext = base64(JSON) 筛选参数（TVBox type=4 协议），解析后传给规则一级 MY_FL
-                result = runtime.categoryContent(t, pg == null ? "1" : pg, decodeExtFilters(params.get("ext")));
-            } else {
-                // filter=true 或缺省 -> 首页
-                result = runtime.homeContent("true".equals(filter) || "1".equals(filter));
+            try {
+                if (!TextUtils.isEmpty(play)) {
+                    // drpy-node: play(flag, id) -> lazy 的 this.input = id(=play 参数)，this.flag = flag
+                    result = runtime.playContent(play, flag);
+                } else if (!TextUtils.isEmpty(wd)) {
+                    result = runtime.searchContent(wd, pg == null ? "1" : pg);
+                } else if (!TextUtils.isEmpty(ids)) {
+                    result = runtime.detailContent(ids);
+                } else if ("detail".equals(ac) && !TextUtils.isEmpty(t)) {
+                    // ext = base64(JSON) 筛选参数（TVBox type=4 协议），解析后传给规则一级 MY_FL
+                    result = runtime.categoryContent(t, pg == null ? "1" : pg, decodeExtFilters(params.get("ext")));
+                } else {
+                    // filter=true 或缺省 -> 首页
+                    result = runtime.homeContent("true".equals(filter) || "1".equals(filter));
+                }
+            } finally {
+                runtime.release();
             }
             if (result == null) result = "{}";
             return json(result);
@@ -121,6 +124,15 @@ public class DrpySServer extends NanoHTTPD {
             Log.e(TAG, "serve error: " + e.getMessage());
             return jsonError("internal error");
         }
+    }
+
+    private DrpySRuntime acquireRuntime(String module) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            DrpySRuntime rt = getRuntime(module);
+            if (rt == null) return null;
+            if (rt.retain()) return rt;
+        }
+        return null;
     }
 
     private DrpySRuntime getRuntime(String module) {

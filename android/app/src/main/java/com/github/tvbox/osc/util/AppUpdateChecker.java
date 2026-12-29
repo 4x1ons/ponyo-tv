@@ -416,20 +416,45 @@ public final class AppUpdateChecker {
         return error;
     }
 
+    private static final java.util.concurrent.atomic.AtomicBoolean DOWNLOAD_IN_FLIGHT =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    public static void resetDownloadClient() {
+        sDownloadClient = null;
+    }
+
+    private static File resolveApkDir(Activity activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            File ext = activity.getExternalCacheDir();
+            if (ext != null) return ext;
+        }
+        return activity.getCacheDir();
+    }
+
     public static DownloadHandle downloadApkAsync(Activity activity, UpdateInfo info, DownloadCallback callback) {
         final DownloadHandle handle = new DownloadHandle();
         if (isActivityUnavailable(activity) || info == null) {
             if (callback != null) callback.onError("更新参数无效");
             return handle;
         }
-        final File target = new File(activity.getCacheDir(), UPDATE_APK_NAME);
+        if (!DOWNLOAD_IN_FLIGHT.compareAndSet(false, true)) {
+            if (callback != null) callback.onError("已有下载任务正在进行中");
+            return handle;
+        }
+        final File apkDir = resolveApkDir(activity);
+        final File target = new File(apkDir, UPDATE_APK_NAME);
         IO_EXECUTOR.execute(() -> {
-            File temp = new File(activity.getCacheDir(), UPDATE_APK_NAME + ".tmp");
-            String error = downloadSingleUrl(info.apkUrl, temp, target, info.sha256, handle, callback);
-            if (!"CANCELLED".equals(error) && !TextUtils.isEmpty(error)
-                    && !TextUtils.isEmpty(info.backupApkUrl)
-                    && !info.backupApkUrl.equals(info.apkUrl)) {
-                error = downloadSingleUrl(info.backupApkUrl, temp, target, info.sha256, handle, callback);
+            File temp = new File(apkDir, UPDATE_APK_NAME + "." + System.currentTimeMillis() + ".tmp");
+            String error;
+            try {
+                error = downloadSingleUrl(info.apkUrl, temp, target, info.sha256, handle, callback);
+                if (!"CANCELLED".equals(error) && !TextUtils.isEmpty(error)
+                        && !TextUtils.isEmpty(info.backupApkUrl)
+                        && !info.backupApkUrl.equals(info.apkUrl)) {
+                    error = downloadSingleUrl(info.backupApkUrl, temp, target, info.sha256, handle, callback);
+                }
+            } finally {
+                DOWNLOAD_IN_FLIGHT.set(false);
             }
             final String finalError = error;
             MAIN_HANDLER.post(() -> {
@@ -477,18 +502,20 @@ public final class AppUpdateChecker {
             root.addView(bar, lp);
 
             final DownloadHandle[] handleRef = new DownloadHandle[1];
-            AlertDialog dialog = new AlertDialog.Builder(activity)
+            AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                     .setTitle("正在下载更新")
                     .setView(root)
-                    .setCancelable(true)
-                    .setNegativeButton("取消下载", (d, which) -> {
-                        if (handleRef[0] != null) handleRef[0].cancel();
-                        d.dismiss();
-                    })
-                    .setOnCancelListener(d -> {
-                        if (handleRef[0] != null) handleRef[0].cancel();
-                    })
-                    .create();
+                    .setCancelable(!info.force);
+            if (!info.force) {
+                builder.setNegativeButton("取消下载", (d, which) -> {
+                    if (handleRef[0] != null) handleRef[0].cancel();
+                    d.dismiss();
+                });
+                builder.setOnCancelListener(d -> {
+                    if (handleRef[0] != null) handleRef[0].cancel();
+                });
+            }
+            AlertDialog dialog = builder.create();
             dialog.show();
             dlgRef[0] = dialog;
             msgRef[0] = msgView;

@@ -152,7 +152,7 @@ def probe_live_channel(
     probe_resolution=False 可关闭 ffprobe 兜底(节省耗时)。
     """
     res = playback.verify_playback(channel_url)
-    height = res.get("height", 0)
+    height = int(res.get("height") or res.get("m3u8_height") or res.get("video_height") or 0)
     resolution = res.get("resolution", "")
     # m3u8 清单没给到分辨率且连通正常时, 用 ffprobe 兜底实测
     if probe_resolution and res.get("success") == 1 and not height:

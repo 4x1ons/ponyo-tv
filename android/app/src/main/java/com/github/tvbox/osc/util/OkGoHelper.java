@@ -487,6 +487,7 @@ public class OkGoHelper {
         okHttpClient.dispatcher().setMaxRequestsPerHost(10);
         Parser.resetHttpClient();
         com.github.catvod.net.OkHttp.resetClient();
+        AppUpdateChecker.resetDownloadClient();
         evictReplacedClient(prevDefault);
         evictReplacedClient(prevNoRedirect);
     }

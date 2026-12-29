@@ -225,7 +225,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     public long getDuration() {
         if (mInternalPlayer == null)
             return 0;
-        return mInternalPlayer.getDuration();
+        long d = mInternalPlayer.getDuration();
+        return d < 0 ? 0L : d;
     }
 
     @Override

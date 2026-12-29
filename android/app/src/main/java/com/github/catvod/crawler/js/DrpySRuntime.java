@@ -1162,14 +1162,51 @@ public class DrpySRuntime {
         return r;
     }
 
+    private final java.util.concurrent.atomic.AtomicInteger activeCalls = new java.util.concurrent.atomic.AtomicInteger(0);
+    private final java.util.concurrent.atomic.AtomicBoolean pendingDestroy = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    public boolean retain() {
+        activeCalls.incrementAndGet();
+        if (destroyed.get() || pendingDestroy.get()) {
+            activeCalls.decrementAndGet();
+            return false;
+        }
+        return true;
+    }
+
+    public void release() {
+        if (activeCalls.decrementAndGet() <= 0 && pendingDestroy.get()) {
+            performDestroyNow();
+        }
+    }
+
+    public boolean isDestroyed() {
+        return destroyed.get();
+    }
+
+    public boolean isPendingDestroy() {
+        return pendingDestroy.get();
+    }
+
     public void destroy() {
+        pendingDestroy.set(true);
+        if (activeCalls.get() <= 0) {
+            performDestroyNow();
+        }
+    }
+
+    private void performDestroyNow() {
         if (!destroyed.compareAndSet(false, true)) return;
-        executor.submit(() -> {
-            try {
-                ruleObj = null;
-                if (ctx != null) ctx.destroy();
-            } catch (Throwable ignored) {}
-        });
-        executor.shutdown();
+        try {
+            executor.submit(() -> {
+                try {
+                    ruleObj = null;
+                    if (ctx != null) ctx.destroy();
+                } catch (Throwable ignored) {}
+            });
+            executor.shutdown();
+        } catch (Throwable ignored) {
+            executor.shutdownNow();
+        }
     }
 }

@@ -61,7 +61,10 @@ public class OkHttpStreamFetcher implements DataFetcher<InputStream>, Callback {
     public void onResponse(@NonNull Call call, @NonNull Response response) {
         responseBody = response.body();
         DataCallback<? super InputStream> local = callback;
-        if (local == null) return;
+        if (local == null) {
+            if (responseBody != null) responseBody.close();
+            return;
+        }
         if (response.isSuccessful()) {
             long contentLength = Preconditions.checkNotNull(responseBody).contentLength();
             stream = ContentLengthInputStream.obtain(responseBody.byteStream(), contentLength);

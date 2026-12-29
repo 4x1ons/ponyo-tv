@@ -390,18 +390,22 @@ public class PlayFragment extends BaseLazyFragment {
                 if (!targetUrl.startsWith("http://") && !targetUrl.startsWith("https://")) return;
                 if (TextUtils.equals(targetUrl, preloadedUrlHint)) return;
                 preloadedUrlHint = targetUrl;
-                preloadExecutor.execute(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            String host = new java.net.URL(targetUrl).getHost();
-                            if (!TextUtils.isEmpty(host)) {
-                                java.net.InetAddress.getByName(host);
+                if (preloadExecutor == null || preloadExecutor.isShutdown()) return;
+                try {
+                    preloadExecutor.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                String host = new java.net.URL(targetUrl).getHost();
+                                if (!TextUtils.isEmpty(host)) {
+                                    java.net.InetAddress.getByName(host);
+                                }
+                            } catch (Throwable ignored) {
                             }
-                        } catch (Throwable ignored) {
                         }
-                    }
-                });
+                    });
+                } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                }
             }
 
             @Override
@@ -3131,7 +3135,10 @@ public class PlayFragment extends BaseLazyFragment {
                             String cookie = CookieManager.getInstance().getCookie(foundUrl);
                             if (!TextUtils.isEmpty(cookie)) headers.put("Cookie", " " + cookie);
                             final HashMap<String, String> foundHeaders = new HashMap<>(headers);
-                            mHandler.post(() -> playUrl(foundUrl, foundHeaders));
+                            mHandler.post(() -> {
+                                if (!isAdded() || sniffGen != mWebViewSniffSessionId.get()) return;
+                                playUrl(foundUrl, foundHeaders);
+                            });
                         }
                     }
                 }
