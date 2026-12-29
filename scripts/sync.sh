@@ -35,8 +35,22 @@ case "$1" in
       exit 1
     fi
     echo "=== 从 bundle 拉取 ==="
-    git fetch "$BUNDLE" "$BRANCH:refs/remotes/origin/$BRANCH"
-    git merge --ff-only origin/$BRANCH
+    git fetch "$BUNDLE" "+$BRANCH:refs/remotes/origin/$BRANCH"
+    if [ "${2:-}" = "--reset" ]; then
+      cp -a config/live_candidates.json /tmp/live_candidates.json.syncbak 2>/dev/null || true
+      git tag "backup/pre-sync-$(date +%Y%m%d%H%M%S)" HEAD 2>/dev/null || true
+      git reset --hard "origin/$BRANCH"
+      if [ -f /tmp/live_candidates.json.syncbak ]; then
+        cp -a /tmp/live_candidates.json.syncbak config/live_candidates.json
+        rm -f /tmp/live_candidates.json.syncbak
+      fi
+      chmod 644 config/live_candidates.json 2>/dev/null || true
+    else
+      if ! git merge --ff-only "origin/$BRANCH"; then
+        echo "提示: 非快进更新（通常因 git subtree split 重建），可执行: $0 pull-bundle --reset"
+        exit 1
+      fi
+    fi
     echo "完成: $(git log --oneline -1)"
     ;;
 

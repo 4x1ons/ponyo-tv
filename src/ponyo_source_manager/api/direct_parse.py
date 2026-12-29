@@ -341,7 +341,7 @@ async def resolve_share_link(client, url):
         cur_url = url
         r = None
         for _ in range(4):
-            _net.check_public_url(cur_url, timeout=5.0)
+            await asyncio.to_thread(_net.check_public_url, cur_url, 5.0)
             r = await client.get(cur_url, timeout=SHARE_TIMEOUT, headers=UA,
                                  follow_redirects=False)
             if r.status_code in (301, 302, 303, 307, 308):
@@ -368,8 +368,10 @@ async def resolve_share_link(client, url):
 async def search_source(client, api, title):
     """单源搜索：ac=videolist&wd=片名。失败返回空列表（不抛异常打断并发）。"""
     try:
+        from ponyo_source_manager.core import net as _net
+        await asyncio.to_thread(_net.check_public_url, api, SOURCE_TIMEOUT)
         r = await client.get(api, params={"ac": "videolist", "wd": title},
-                             timeout=SOURCE_TIMEOUT, headers=UA)
+                             timeout=SOURCE_TIMEOUT, headers=UA, follow_redirects=False)
         r.raise_for_status()
         data = r.json()
         return data.get("list") or []
@@ -380,8 +382,10 @@ async def search_source(client, api, title):
 async def fetch_detail(client, api, vod_id):
     """单源详情：ac=detail&ids=id -> 返回 vod 条目（含 vod_play_url）。"""
     try:
+        from ponyo_source_manager.core import net as _net
+        await asyncio.to_thread(_net.check_public_url, api, SOURCE_TIMEOUT)
         r = await client.get(api, params={"ac": "detail", "ids": str(vod_id)},
-                             timeout=SOURCE_TIMEOUT, headers=UA)
+                             timeout=SOURCE_TIMEOUT, headers=UA, follow_redirects=False)
         r.raise_for_status()
         lst = r.json().get("list") or []
         return lst[0] if lst else None
@@ -556,7 +560,7 @@ _DIRECT_HTTP_CLIENT: httpx.AsyncClient | None = None
 def _get_direct_http_client() -> httpx.AsyncClient:
     global _DIRECT_HTTP_CLIENT
     if _DIRECT_HTTP_CLIENT is None or _DIRECT_HTTP_CLIENT.is_closed:
-        _DIRECT_HTTP_CLIENT = httpx.AsyncClient(follow_redirects=True, trust_env=False)
+        _DIRECT_HTTP_CLIENT = httpx.AsyncClient(follow_redirects=False, trust_env=False)
     return _DIRECT_HTTP_CLIENT
 
 

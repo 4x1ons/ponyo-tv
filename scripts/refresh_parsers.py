@@ -115,11 +115,21 @@ def _ctx():
     return c
 
 
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "ponyo-drpy-node"}
+
+
 def fetch(url: str, timeout: float = 12.0) -> tuple[int, str, str]:
     """返回 (status, body, final_url)；异常返回 (-1, '', err)。"""
-    req = urllib.request.Request(url, headers={"User-Agent": UA_DESKTOP})
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=_ctx()) as r:
+        host = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+        req = urllib.request.Request(url, headers={"User-Agent": UA_DESKTOP})
+        if host in _LOOPBACK_HOSTS:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.status, r.read().decode("utf-8", "replace"), r.geturl()
+        from ponyo_source_manager.core import net as _net
+        safe_url = _net.check_public_url(url, timeout=timeout)
+        req = urllib.request.Request(safe_url, headers={"User-Agent": UA_DESKTOP})
+        with _net._ssrf_opener.open(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", "replace"), r.geturl()
     except Exception as e:
         return -1, "", str(e)[:80]
@@ -258,7 +268,7 @@ def _is_real_media_url(url: str, *, timeout: float = 6.0) -> bool:
         try:
             from ponyo_source_manager.probes.playback import inspect_hls_duration
             res = inspect_hls_duration(u, timeout=timeout)
-            if isinstance(res, dict) and res.get("verdict") == "short":
+            if isinstance(res, dict) and not bool(res.get("ok", True)):
                 return False
             return True
         except Exception:
@@ -331,8 +341,12 @@ def pw_m3u8_test(parsers: list[dict], vips: list[str]) -> dict[str, list[str]] |
                                 pass
                         page.on("response", on_resp)
                         try:
+                            target_p_url = str(p.get("url") or "")
+                            if target_p_url != SELF_JX["url"]:
+                                from ponyo_source_manager.core import net as _net
+                                await asyncio.to_thread(_net.check_public_url, target_p_url, 5.0)
                             vip_quoted = urllib.parse.quote(vip, safe="") if ("&" in vip or "#" in vip) else vip
-                            await page.goto(p["url"] + vip_quoted, timeout=35000, wait_until="domcontentloaded")
+                            await page.goto(target_p_url + vip_quoted, timeout=35000, wait_until="domcontentloaded")
                             for _ in range(25):
                                 if found:
                                     break
@@ -445,8 +459,11 @@ def main() -> None:
             print(f"    全平台出流失败的解析器已剔除: {dropped}")
 
     # 深度实测白名单兜底：深度出流测试确认可用、但 HTTP 预筛/单轮波动可能漏掉的解析器强制保留
+    top = [r for r in top if not _is_ad_parser(r.get("name", ""), r.get("url", ""))]
     top_urls = {r["url"] for r in top}
     for ex in EXTRA_PARSERS:
+        if _is_ad_parser(ex.get("name", ""), ex.get("url", "")):
+            continue
         if ex["url"] not in top_urls:
             ex_copy = dict(ex)
             top.append(ex_copy)
