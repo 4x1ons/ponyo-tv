@@ -574,7 +574,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/Dong-learn9/TVBox-zyjk/main/JAR/XBPQ.jar;md5;bb155c3f0133bbce4756ad52003f5968",
+      "jar": "https://api.ponyo.fun/assets/jar/202a342db03fe47581505b03eecd182d3b6c3b0bd88054c13d8e33ad8ebae747.jar;md5;bb155c3f0133bbce4756ad52003f5968",
       "ext": "https://ghproxy.net/https://raw.githubusercontent.com/Dong-learn9/TVBox-zyjk/main/xBPQ/电影小镇.json",
       "categories": [
         "电影",
@@ -916,7 +916,7 @@
       "type": 3,
       "api": "csp_XBPQ",
       "playerType": "1",
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/Dong-learn9/TVBox-zyjk/main/JAR/XBPQ.jar;md5;bb155c3f0133bbce4756ad52003f5968",
+      "jar": "https://api.ponyo.fun/assets/jar/202a342db03fe47581505b03eecd182d3b6c3b0bd88054c13d8e33ad8ebae747.jar;md5;bb155c3f0133bbce4756ad52003f5968",
       "ext": "https://ghproxy.net/https://raw.githubusercontent.com/Dong-learn9/TVBox-zyjk/main/xBPQ/素白白.json",
       "categories": [
         "电影",
@@ -934,7 +934,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/Dong-learn9/TVBox-zyjk/main/JAR/XBPQ.jar;md5;bb155c3f0133bbce4756ad52003f5968",
+      "jar": "https://api.ponyo.fun/assets/jar/202a342db03fe47581505b03eecd182d3b6c3b0bd88054c13d8e33ad8ebae747.jar;md5;bb155c3f0133bbce4756ad52003f5968",
       "ext": {
         "规则名": "BT天堂",
         "规则作者": "",
@@ -1019,7 +1019,7 @@
       "timeout": 15,
       "searchable": 0,
       "changeable": 0,
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/ls125781003/tvboxtg/refs/heads/main/%E9%A5%AD%E5%A4%AA%E7%A1%AC/spider.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/d42b5410353f3543c75ff5cbe71b8d44d462c0aa3370beac94a28504d41ea169.jar;md5;59126ce800be5972d1d4864b024aaabb",
       "style": {
         "type": "list"
       },
@@ -1040,7 +1040,7 @@
       "searchable": 0,
       "url": "https://play.88player.top/m3u8.html?url=",
       "changeable": 0,
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/ls125781003/tvboxtg/refs/heads/main/%E9%A5%AD%E5%A4%AA%E7%A1%AC/spider.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/d42b5410353f3543c75ff5cbe71b8d44d462c0aa3370beac94a28504d41ea169.jar;md5;59126ce800be5972d1d4864b024aaabb",
       "style": {
         "type": "list"
       },
@@ -1058,7 +1058,7 @@
       "type": 3,
       "playerType": 2,
       "api": "csp_XBPQ",
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/franksun1211/TXT/main/HTB/PG/jar/xyqxbpq.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/7b732f2289236619b791d9c5a0d862d42c9bf3e5bb6123a6982736329bbe9e16.jar;md5;fd3cefc7302f3a39a442682f802b11e5",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -1100,7 +1100,7 @@
       "name": "幼小-衔接",
       "type": 3,
       "api": "csp_Bili",
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/hackyjso/TVbox/main/jar/wyxy.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/e334bf08ee72867ce4291cfd176f7e42b251c139290df87dff15a53a1149e4f4.jar;md5;c253e1930a210fa5141e5418f1f90949",
       "searchable": 0,
       "quickSearch": 1,
       "filterable": 1,
@@ -1118,7 +1118,7 @@
       "name": "少儿-教育",
       "type": 3,
       "api": "csp_Bili",
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/hackyjso/TVbox/main/jar/fan1.txt",
+      "jar": "https://api.ponyo.fun/assets/jar/a9ac05f1d4f9b5274b0cea3c88913ab94a4257b96a8bb149b1d7492b1b2514fe.jar;md5;ea2690fc66083afe1431071968e60395",
       "style": {
         "type": "rect",
         "ratio": 1.597
@@ -1148,7 +1148,7 @@
       "quickSearch": 0,
       "changeable": 0,
       "ext": "https://ghproxy.net/https://raw.githubusercontent.com/hackyjso/TVbox/main/json/小学课堂.json",
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/hackyjso/TVbox/main/jar/fan1.txt",
+      "jar": "https://api.ponyo.fun/assets/jar/a9ac05f1d4f9b5274b0cea3c88913ab94a4257b96a8bb149b1d7492b1b2514fe.jar;md5;ea2690fc66083afe1431071968e60395",
       "categories": [
         "电影",
         "电视剧",
@@ -1170,7 +1170,7 @@
       "quickSearch": 0,
       "changeable": 0,
       "ext": "https://ghproxy.net/https://raw.githubusercontent.com/hackyjso/TVbox/main/json/高中课堂.json",
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/hackyjso/TVbox/main/jar/fan1.txt",
+      "jar": "https://api.ponyo.fun/assets/jar/a9ac05f1d4f9b5274b0cea3c88913ab94a4257b96a8bb149b1d7492b1b2514fe.jar;md5;ea2690fc66083afe1431071968e60395",
       "categories": [
         "电影",
         "电视剧",
@@ -1187,7 +1187,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 1,
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/hackyjso/TVbox/main/jar/wyz1.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/b78678f350be2c83f68d4f6cf65f535543b2840b4908ac17d96c818b61c9e9f6.jar;md5;71c7daf7b3f707262d914eb348f90ae1",
       "categories": [
         "电影",
         "电视剧",
@@ -1258,7 +1258,7 @@
       "key": "csp_Qiyou",
       "name": "奇优影视",
       "type": 3,
-      "jar": "https://gitee.com/tianwikeji/jar/raw/master/xm.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/88d04426c48fb3e9b31230d17ace7501da2d38187159a40eaa96baa781a56404.jar;md5;d4be9b4c1fc2a46911fb45726b8f109a",
       "api": "csp_Qiyou",
       "categories": [
         "电影",
@@ -1315,7 +1315,7 @@
       "quickSearch": 1,
       "filterable": 1,
       "ext": "https://jihulab.com/ymz1231/json/-/raw/main/兔小贝2.json",
-      "jar": "https://jihulab.com/ymz1231/jar/-/raw/main/ymz.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/90583683bd79fe45e9ff161e38441a45e9bb0d7520274b55bb51cf4eb8e70289.jar;md5;d4d86ebaffa18b3058e2fad90ace00af",
       "categories": [
         "电影",
         "电视剧",
@@ -1331,7 +1331,7 @@
       "api": "csp_Ikanbot",
       "changeable": 1,
       "playerType": 2,
-      "jar": "https://gh-proxy.com/https://raw.githubusercontent.com/maoystv/TV/refs/heads/master/jar/Xiang.txt",
+      "jar": "https://api.ponyo.fun/assets/jar/5be94fe8d09dc314d340f8844029f1e191cba341fe1e0c6f7f846cf64dccabfe.jar;md5;0b7110539dd2d2899efe1091d9d6b9cd",
       "ext": "https://v.aikanbot.com",
       "categories": [
         "电影",
@@ -1345,7 +1345,7 @@
       "key": "肥猫的",
       "name": "金牌-影视",
       "type": 3,
-      "jar": "https://wp.kayyw.com/f/EQ4Mu0/mao.jar",
+      "jar": "https://api.ponyo.fun/assets/jar/912e7e285904f0c1802a27b1997c3d5f14ccd32a343872bff80042a1a74390b1.jar;md5;b4cd16eb6fdd217cb408bee2e485b095",
       "api": "csp_Jpys",
       "categories": [
         "电影",
@@ -1462,7 +1462,7 @@
       "key": "csp_SaoHuo",
       "name": "HUOHUO-刺桐",
       "type": 3,
-      "jar": "https://img2.gelonghui.com/library/26c48-e3487e20-44ba-4e37-8953-f4fbba99daed.png;md5;26c4814b6abd097a203e598030051ff2",
+      "jar": "https://api.ponyo.fun/assets/jar/fd77abad914f3247464772385876d092c12820c8fe3cbf51ed5aefdc6defd577.jar;md5;26c4814b6abd097a203e598030051ff2",
       "api": "csp_SaoHuo",
       "categories": [
         "电影",
@@ -1482,7 +1482,7 @@
       "quickSearch": 1,
       "changeable": 1,
       "ext": "rfOX1voDIQhH8epBwtCFsuby/mmdmIu8kGlnJc+7VkMRLQ1K+jMy+KN1MKQe0MZ6tmGSO5oFzD8/vWwiSqEpFczDqLrdGT3iH6fZmryrFzKijwYkJUMctdztE0O4CsgYZdBu8XhZSwuhSqqllQz4AZMa1l0sT+1NrbhNIxHkrY0upiYSTLNqEaledgZikMCviOXWr3cPBP4COOeoGUyJSJrrybmUppnWGeDAOHhHOVUSXjwSb+QQvcJIT2lmrf1Bk68myGs7qOqc19tD/rnzf2WOb2MzJZqtURBmUFgaW6ea2dL8OPSpSeVAvaGCAnqwuUNGE9hHpK8jfOs0bLJRdkFLnijAn5Q+ofVM5hgGb8c=",
-      "jar": "https://file.icve.com.cn/file_doc/874/405/DAB654F794A271C3D7A33D18ACFBFA95.jpg;md5;dab654f794a271c3d7a33d18acfbfa95",
+      "jar": "https://api.ponyo.fun/assets/jar/832faaf195f8e209ac464b4d6f07882f25c1d17e1cfa6410167e37da48fa87f9.jar;md5;dab654f794a271c3d7a33d18acfbfa95",
       "categories": [
         "电影",
         "电视剧",
@@ -1506,7 +1506,7 @@
       "ext": {
         "json": "https://nos.netease.com/ysf/0075389dca9afadd4614e9713765ff17.txt"
       },
-      "jar": "https://file.icve.com.cn/file_doc/874/405/DAB654F794A271C3D7A33D18ACFBFA95.jpg;md5;dab654f794a271c3d7a33d18acfbfa95",
+      "jar": "https://api.ponyo.fun/assets/jar/832faaf195f8e209ac464b4d6f07882f25c1d17e1cfa6410167e37da48fa87f9.jar;md5;dab654f794a271c3d7a33d18acfbfa95",
       "categories": [
         "电影",
         "电视剧",
@@ -1530,7 +1530,7 @@
       "ext": {
         "json": "https://nos.netease.com/ysf/6496356286589c68f52c2f99c0c674c7.txt"
       },
-      "jar": "https://file.icve.com.cn/file_doc/874/405/DAB654F794A271C3D7A33D18ACFBFA95.jpg;md5;dab654f794a271c3d7a33d18acfbfa95",
+      "jar": "https://api.ponyo.fun/assets/jar/832faaf195f8e209ac464b4d6f07882f25c1d17e1cfa6410167e37da48fa87f9.jar;md5;dab654f794a271c3d7a33d18acfbfa95",
       "categories": [
         "电影",
         "电视剧",
@@ -1547,7 +1547,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1565,7 +1565,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1583,7 +1583,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1601,7 +1601,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1619,7 +1619,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1641,7 +1641,7 @@
         "proxyImg": false
       },
       "timeout": 120,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1660,7 +1660,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1678,7 +1678,7 @@
       "api": "csp_ManJuAiHuoLongGuard",
       "searchable": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1697,7 +1697,7 @@
       "api": "csp_ManJuAiXiFanGuard",
       "searchable": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1716,7 +1716,7 @@
       "api": "csp_DuanJuAiWeiGuanGuard",
       "searchable": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1734,7 +1734,7 @@
       "api": "csp_AnimeCiYuanChengGuard",
       "searchable": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1752,7 +1752,7 @@
       "api": "csp_BookHongGuoGuard",
       "searchable": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1774,7 +1774,7 @@
         "type": "rect",
         "ratio": 2
       },
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1795,7 +1795,7 @@
       "style": {
         "type": "list"
       },
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1816,7 +1816,7 @@
       "style": {
         "type": "list"
       },
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1842,7 +1842,7 @@
       "ext": {
         "json": "https://storage.7x24cc.com/storage-server/presigned/ss1/a6-online-fileupload/newMediaImage/19B1839_773_chuzhong_20250828171521929newMediaImage.txt"
       },
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1859,7 +1859,7 @@
       "api": "csp_SoAiAiPanSoGuard",
       "searchable": 1,
       "changeable": 0,
-      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "jar": "https://api.ponyo.fun/assets/jar/5284ad33611932ec2596075be4a158d7ccfedfcbb6f0c43cfeee112cfcd62982.jar;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
       "categories": [
@@ -1880,7 +1880,7 @@
       "quickSearch": 1,
       "changeable": 0,
       "indexs": 0,
-      "jar": "https://qist.wyfc.qzz.io/jar/fan.txt;md5;2cc088afa757ba8bafffcfbab4b73ccc",
+      "jar": "https://api.ponyo.fun/assets/jar/bd553718f71d84114e821ed0ef1928de62524e726c42a6b8871f8b61465634bc.jar;md5;9d27dfc2e257edd2f1a0f34a115be155",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1900,7 +1900,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 1,
-      "jar": "https://qist.wyfc.qzz.io/jar/fan.txt;md5;2cc088afa757ba8bafffcfbab4b73ccc",
+      "jar": "https://api.ponyo.fun/assets/jar/bd553718f71d84114e821ed0ef1928de62524e726c42a6b8871f8b61465634bc.jar;md5;9d27dfc2e257edd2f1a0f34a115be155",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1919,7 +1919,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 1,
-      "jar": "https://qist.wyfc.qzz.io/jar/fan.txt;md5;2cc088afa757ba8bafffcfbab4b73ccc",
+      "jar": "https://api.ponyo.fun/assets/jar/bd553718f71d84114e821ed0ef1928de62524e726c42a6b8871f8b61465634bc.jar;md5;9d27dfc2e257edd2f1a0f34a115be155",
       "filterable": 1,
       "categories": [
         "电影",
@@ -1939,7 +1939,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 0,
-      "jar": "https://qist.wyfc.qzz.io/jar/fan.txt;md5;2cc088afa757ba8bafffcfbab4b73ccc",
+      "jar": "https://api.ponyo.fun/assets/jar/bd553718f71d84114e821ed0ef1928de62524e726c42a6b8871f8b61465634bc.jar;md5;9d27dfc2e257edd2f1a0f34a115be155",
       "filterable": 1,
       "categories": [
         "电影",
