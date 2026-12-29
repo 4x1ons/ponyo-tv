@@ -151,3 +151,47 @@ def test_aggregate_live_audio_and_hijack_and_groups():
     deduped = aggregate_live.deduplicate_cross_channel_urls(built)
     assert len(deduped[0]["routes"]) == 1
     assert [r["url"] for r in deduped[1]["routes"]] == ["http://cdn.test/shaanxi.m3u8"]
+
+
+def test_polyglot_jar_classification_and_cooldown_force_block():
+    from ponyo_source_manager.discovery import path_resolver
+    audit_type3_sources = _load_script("audit_type3_sources")
+    site = {"key": "s1", "type": 3, "api": "csp_Foo", "jar": "http://example.com/a.jpg;md5;1234"}
+    assets = path_resolver.collect_dependency_assets("https://example.com/sub.json", site)
+    assert any(a["asset_type"] == "jar" and a["field"] == "site.jar" for a in assets)
+
+    blocked, _ = audit_type3_sources.merge_blocked_with_cooldown(
+        ["快映"], {}, force_block_keys={"快映"}
+    )
+    assert "快映" in blocked
+
+
+def test_live_registry_persists_new_dead_route_and_aliases(tmp_path: Path):
+    from ponyo_source_manager.probes import live, live_registry
+    reg = live_registry.LiveRegistry(tmp_path / "live.db")
+    st = reg.record_route_fail("CCTV1", "http://dead.example/1.m3u8", source_key="s1", dead_skip_days=7)
+    assert st == "dead"
+    assert reg.is_banned_or_dead("CCTV1", "http://dead.example/1.m3u8") is True
+    assert live._normalize_channel_name("CETV01") == "CETV1"
+    assert live._normalize_channel_name("上海纪实") == "上海纪实人文"
+    assert live._normalize_channel_name("嘉佳卡通卫视") == "嘉佳卡通"
+
+
+def test_direct_parse_prefers_m3u8_line():
+    play_url = "第01集$https://share.example/play/1#第02集$https://share.example/play/2$$$第01集$https://cdn.example/1.m3u8#第02集$https://cdn.example/2.m3u8"
+    url, ep = direct_parse.pick_episode(play_url, 2)
+    assert url == "https://cdn.example/2.m3u8"
+    assert ep == "第02集"
+
+
+def test_db_ensure_hot_indexes(tmp_path: Path):
+    import sqlite3
+    from ponyo_source_manager.core import db
+    con = sqlite3.connect(tmp_path / "t.db")
+    con.execute("CREATE TABLE conn_probe(fingerprint TEXT, probed_at TEXT)")
+    con.execute("CREATE TABLE raw_source(site_key TEXT, type INT, api TEXT)")
+    created = db.ensure_hot_indexes(con)
+    assert "idx_conn_probe_fp_at" in created
+    assert "idx_raw_source_site_key" in created
+    con.close()
+

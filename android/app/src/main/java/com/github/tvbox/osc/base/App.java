@@ -166,6 +166,12 @@ public class App extends MultiDexApplication {
             com.bumptech.glide.Glide.get(this).trimMemory(level);
         } catch (Throwable ignored) {
         }
+        if (level >= TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE) {
+            try {
+                if (drpySServer != null) drpySServer.destroyAll();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     @Override
@@ -173,6 +179,10 @@ public class App extends MultiDexApplication {
         super.onLowMemory();
         try {
             com.bumptech.glide.Glide.get(this).clearMemory();
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (drpySServer != null) drpySServer.destroyAll();
         } catch (Throwable ignored) {
         }
     }

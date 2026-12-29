@@ -976,12 +976,12 @@ public class SearchActivity extends BaseActivity {
     public void server(ServerEvent event) {
         if (event.type == ServerEvent.SERVER_SEARCH) {
             String title = (String) event.obj;
-            showLoading();
-            if(Hawk.get(HawkConfig.FAST_SEARCH_MODE, true)){
+            if (Hawk.get(HawkConfig.FAST_SEARCH_MODE, true)) {
                 Bundle bundle = new Bundle();
                 bundle.putString("title", title);
                 jumpActivity(FastSearchActivity.class, bundle);
-            }else{
+            } else {
+                showLoading();
                 search(title);
             }
         }
@@ -1465,6 +1465,7 @@ public class SearchActivity extends BaseActivity {
             } catch (Throwable th) {
                 th.printStackTrace();
                 if (markSearchFinished(sourceKey, searchToken)) {
+                    releaseSearchSlotAndStartNext(sourceKey, searchToken);
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
@@ -1484,6 +1485,17 @@ public class SearchActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        try {
+            if (remoteDialog != null && remoteDialog.isShowing()) {
+                remoteDialog.dismiss();
+            }
+            remoteDialog = null;
+            if (mSearchCheckboxDialog != null && mSearchCheckboxDialog.isShowing()) {
+                mSearchCheckboxDialog.dismiss();
+            }
+            mSearchCheckboxDialog = null;
+        } catch (Throwable ignored) {
+        }
         cancel();
         OkGo.getInstance().cancelTag("search_rec");
         OkGo.getInstance().cancelTag("search_trending");

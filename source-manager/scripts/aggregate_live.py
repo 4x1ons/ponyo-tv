@@ -958,6 +958,10 @@ def tier_label(tier: int | None) -> str:
 
 def ffprobe_resolution(url: str, timeout: int) -> int | None:
     try:
+        safe_url = net.check_public_url(url, timeout=timeout)
+    except Exception:
+        return None
+    try:
         r = subprocess.run(
             [
                 "ffprobe", "-v", "error",
@@ -965,7 +969,7 @@ def ffprobe_resolution(url: str, timeout: int) -> int | None:
                 "-select_streams", "v:0",
                 "-show_entries", "stream=width,height",
                 "-of", "csv=p=0",
-                url,
+                safe_url,
             ],
             capture_output=True, text=True, timeout=timeout,
         )
@@ -1285,12 +1289,16 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
         return None
 
     def sort_key(r: dict) -> tuple:
-        # verified 直连最优先；官方国内 CDN 优先于中转 IP；>3s 高延迟降权；sniffed 其次；candidate 最后
+        # verified 直连最优先；官方国内 CDN 优先于裸 IP / udpxy / .php 中转；>3s 高延迟降权
+        url_str = str(r.get("url") or "").lower()
         status_rank = {"verified": 0, "sniffed": 1, "candidate": 2, "relay": 3}.get(r["status"], 2)
+        is_relay_like = is_relay_select_url(url_str) or any(m in url_str for m in ("/udp/", "/rtp/", "/tsfile/"))
+        is_raw_ip = _is_raw_ip_or_relay_stream(url_str)
+        relay_rank = 1 if (is_relay_like or is_raw_ip) else 0
         official_rank = 0 if (r["status"] == "verified" and r.get("official_cdn")) else 1
         high_latency_penalty = 1 if r["latency_ms"] > 3000 else 0
         slow_penalty = 1 if (max_latency_ms > 0 and r["latency_ms"] > max_latency_ms) else 0
-        return (status_rank, official_rank, slow_penalty, high_latency_penalty, -r["res_tier"], r["latency_ms"])
+        return (status_rank, official_rank, relay_rank, slow_penalty, high_latency_penalty, -r["res_tier"], r["latency_ms"])
 
     results.sort(key=sort_key)
 
@@ -1623,12 +1631,16 @@ def main() -> None:
     global_fp: dict = {}
     host_tracker = HostFailTracker(threshold=6)
     source_yield: dict[str, int] = {}
+    probed_source_keys: set[str] = set()
     canonical_by_key = {str(s.get("key")): (s.get("canonical_url") or _real_url(str(s.get("url", "")))) for s in sources}
     for i, norm in enumerate(targets, 1):
         norm = _normalize_channel_name(norm)
         if not norm:
             continue
         routes = pool.get(norm) or []
+        for _u, _sk, _e in routes:
+            if _sk:
+                probed_source_keys.add(str(_sk))
         cached_check = registry.get_cached_good_routes(norm, grace_hours=int(gates["grace_hours"])) if registry is not None else []
         if not routes and not cached_check:
             print(f"  [{i}/{len(target_set)}] {norm}: 无线路")
@@ -1661,18 +1673,17 @@ def main() -> None:
         else:
             print(f"  [{i}/{len(target_set)}] {norm}: 全部不可用")
 
-    # 回写上游源产出统计：仅对真正产出或未因早停被跳过的源更新零产出计数，避免误杀健康源
+    # 回写上游源产出统计：仅对真正参与本轮探测的源更新产出/零产出计数
     if registry is not None:
-        for sk, cu in canonical_by_key.items():
+        for sk in probed_source_keys:
+            cu = canonical_by_key.get(sk)
             if not cu:
                 continue
-            y = source_yield.get(sk, 0)
-            if y > 0:
-                registry.record_yield_result(
-                    cu,
-                    verified_count=y,
-                    max_zero_yield=int(gates["source_max_zero_yield"]),
-                )
+            registry.record_yield_result(
+                cu,
+                verified_count=source_yield.get(sk, 0),
+                max_zero_yield=int(gates["source_max_zero_yield"]),
+            )
 
     built = deduplicate_cross_channel_urls(built)
     built = order_channels(built, default_channels=targets)

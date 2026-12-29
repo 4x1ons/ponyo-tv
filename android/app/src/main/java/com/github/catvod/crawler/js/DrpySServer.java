@@ -32,8 +32,10 @@ public class DrpySServer extends NanoHTTPD {
     // getRuntime 时 sha 变化（DrpySRuleManager.sync 已覆盖文件）则销毁旧 runtime 重建。
     // 修复：App 启动时首页请求先于 sync 完成 -> 旧规则被 putIfAbsent 缓存 -> 
     //       sync 后文件已新但缓存仍是旧版（实测哔哩影视线路顺序 39ms 竞态）。
-    private final java.util.Map<String, String> runtimeShas = new java.util.concurrent.ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, DrpySRuntime> runtimes = new ConcurrentHashMap<>();
+    private final java.util.Map<String, String> runtimeShas = new ConcurrentHashMap<>();
+    private static final int MAX_RUNTIMES = 8;
+    private final java.util.Map<String, DrpySRuntime> runtimes = new java.util.LinkedHashMap<String, DrpySRuntime>(16, 0.75f, true);
+    private final java.util.Map<String, String> runtimeMeta = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Object> moduleLocks = new ConcurrentHashMap<>();
 
     public DrpySServer(Context context, File rulesDir) {
@@ -134,24 +136,54 @@ public class DrpySServer extends NanoHTTPD {
             return null;
         }
         if (!f.isFile()) return null;
+        String meta = f.lastModified() + ":" + f.length();
+        synchronized (runtimes) {
+            DrpySRuntime cached = runtimes.get(module);
+            if (cached != null && meta.equals(runtimeMeta.get(module))) {
+                return cached;
+            }
+        }
         String js = readFile(f);
         if (js == null || js.trim().isEmpty()) return null;
         String sha = sha16(js);
         synchronized (lockFor(module)) {
-            DrpySRuntime r = runtimes.get(module);
-            if (r != null && sha.equals(runtimeShas.get(module))) {
-                return r;
+            DrpySRuntime r;
+            synchronized (runtimes) {
+                r = runtimes.get(module);
+                if (r != null && sha.equals(runtimeShas.get(module))) {
+                    runtimeMeta.put(module, meta);
+                    return r;
+                }
             }
             DrpySRuntime rt = new DrpySRuntime();
             if (!rt.loadRule(js)) {
                 rt.destroy();
                 return null;
             }
-            if (r != null) {
+            DrpySRuntime evicted = null;
+            synchronized (runtimes) {
+                runtimeShas.put(module, sha);
+                runtimeMeta.put(module, meta);
+                runtimes.put(module, rt);
+                if (runtimes.size() > MAX_RUNTIMES) {
+                    java.util.Iterator<java.util.Map.Entry<String, DrpySRuntime>> it = runtimes.entrySet().iterator();
+                    if (it.hasNext()) {
+                        java.util.Map.Entry<String, DrpySRuntime> oldest = it.next();
+                        if (!module.equals(oldest.getKey())) {
+                            evicted = oldest.getValue();
+                            runtimeShas.remove(oldest.getKey());
+                            runtimeMeta.remove(oldest.getKey());
+                            it.remove();
+                        }
+                    }
+                }
+            }
+            if (r != null && r != evicted) {
                 try { r.destroy(); } catch (Throwable ignored) {}
             }
-            runtimeShas.put(module, sha);
-            runtimes.put(module, rt);
+            if (evicted != null) {
+                try { evicted.destroy(); } catch (Throwable ignored) {}
+            }
             return rt;
         }
     }
@@ -176,7 +208,12 @@ public class DrpySServer extends NanoHTTPD {
     private java.util.Map<String, String> decodeExtFilters(String ext) {
         if (ext == null || ext.trim().isEmpty()) return null;
         try {
-            byte[] decoded = android.util.Base64.decode(ext, android.util.Base64.DEFAULT);
+            byte[] decoded;
+            try {
+                decoded = android.util.Base64.decode(ext, android.util.Base64.DEFAULT);
+            } catch (IllegalArgumentException badBase64) {
+                decoded = android.util.Base64.decode(ext, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+            }
             String json = new String(decoded, "UTF-8");
             org.json.JSONObject obj = new org.json.JSONObject(json);
             java.util.Map<String, String> fl = new java.util.HashMap<>();
@@ -242,7 +279,15 @@ public class DrpySServer extends NanoHTTPD {
     }
 
     public void destroyAll() {
-        for (DrpySRuntime r : runtimes.values()) r.destroy();
-        runtimes.clear();
+        java.util.List<DrpySRuntime> toClose;
+        synchronized (runtimes) {
+            toClose = new java.util.ArrayList<>(runtimes.values());
+            runtimes.clear();
+            runtimeShas.clear();
+            runtimeMeta.clear();
+        }
+        for (DrpySRuntime r : toClose) {
+            try { r.destroy(); } catch (Throwable ignored) {}
+        }
     }
 }

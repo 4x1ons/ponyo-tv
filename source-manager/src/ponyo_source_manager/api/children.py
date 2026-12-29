@@ -57,6 +57,8 @@ def init_children_db():
             ext TEXT
         )
     """)
+    con.execute("CREATE INDEX IF NOT EXISTS idx_children_videos_type_id ON videos(type_id)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_children_videos_name ON videos(name)")
     con.commit()
     con.close()
 
@@ -73,7 +75,7 @@ _HTTP_CLIENT: httpx.AsyncClient | None = None
 async def lifespan(app: FastAPI):
     global _HTTP_CLIENT
     init_children_db()
-    _HTTP_CLIENT = httpx.AsyncClient(timeout=20.0, follow_redirects=False, trust_env=False)
+    _HTTP_CLIENT = httpx.AsyncClient(timeout=20.0, follow_redirects=True, trust_env=False)
     try:
         yield
     finally:
@@ -723,6 +725,58 @@ def resolve_approved_jar(
         return None
     target = Path(asset_dir) / f"{sha256}.jar"
     return target if target.is_file() else None
+
+
+_POSTER_CACHE: dict[str, tuple[float, str]] = {}
+_POSTER_CACHE_TTL_OK = 7 * 86400.0
+_POSTER_CACHE_TTL_MISS = 3600.0
+
+
+@app.get("/poster")
+async def hd_poster_lookup(
+    title: str = Query(..., max_length=120),
+    fallback: str = Query("", max_length=1000),
+):
+    """查询豆瓣高清竖版海报 URL（带 7 天内存缓存），缺失时返回 fallback。"""
+    import time as _time
+    clean_title = (title or "").strip()
+    if not clean_title:
+        return JSONResponse({"poster": fallback, "source": "fallback"})
+    now = _time.monotonic()
+    hit = _POSTER_CACHE.get(clean_title)
+    if hit is not None and hit[0] > now:
+        return JSONResponse(
+            {"poster": hit[1] or fallback, "source": "cache" if hit[1] else "fallback"},
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    poster_url = ""
+    try:
+        client = _get_epg_http_client()
+        resp = await client.get(
+            "https://movie.douban.com/j/subject_suggest",
+            params={"q": clean_title},
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36",
+                "Referer": "https://movie.douban.com/",
+            },
+            timeout=5.0,
+        )
+        if resp.status_code == 200:
+            items = resp.json()
+            if isinstance(items, list) and items:
+                raw_img = str((items[0] or {}).get("img") or "").strip()
+                if raw_img.startswith("https://") and "doubanio.com" in raw_img:
+                    poster_url = raw_img.replace("/s_ratio_poster/", "/l_ratio_poster/")
+    except Exception:
+        poster_url = ""
+    if len(_POSTER_CACHE) > 2048:
+        _POSTER_CACHE.clear()
+    ttl = _POSTER_CACHE_TTL_OK if poster_url else _POSTER_CACHE_TTL_MISS
+    _POSTER_CACHE[clean_title] = (now + ttl, poster_url)
+    return JSONResponse(
+        {"poster": poster_url or fallback, "source": "douban" if poster_url else "fallback"},
+        headers={"Cache-Control": f"public, max-age={86400 if poster_url else 600}"},
+    )
 
 
 @app.get("/assets/tv-logos/{filename}")

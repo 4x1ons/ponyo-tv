@@ -46,19 +46,26 @@ public class IjkMediaPlayer extends IjkPlayer {
     public void setOptions() {
         super.setOptions();
         IJKCode codecTmp = this.codec == null ? ApiConfig.get().getCurrentIJKCode() : this.codec;
-        LinkedHashMap<String, String> options = codecTmp.getOption();
+        LinkedHashMap<String, String> options = codecTmp == null ? null : codecTmp.getOption();
         if (options != null) {
             for (String key : options.keySet()) {
+                if (key == null) continue;
                 String value = options.get(key);
                 String[] opt = key.split("\\|");
-                int category = Integer.parseInt(opt[0].trim());
+                if (opt.length < 2) continue;
+                int category;
+                try {
+                    category = Integer.parseInt(opt[0].trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
                 String name = opt[1].trim();
                 try {
-                    assert value != null;
+                    if (value == null) continue;
                     long valLong = Long.parseLong(value);
                     mMediaPlayer.setOption(category, name, valLong);
                 } catch (Exception e) {
-                    mMediaPlayer.setOption(category, name, value);
+                    if (value != null) mMediaPlayer.setOption(category, name, value);
                 }
             }
         }

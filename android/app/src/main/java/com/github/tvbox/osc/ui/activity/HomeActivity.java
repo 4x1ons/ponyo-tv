@@ -345,6 +345,11 @@ public class HomeActivity extends BaseActivity {
                     return false;
                 }
                 if (sortFocused >= 0 && sortFocused < fragments.size()) {
+                    if (sortFocused != currentSelected) {
+                        mHandler.removeCallbacks(mDataRunnable);
+                        currentSelected = sortFocused;
+                        mViewPager.setCurrentItem(sortFocused, false);
+                    }
                     BaseLazyFragment baseLazyFragment = fragments.get(sortFocused);
                     if (baseLazyFragment instanceof GridFragment) {
                         GridFragment gf = (GridFragment) baseLazyFragment;

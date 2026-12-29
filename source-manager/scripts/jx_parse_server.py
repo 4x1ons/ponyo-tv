@@ -92,6 +92,7 @@ _browser = None
 _browser_pw = None
 _browser_lock = asyncio.Lock()
 _browser_parse_count = 0
+_active_pages = 0
 _BROWSER_RECYCLE_EVERY = int(os.environ.get("JX_RECYCLE_EVERY", "100"))
 _inflight: dict[str, asyncio.Task] = {}
 _inflight_lock = asyncio.Lock()
@@ -164,7 +165,7 @@ async def _get_browser():
     """懒加载共享 Chromium 浏览器实例，并按解析次数周期性回收防止内存膨胀。"""
     global _browser, _browser_pw, _browser_parse_count
     async with _browser_lock:
-        if _browser is not None and _browser_parse_count >= _BROWSER_RECYCLE_EVERY:
+        if _browser is not None and _browser_parse_count >= _BROWSER_RECYCLE_EVERY and _active_pages == 0:
             try:
                 await _browser.close()
             except Exception:
@@ -186,16 +187,23 @@ async def _get_browser():
 
 
 def _probe_direct_media(url: str, timeout: float = 5.0) -> bool:
-    """用无自定义 Referer 的 Range GET 校验非 m3u8 直链，过滤 403/JSON/HTML/极小假视频。"""
+    """用无自定义 Referer 的 Range GET 校验非 m3u8 直链，过滤 403/JSON/HTML/极小假视频（含 SSRF 校验）。"""
+    try:
+        from ponyo_source_manager.core import net as _net
+        safe_url = _net.check_public_url(url, timeout=timeout)
+    except Exception as e:
+        print(f"[jx] skip direct ssrf={type(e).__name__} {url[:160]}", flush=True)
+        return False
     req = urllib.request.Request(
-        url,
+        safe_url,
         headers={
             "User-Agent": "Mozilla/5.0",
             "Range": "bytes=0-2047",
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        resp = _net._ssrf_opener.open(req, timeout=timeout)
+        try:
             status = getattr(resp, "status", None) or resp.getcode()
             if status not in (200, 206):
                 print(f"[jx] skip direct status={status} {url[:160]}", flush=True)
@@ -223,6 +231,8 @@ def _probe_direct_media(url: str, timeout: float = 5.0) -> bool:
                 print(f"[jx] skip direct non-media body {url[:160]}", flush=True)
                 return False
             return True
+        finally:
+            getattr(resp, "close", lambda: None)()
     except urllib.error.HTTPError as e:
         print(f"[jx] skip direct http={e.code} {url[:160]}", flush=True)
         return False
@@ -286,21 +296,24 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
         except Exception:
             pass
 
+    global _active_pages
+    deadline = time.monotonic() + timeout
+    _active_pages += 1
     try:
         context = await browser.new_context()
         page = await context.new_page()
         page.on("response", on_resp)
         try:
+            rem_goto = max(2.0, min(timeout, deadline - time.monotonic()))
             await page.goto(
                 parser_url + quote(vip_url, safe=""),
-                timeout=int(timeout * 1000),
+                timeout=int(rem_goto * 1000),
                 wait_until="domcontentloaded",
             )
         except Exception:
             pass
-        # 轮询等待可用 m3u8：试看片会被丢掉，继续等后续正片或超时
-        deadline = time.time() + timeout
-        while time.time() < deadline:
+        # 共享同一个 deadline，避免 goto + 轮询翻倍超 Caddy 30s 超时
+        while time.monotonic() < deadline:
             usable = await _first_usable(found, checked)
             if usable:
                 return usable
@@ -319,6 +332,7 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
                 await context.close()
             except Exception:
                 pass
+        _active_pages = max(0, _active_pages - 1)
 
 
 async def _parse(vip_url: str, timeout: float = 12.0,
@@ -332,13 +346,17 @@ async def _parse(vip_url: str, timeout: float = 12.0,
         async with _GLOBAL_PAGE_SEM:
             return await _probe(p["url"], vip_url, timeout)
 
-    # FIRST_COMPLETED：第一个非空结果即返回
+    # FIRST_COMPLETED：共享总 deadline（<=22s，留余量给 Caddy 30s 读超时）
+    total_deadline = time.monotonic() + min(float(timeout), 22.0)
     tasks = [asyncio.create_task(run(p)) for p in parsers]
     try:
         pending = set(tasks)
         while pending:
+            rem = total_deadline - time.monotonic()
+            if rem <= 0:
+                break
             done, pending = await asyncio.wait(
-                pending, timeout=timeout, return_when=asyncio.FIRST_COMPLETED
+                pending, timeout=rem, return_when=asyncio.FIRST_COMPLETED
             )
             for t in done:
                 try:

@@ -38,7 +38,11 @@ public class DrpySRuntime {
     private static final String TAG = "DrpySRuntime";
     private static final long CALL_TIMEOUT_SECONDS = 20;
 
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "drpys-rt");
+        t.setDaemon(true);
+        return t;
+    });
     private final AtomicBoolean destroyed = new AtomicBoolean(false);
     private QuickJSContext ctx;
     private JSObject ruleObj;
@@ -675,10 +679,14 @@ public class DrpySRuntime {
     }
 
     private String resolveCateUrl(String tid, int pg) {
+        return resolveCateUrl(tid, pg, null);
+    }
+
+    private String resolveCateUrl(String tid, int pg, java.util.Map<String, String> fl) {
         String url = ruleUrl == null ? "" : ruleUrl;
         url = url.replace("fyclass", tid);
         if (ruleFilterUrl != null && !ruleFilterUrl.isEmpty()) {
-            String rendered = renderFilter(ruleFilterUrl, tid);
+            String rendered = renderFilter(ruleFilterUrl, tid, fl);
             if (url.contains("fyfilter")) {
                 url = url.replace("fyfilter", rendered);
             } else {
@@ -729,14 +737,31 @@ public class DrpySRuntime {
 
     /** 简化 filter_url jinja 渲染（对齐 drpy-node 的 fl 渲染，空筛选时用默认值）：
      *  {{fl}} -> ''；{{fl.KEY or 'DEF'}}/{{fl.KEY or "DEF"}}/{{fl.KEY or DEF}} -> DEF；{{fl.KEY}} -> ''；{{fyclass}} -> tid。 */
-    private String renderFilter(String template, String tid) {
+    static String renderFilter(String template, String tid) {
+        return renderFilter(template, tid, null);
+    }
+
+    static String renderFilter(String template, String tid, java.util.Map<String, String> fl) {
         String out = template == null ? "" : template;
-        out = out.replace("{{fyclass}}", tid);
-        out = out.replaceAll("\\{\\{\\s*fl\\s*\\}\\}", "");                       // {{fl}} -> ''
-        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s+or\\s+'([^']*)'\\s*\\}\\}", "$1");   // 'DEF'
-        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s+or\\s+\"([^\"]*)\"\\s*\\}\\}", "$1"); // "DEF"
-        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s+or\\s+([^\\s}]+)\\s*\\}\\}", "$1");   // DEF（无引号）
-        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s*\\}\\}", "");           // {{fl.KEY}} -> ''
+        out = out.replace("{{fyclass}}", tid == null ? "" : tid);
+        out = out.replaceAll("\\{\\{\\s*fl\\s*\\}\\}", "");
+        if (fl != null && !fl.isEmpty()) {
+            for (java.util.Map.Entry<String, String> entry : fl.entrySet()) {
+                String k = entry.getKey();
+                String v = entry.getValue();
+                if (k == null || k.isEmpty() || v == null || v.isEmpty()) continue;
+                String qk = java.util.regex.Pattern.quote(k);
+                String qv = java.util.regex.Matcher.quoteReplacement(v);
+                out = out.replaceAll("\\{\\{\\s*fl\\." + qk + "\\s+or\\s+'[^']*'\\s*\\}\\}", qv);
+                out = out.replaceAll("\\{\\{\\s*fl\\." + qk + "\\s+or\\s+\"[^\"]*\"\\s*\\}\\}", qv);
+                out = out.replaceAll("\\{\\{\\s*fl\\." + qk + "\\s+or\\s+[^\\s}]+\\s*\\}\\}", qv);
+                out = out.replaceAll("\\{\\{\\s*fl\\." + qk + "\\s*\\}\\}", qv);
+            }
+        }
+        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s+or\\s+'([^']*)'\\s*\\}\\}", "$1");
+        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s+or\\s+\"([^\"]*)\"\\s*\\}\\}", "$1");
+        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s+or\\s+([^\\s}]+)\\s*\\}\\}", "$1");
+        out = out.replaceAll("\\{\\{\\s*fl\\.[^\\s}]+\\s*\\}\\}", "");
         return out;
     }
 
@@ -1048,7 +1073,7 @@ public class DrpySRuntime {
     public String categoryContent(String tid, String pg, java.util.Map<String, String> fl) {
         int p = 1;
         try { p = Integer.parseInt(pg); } catch (Throwable ignored) {}
-        String url = resolveCateUrl(tid, p);
+        String url = resolveCateUrl(tid, p, fl);
         if (url == null) url = "";
         // 字符串型 一级（选择器）→ commonCategoryListParse
         if (isStringMethod(ruleYiji)) {

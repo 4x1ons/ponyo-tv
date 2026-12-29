@@ -474,13 +474,13 @@
 
                 <com.owen.tvrecyclerview.widget.TvRecyclerView
                     android:id="@+id/mGridViewFlag"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
+                    android:layout_weight="1"
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:focusable="true"
                     android:nextFocusDown="@id/mGridView"
-                    android:nextFocusRight="@id/mSeriesSortTv"
                     android:nextFocusUp="@id/tvPlay"
                     app:tv_horizontalSpacingWithMargins="@dimen/vs_6"
                     app:tv_selectedItemIsCentered="false" />

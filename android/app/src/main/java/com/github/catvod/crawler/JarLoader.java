@@ -373,7 +373,7 @@ public class JarLoader {
         boolean complete = false;
         try {
             response = OkGo.<File>get(url).execute();
-            if (response == null || response.body() == null) return null;
+            if (response == null || !response.isSuccessful() || response.body() == null) return null;
             is = response.body().byteStream();
             os = new FileOutputStream(tmp);
             byte[] buffer = new byte[16384];

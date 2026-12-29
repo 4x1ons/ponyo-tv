@@ -1012,7 +1012,7 @@ public class ApiConfig {
         }
 
         // hosts
-        if (infoJson.has("hosts")) {
+        if (infoJson.has("hosts") && infoJson.get("hosts").isJsonArray()) {
             JsonArray hostsArray = infoJson.getAsJsonArray("hosts");
             for (int i = 0; i < hostsArray.size(); i++) {
                 String entry = hostsArray.get(i).getAsString();

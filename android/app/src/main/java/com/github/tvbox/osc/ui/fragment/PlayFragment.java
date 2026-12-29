@@ -320,19 +320,19 @@ public class PlayFragment extends BaseLazyFragment {
                                 } catch (java.util.concurrent.RejectedExecutionException ignored) {
                                 }
                             }
+                            com.github.tvbox.osc.util.TvWatchNextHelper.publishOrUpdate(
+                                    getContext(),
+                                    mVodInfo.sourceKey,
+                                    mVodInfo.id,
+                                    mVodInfo.name,
+                                    vs == null ? "" : vs.name,
+                                    mVodInfo.pic,
+                                    progress,
+                                    dur,
+                                    isSeries
+                            );
                         }
                     }
-                    com.github.tvbox.osc.util.TvWatchNextHelper.publishOrUpdate(
-                            getContext(),
-                            mVodInfo.sourceKey,
-                            mVodInfo.id,
-                            mVodInfo.name,
-                            vs == null ? "" : vs.name,
-                            mVodInfo.pic,
-                            progress,
-                            dur,
-                            isSeries
-                    );
                 }
             }
 
@@ -615,9 +615,10 @@ public class PlayFragment extends BaseLazyFragment {
                         });
                     }
                 });
-                if(mVodInfo.playFlag.contains("Ali")||mVodInfo.playFlag.contains("parse")){
+                if (mVodInfo != null && mVodInfo.playFlag != null
+                        && (mVodInfo.playFlag.contains("Ali") || mVodInfo.playFlag.contains("parse"))) {
                     searchSubtitleDialog.setSearchWord(mVodInfo.playNote);
-                }else {
+                } else if (mVodInfo != null) {
                     searchSubtitleDialog.setSearchWord(mVodInfo.name);
                 }
                 searchSubtitleDialog.show();
@@ -672,7 +673,10 @@ public class PlayFragment extends BaseLazyFragment {
             return;
         }
         List<TrackInfoBean> bean = trackInfo.getAudio();
-        if (bean.size() < 1) return;
+        if (bean == null || bean.isEmpty()) {
+            ToastUtil.info(mContext, "当前视频无可选音轨");
+            return;
+        }
         SelectDialog<TrackInfoBean> dialog = new SelectDialog<>(getActivity());
         dialog.setTip("切换音轨");
         dialog.setAdapter(new SelectDialogAdapter.SelectDialogInterface<TrackInfoBean>() {
@@ -691,7 +695,7 @@ public class PlayFragment extends BaseLazyFragment {
                         mHandler.postDelayed(new Runnable() {
                             @Override
                             public void run() {
-                                if (!isAdded() || mVideoView == null) return;
+                                if (!isAdded() || mVideoView == null || mVideoView.getMediaPlayer() != mediaPlayer) return;
                                 if (mediaPlayer instanceof IjkMediaPlayer) mediaPlayer.seekTo(progress);
                                 mediaPlayer.start();
                             }

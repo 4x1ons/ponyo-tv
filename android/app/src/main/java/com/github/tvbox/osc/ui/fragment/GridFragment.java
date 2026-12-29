@@ -112,7 +112,26 @@ public class GridFragment extends BaseLazyFragment {
 
     public GridFragment setArguments(MovieSort.SortData sortData) {
         this.sortData = sortData;
+        if (sortData != null) {
+            Bundle args = new Bundle();
+            args.putString("sort_data_json", new com.google.gson.Gson().toJson(sortData));
+            super.setArguments(args);
+        }
         return this;
+    }
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (this.sortData == null && getArguments() != null) {
+            String json = getArguments().getString("sort_data_json");
+            if (json != null && !json.isEmpty()) {
+                try {
+                    this.sortData = new com.google.gson.Gson().fromJson(json, MovieSort.SortData.class);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
     }
 
     @Override
@@ -731,8 +750,27 @@ public class GridFragment extends BaseLazyFragment {
                         hasActionItems = hasActionVideo(absXml.movie.videoList);
                         gridAdapter.setNewData(absXml.movie.videoList);
                     } else {
-                        hasActionItems = hasActionItems || hasActionVideo(absXml.movie.videoList);
-                        gridAdapter.addData(absXml.movie.videoList);
+                        java.util.Set<String> seenIds = new java.util.HashSet<>();
+                        for (Movie.Video existing : gridAdapter.getData()) {
+                            if (existing != null) {
+                                seenIds.add((existing.sourceKey == null ? "" : existing.sourceKey) + "|" + (existing.id == null ? "" : existing.id) + "|" + (existing.name == null ? "" : existing.name));
+                            }
+                        }
+                        java.util.List<Movie.Video> fresh = new java.util.ArrayList<>();
+                        for (Movie.Video v : absXml.movie.videoList) {
+                            if (v == null) continue;
+                            String k = (v.sourceKey == null ? "" : v.sourceKey) + "|" + (v.id == null ? "" : v.id) + "|" + (v.name == null ? "" : v.name);
+                            if (seenIds.add(k)) {
+                                fresh.add(v);
+                            }
+                        }
+                        if (fresh.isEmpty()) {
+                            gridAdapter.loadMoreEnd();
+                            gridAdapter.setEnableLoadMore(false);
+                            return;
+                        }
+                        hasActionItems = hasActionItems || hasActionVideo(fresh);
+                        gridAdapter.addData(fresh);
                     }
                     page++;
                     maxPage = absXml.movie.pagecount;
@@ -760,10 +798,14 @@ public class GridFragment extends BaseLazyFragment {
                             return;
                         }
                         hasActionItems = false;
-                        updateGridSummary();
                         if (absXml == null || absXml.failed) {
+                            updateGridSummary();
                             showErrorState();
                         } else {
+                            if (gridAdapter != null) {
+                                gridAdapter.setNewData(new ArrayList<>());
+                            }
+                            updateGridSummary();
                             showEmpty();
                         }
                     } else if (absXml != null && absXml.failed) {

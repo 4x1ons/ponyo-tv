@@ -384,6 +384,8 @@ public class VodController extends BaseController {
         this.mediaAudioSummary = audioSummary == null ? "" : audioSummary.trim();
     }
 
+    private long lastOutroEditedAtMs = 0L;
+
     private final Runnable myRunnable2 = new Runnable() {
         @SuppressLint("SetTextI18n")
         @Override
@@ -417,7 +419,9 @@ public class VodController extends BaseController {
                 mTvLoadStage.setVisibility(View.GONE);
             }
 
-            mHandler.postDelayed(this, 1000);
+            if (!previewMode && isAttachedToWindow()) {
+                mHandler.postDelayed(this, 1000);
+            }
         }
     };
 
@@ -1267,7 +1271,10 @@ public class VodController extends BaseController {
                 try {
                     int current = safeTimeMs(mControlWrapper.getCurrentPosition());
                     int duration = safeTimeMs(mControlWrapper.getDuration());
-                    if (current > duration / 2) return;
+                    if (current > duration / 2) {
+                        ToastUtil.info(getContext(), "请在前半段设置片头");
+                        return;
+                    }
                     mPlayerConfig.put("st",current/1000);
                     updatePlayerCfgView();
                     listener.updatePlayerCfg();
@@ -1297,7 +1304,11 @@ public class VodController extends BaseController {
                 try {
                     int current = safeTimeMs(mControlWrapper.getCurrentPosition());
                     int duration = safeTimeMs(mControlWrapper.getDuration());
-                    if (current < duration / 2) return;
+                    if (current < duration / 2) {
+                        ToastUtil.info(getContext(), "请在后半段设置片尾");
+                        return;
+                    }
+                    lastOutroEditedAtMs = android.os.SystemClock.uptimeMillis();
                     mPlayerConfig.put("et", (duration - current)/1000);
                     updatePlayerCfgView();
                     listener.updatePlayerCfg();
@@ -1752,7 +1763,9 @@ public class VodController extends BaseController {
             return;
         }
         super.setProgress(duration, position);
-        if (skipEnd && !previewMode && position != 0 && duration != 0) {
+        if (skipEnd && !previewMode && !isBottomVisible()
+                && (android.os.SystemClock.uptimeMillis() - lastOutroEditedAtMs >= 5000L)
+                && position != 0 && duration != 0) {
             int et = 0;
             try {
                 et = mPlayerConfig.getInt("et");
@@ -2265,28 +2278,10 @@ public class VodController extends BaseController {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (isBottomVisible()) {
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP ) {
-                if(mPlayerTimeStartBtn.hasFocus()){
-                    if(setMinPlayTimeChange("st",true)){
-                        return true;
-                    }
-                }
-                if (mPlayerTimeSkipBtn != null && mPlayerTimeSkipBtn.hasFocus()) {
-                    if (setMinPlayTimeChange("et", true)) {
-                        return true;
-                    }
-                }
                 View focusedView = mPlayBtnGroup == null ? null : mPlayBtnGroup.findFocus();
                 if (focusedView != null && mSeekBar != null && mSeekBar.getVisibility() == VISIBLE && mSeekBar.isEnabled()) {
                     mSeekBar.requestFocus();
                     return true;
-                }
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN ) {
-                if(mPlayerTimeStartBtn.hasFocus()){
-                    if(setMinPlayTimeChange("st",false))return true;
-                }
-                if (mPlayerTimeSkipBtn != null && mPlayerTimeSkipBtn.hasFocus()) {
-                    if (setMinPlayTimeChange("et", false)) return true;
                 }
             }
             return super.onKeyDown(keyCode, event);
@@ -2317,6 +2312,9 @@ public class VodController extends BaseController {
             if (isLongPressTriggered) {
                 speedPlayEnd();
             } else {
+                if (mErrorPanel != null && mErrorPanel.getVisibility() == VISIBLE) {
+                    return true;
+                }
                 if (!isBottomVisible()) {
                     showUpBottom();
                     myHandle.postDelayed(myRunnable, myHandleSeconds);
@@ -2386,7 +2384,7 @@ public class VodController extends BaseController {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (mHandler != null && myRunnable2 != null) {
+        if (mHandler != null && myRunnable2 != null && !previewMode) {
             mHandler.removeCallbacks(myRunnable2);
             mHandler.post(myRunnable2);
         }

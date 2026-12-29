@@ -297,7 +297,7 @@ public class DetailActivity extends BaseActivity {
             public void onItemClick(TvRecyclerView parent, View itemView, int position) {
                 if (playFragment == null) return;
                 if (position == qualityPosition) {
-                    if (showPreview && !fullWindows && playFragment.getPlayer().isPlaying()) enterFullPreview();
+                    if (showPreview && !fullWindows && playFragment != null && playFragment.getPlayer() != null && playFragment.getPlayer().isPlaying()) enterFullPreview();
                     return;
                 }
                 if (playFragment.selectQuality(position)) {
@@ -328,11 +328,10 @@ public class DetailActivity extends BaseActivity {
                 helper.<View>getView(R.id.stateRail).setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
                 helper.setText(R.id.tvSeriesFlagMeta, "");
                 helper.getView(R.id.tvSeriesFlagMeta).setVisibility(View.GONE);
-                helper.itemView.setNextFocusUpId(R.id.mGridViewFlag);
+                helper.itemView.setNextFocusUpId(R.id.tvPlay);
                 if (helper.getLayoutPosition() == getData().size() - 1) {
-                    helper.itemView.setId(View.generateViewId());
-                    helper.itemView.setNextFocusRightId(helper.itemView.getId());
-                }else {
+                    helper.itemView.setNextFocusRightId(R.id.mSeriesSortTv);
+                } else {
                     helper.itemView.setNextFocusRightId(View.NO_ID);
                 }
             }
@@ -620,7 +619,7 @@ public class DetailActivity extends BaseActivity {
                     // 点击未选中的集：仅切换选中并留在详情页（小窗预览换集播），不进全屏；
                     // 再次点击当前已选中的集（reload=false：同集同线路且预览正在播这集）：进全屏。
                     // 原逻辑是点任意集直接 enterFullPreview()，用户无法在详情页对比切换集。
-                    if (showPreview && !fullWindows && !reload && previewVodInfo != null && TextUtils.equals(vodInfo.playFlag, previewVodInfo.playFlag) && playFragment.getPlayer().isPlaying()) enterFullPreview();
+                    if (showPreview && !fullWindows && !reload && previewVodInfo != null && TextUtils.equals(vodInfo.playFlag, previewVodInfo.playFlag) && playFragment != null && playFragment.getPlayer() != null && playFragment.getPlayer().isPlaying()) enterFullPreview();
                     if (!showPreview || reload) {
                         jumpToPlay();
                         firstReverse=false;
@@ -771,25 +770,13 @@ public class DetailActivity extends BaseActivity {
         for (int j = 0; j < list.size(); j++) {
             VodInfo.VodSeries episode = list.get(j);
             episode.watched = j < vodInfo.playIndex;
-            if(episode.selected){
+            if (episode.selected) {
                 canSelect = false;
-                break;
             }
         }
-        if(canSelect) list.get(vodInfo.playIndex).selected = true;
+        if (canSelect) list.get(vodInfo.playIndex).selected = true;
 
-        int listSize = list.size();
-        boolean isSingleMovie = false;
-        if (listSize == 1) {
-            String epName = list.get(0).name == null ? "" : list.get(0).name.trim();
-            isSingleMovie = epName.isEmpty()
-                    || epName.equals("1")
-                    || epName.contains("正片")
-                    || epName.equalsIgnoreCase("HD")
-                    || epName.equalsIgnoreCase("BD")
-                    || epName.contains("超清")
-                    || epName.contains("全集");
-        }
+        boolean isSingleMovie = isSingleMovieSeries(list);
         seriesAdapter.setNewData(list);
         mGridView.setVisibility(isSingleMovie ? View.GONE : View.VISIBLE);
 
@@ -803,6 +790,20 @@ public class DetailActivity extends BaseActivity {
                 }
             }, 100);
         }
+    }
+
+    private static boolean isSingleMovieSeries(List<VodInfo.VodSeries> list) {
+        if (list == null || list.size() != 1) {
+            return false;
+        }
+        String epName = list.get(0).name == null ? "" : list.get(0).name.trim();
+        return epName.isEmpty()
+                || epName.equals("1")
+                || epName.contains("正片")
+                || epName.equalsIgnoreCase("HD")
+                || epName.equalsIgnoreCase("BD")
+                || epName.contains("超清")
+                || epName.contains("全集");
     }
 
     @SuppressLint("NotifyDataSetChanged")
@@ -1069,11 +1070,22 @@ public class DetailActivity extends BaseActivity {
                                     targetVodInfo.playFlag = vodInfoRecord.playFlag;
                                     targetVodInfo.playerCfg = vodInfoRecord.playerCfg;
                                     targetVodInfo.reverseSort = vodInfoRecord.reverseSort;
+                                    targetVodInfo.playPosition = vodInfoRecord.playPosition;
+                                    targetVodInfo.playDuration = vodInfoRecord.playDuration;
                                 } else {
                                     targetVodInfo.playIndex = 0;
                                     targetVodInfo.playFlag = null;
                                     targetVodInfo.playerCfg = "";
                                     targetVodInfo.reverseSort = false;
+                                    targetVodInfo.playPosition = 0L;
+                                    targetVodInfo.playDuration = 0L;
+                                }
+                                if (seriesAdapter != null) {
+                                    int pct = 0;
+                                    if (vodInfoRecord != null && vodInfoRecord.playDuration > 0 && vodInfoRecord.playPosition > 0) {
+                                        pct = (int) Math.min(100L, Math.max(1L, (vodInfoRecord.playPosition * 100L) / vodInfoRecord.playDuration));
+                                    }
+                                    seriesAdapter.setCurrentEpisodeProgressPercent(pct);
                                 }
                                 if (vodInfoRecord != null) {
                                     String resumeLabel = TextUtils.isEmpty(vodInfoRecord.playNote)
@@ -1303,6 +1315,9 @@ public class DetailActivity extends BaseActivity {
             }
             refreshList();
             if (showPreview && previewVodInfo != null) {
+                if (playFragment != null) {
+                    playFragment.pauseForHidden();
+                }
                 llPlayerFragmentContainer.setVisibility(View.INVISIBLE);
                 llPlayerFragmentContainerBlock.setVisibility(View.GONE);
                 if (thumbContainer != null) thumbContainer.setVisibility(View.VISIBLE);
@@ -1551,7 +1566,6 @@ public class DetailActivity extends BaseActivity {
         initCheckedSourcesForSearch();
         if (hadQuickStart)
             return;
-        hadQuickStart = true;
         quickSearchToken = java.util.UUID.randomUUID().toString();
         OkGo.getInstance().cancelTag("quick_search");
         quickSearchWord.clear();
@@ -1560,6 +1574,7 @@ public class DetailActivity extends BaseActivity {
             ToastUtil.info(mContext, "暂无片名，无法快速搜索");
             return;
         }
+        hadQuickStart = true;
         quickSearchData.clear();
         quickSearchWord.addAll(SearchHelper.splitWords(searchTitle));
         // 分词
@@ -1967,17 +1982,19 @@ public class DetailActivity extends BaseActivity {
             }
             focused = (View) focused.getParent();
         }
-        // Horizontal single-row episode rail: UP always moves to sort/group/quality/flag row.
-        if (mSeriesGroupView != null && mSeriesGroupView.getVisibility() == View.VISIBLE) {
-            return mSeriesGroupView.requestFocus();
+        // Horizontal single-row episode rail: UP always moves to quality/group/sort/flag row.
+        if (mGridViewQuality != null && mGridViewQuality.getVisibility() == View.VISIBLE && mGridViewQuality.requestFocus()) {
+            return true;
         }
-        if (tvSeriesSort != null && tvSeriesSort.getVisibility() == View.VISIBLE && tvSeriesSort.isFocusable()) {
-            return tvSeriesSort.requestFocus();
+        if (tvSeriesGroup != null && tvSeriesGroup.getVisibility() == View.VISIBLE
+                && mSeriesGroupView != null && mSeriesGroupView.getVisibility() == View.VISIBLE
+                && !seriesGroupOptions.isEmpty() && mSeriesGroupView.requestFocus()) {
+            return true;
         }
-        TvRecyclerView target = mGridViewQuality != null
-                && mGridViewQuality.getVisibility() == View.VISIBLE
-                ? mGridViewQuality : mGridViewFlag;
-        return target != null && target.getVisibility() == View.VISIBLE && target.requestFocus();
+        if (tvSeriesSort != null && tvSeriesSort.getVisibility() == View.VISIBLE && tvSeriesSort.isFocusable() && tvSeriesSort.requestFocus()) {
+            return true;
+        }
+        return mGridViewFlag != null && mGridViewFlag.getVisibility() == View.VISIBLE && mGridViewFlag.requestFocus();
     }
 
     @Override
@@ -2063,12 +2080,14 @@ public class DetailActivity extends BaseActivity {
         if (fullWindows) {
             mGridView.setVisibility(View.GONE);
             mGridViewFlag.setVisibility(View.GONE);
+            if (mGridViewQuality != null) mGridViewQuality.setVisibility(View.GONE);
             tvSeriesGroup.setVisibility(View.GONE);
         } else {
             List<VodInfo.VodSeries> list = vodInfo == null || vodInfo.seriesMap == null || TextUtils.isEmpty(vodInfo.playFlag) ? null : vodInfo.seriesMap.get(vodInfo.playFlag);
-            boolean singleMovie = list != null && list.size() == 1;
+            boolean singleMovie = isSingleMovieSeries(list);
             mGridView.setVisibility(singleMovie ? View.GONE : View.VISIBLE);
             mGridViewFlag.setVisibility(View.VISIBLE);
+            if (mGridViewQuality != null) mGridViewQuality.setVisibility(qualityOptions.isEmpty() ? View.GONE : View.VISIBLE);
             tvSeriesGroup.setVisibility(list != null && list.size() > 1 ? View.VISIBLE : View.GONE);
             seriesFlagAdapter.notifyDataSetChanged();
             if (singleMovie && tvPlay != null) {
@@ -2166,6 +2185,10 @@ public class DetailActivity extends BaseActivity {
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH, quickSearchData));
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD, quickSearchWord));
         if (pauseRunnable != null && pauseRunnable.size() > 0) {
+            if (searchExecutorService != null) {
+                try { searchExecutorService.shutdownNow(); } catch (Throwable ignored) {}
+                searchExecutorService = null;
+            }
             searchExecutorService = Executors.newFixedThreadPool(5);
             for (Runnable runnable : pauseRunnable) {
                 searchExecutorService.execute(runnable);
@@ -2200,7 +2223,7 @@ public class DetailActivity extends BaseActivity {
     }
 
     private void showPreviewFallback() {
-        if (!showPreview) return;
+        if (!showPreview || fullWindows) return;
         // 回退时展示右侧干净的 2:3 竖海报与氛围光晕，避免出现 16:9 纯黑底框
         if (ivPreviewFallback != null) {
             ivPreviewFallback.setVisibility(View.GONE);
@@ -2243,7 +2266,7 @@ public class DetailActivity extends BaseActivity {
                 llPlayerFragmentContainer.setVisibility(View.VISIBLE);
             }
             if (llPlayerFragmentContainerBlock != null) {
-                llPlayerFragmentContainerBlock.setVisibility(View.VISIBLE);
+                llPlayerFragmentContainerBlock.setVisibility(fullWindows ? View.GONE : View.VISIBLE);
             }
         }
         if (tvPreviewHint != null && llPlayerFragmentContainerBlock != null) {

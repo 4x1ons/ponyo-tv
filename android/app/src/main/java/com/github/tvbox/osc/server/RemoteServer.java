@@ -288,7 +288,11 @@ public class RemoteServer extends NanoHTTPD {
                             e.printStackTrace();
                         }
                     } else {
-                        url = URLDecoder.decode(url);
+                        try {
+                            url = URLDecoder.decode(url, "UTF-8");
+                        } catch (Exception badUrl) {
+                            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, NanoHTTPD.MIME_PLAINTEXT, "invalid url encoding");
+                        }
                     }
                     PushReceiver.send(mContext, url);
                     return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "ok");    
@@ -838,10 +842,18 @@ public class RemoteServer extends NanoHTTPD {
 
     public static boolean isLoopbackAddress(String ip) {
         if (ip == null || ip.isEmpty()) return false;
-        return "127.0.0.1".equals(ip)
-                || "::1".equals(ip)
-                || "0:0:0:0:0:0:0:1".equals(ip)
-                || "localhost".equalsIgnoreCase(ip);
+        String normalized = ip.trim().toLowerCase(Locale.US);
+        if (normalized.startsWith("::ffff:")) {
+            normalized = normalized.substring(7);
+        }
+        int zoneIdx = normalized.indexOf('%');
+        if (zoneIdx > 0) {
+            normalized = normalized.substring(0, zoneIdx);
+        }
+        return "127.0.0.1".equals(normalized)
+                || "::1".equals(normalized)
+                || "0:0:0:0:0:0:0:1".equals(normalized)
+                || "localhost".equals(normalized);
     }
 
     /**

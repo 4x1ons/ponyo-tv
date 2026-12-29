@@ -381,7 +381,18 @@ class LiveRegistry:
                 (channel, url),
             ).fetchone()
             if row is None:
-                return "unknown"
+                skip_until = _iso(now + timedelta(days=dead_skip_days))
+                con.execute(
+                    """
+                    INSERT INTO live_stream_routes
+                    (channel, url, source_key, status, consec_fail, skip_until, updated_at)
+                    VALUES (?, ?, ?, 'dead', 1, ?, ?)
+                    ON CONFLICT(channel, url) DO NOTHING
+                    """,
+                    (channel, url, source_key or "", skip_until, _iso(now)),
+                )
+                con.commit()
+                return "dead"
             if row["status"] == "banned":
                 return "banned"
             fails = int(row["consec_fail"]) + 1

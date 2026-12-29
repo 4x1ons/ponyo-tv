@@ -213,7 +213,8 @@ def test_parser(item: tuple[str, dict], vips: list[tuple[str, str]]) -> dict:
     statuses = []
     valid = 0
     for _flag, vip in vips:
-        st, body, final = fetch(url + vip, timeout=12)
+        vip_q = urllib.parse.quote(vip, safe="") if ("&" in vip or "#" in vip) else vip
+        st, body, final = fetch(url + vip_q, timeout=12)
         t0_status = st
         # 有效性：200 且返回体不是空/错误页
         is_ok = st == 200 and len(body) > 800 and not re.search(r"404|Not Found|解析失败|接口失效|参数错误", body)
@@ -223,7 +224,7 @@ def test_parser(item: tuple[str, dict], vips: list[tuple[str, str]]) -> dict:
         best = 999.0
         for _ in range(2):
             t1 = time.time()
-            st2, _, _ = fetch(url + vip, timeout=12)
+            st2, _, _ = fetch(url + vip_q, timeout=12)
             dt = time.time() - t1
             if st2 == 200 and dt < best:
                 best = dt

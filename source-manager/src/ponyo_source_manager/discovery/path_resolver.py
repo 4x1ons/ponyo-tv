@@ -170,7 +170,10 @@ def collect_dependency_assets(
     seen: set[tuple[str, str, str]] = set()
     for base_field, value, inherited in values:
         for field, original in _iter_dependency_strings(value, base_field):
-            asset_type = _asset_type(original)
+            if base_field in ("config.spider", "config.jar", "site.jar"):
+                asset_type = "jar" if original and original.strip() else None
+            else:
+                asset_type = _asset_type(original)
             if not asset_type:
                 continue
             clean_value = _strip_md5_marker(original)
