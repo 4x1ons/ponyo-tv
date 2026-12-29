@@ -60,6 +60,10 @@ jobs:
       - name: Run Android unit tests and assemble debug APK
         working-directory: android
         run: |
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
           chmod +x gradlew
           ./gradlew :app:testJavaDebugUnitTest :app:assembleJavaDebug --no-daemon
 

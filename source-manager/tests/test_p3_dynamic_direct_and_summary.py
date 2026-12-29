@@ -82,7 +82,7 @@ def test_build_health_summary_reports_funnel_and_adapters(tmp_path):
 
     summary = build_health_summary(db)
     assert summary["total_raw_sources"] == 2
-    assert summary["funnel"] == {"latest_scored": 2, "hard_pass": 1, "candidate_hard_pass": 0, "allow": 1}
+    assert summary["funnel"] == {"latest_scored": 2, "hard_pass": 1, "candidate_hard_pass": 0, "candidate_hard_pass_new_hosts": 0, "allow": 1}
     assert summary["media_quality"]["distinct_fhd_plus"] == 2
     assert summary["media_quality"]["distinct_uhd"] == 1
     assert summary["ad_suspected_playback_rows"] == 1
