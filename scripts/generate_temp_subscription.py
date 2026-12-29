@@ -905,11 +905,35 @@ PLACEHOLDER_SITE_NAMES = (
 )
 
 
+def _load_auto_blocked_keys(sm_root: Path, max_age_days: int = 7) -> set[str]:
+    """加载定时 type=3 审计生成的自动黑名单（过期或损坏则忽略，保护已救活的 4K 源）。"""
+    path = sm_root / "data" / "type3-auto-block.json"
+    if not path.is_file():
+        return set()
+    try:
+        from datetime import datetime, timezone
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        gen_at = str(payload.get("generated_at") or "").replace("Z", "+00:00")
+        if gen_at:
+            dt = datetime.fromisoformat(gen_at)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            if (datetime.now(timezone.utc) - dt).total_seconds() > max_age_days * 86400:
+                return set()
+        raw_keys = payload.get("blocked_keys") or []
+        protected = {"快映", "虎斑", "指南"}
+        return {str(k).strip() for k in raw_keys if str(k).strip() and str(k).strip() not in protected}
+    except Exception:
+        return set()
+
+
 def _sanitize_and_filter_sites(
     sites: list[dict[str, Any]],
     spider_classes: set[str],
+    extra_blocked_keys: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[str], list[str]]:
     """救活可走主 spider.jar 的 4K 网盘源，并过滤已知无分类/不兼容/占位源。"""
+    blocked_keys = BLOCKED_KEYS | (extra_blocked_keys or set())
     kept: list[dict[str, Any]] = []
     rescued_notes: list[str] = []
     dropped_notes: list[str] = []
@@ -925,7 +949,7 @@ def _sanitize_and_filter_sites(
         site_type = s.get("type")
         label = name or key or api
 
-        if key in BLOCKED_KEYS or _is_blocked_api(api):
+        if key in blocked_keys or _is_blocked_api(api):
             dropped_notes.append(f"{label}(blocked)")
             continue
         if any(name == p or name.startswith(p) for p in PLACEHOLDER_SITE_NAMES):
@@ -1146,7 +1170,12 @@ def main() -> None:
     sm_root = Path(os.environ.get("PONYO_ROOT", str(Path(__file__).resolve().parent.parent)))
     spider_classes = _load_spider_jar_classes(sm_root)
     drpys_dir = sm_root / "drpys" / "js"
-    vod_sites, _rescued_vod, _sanitized_dropped = _sanitize_and_filter_sites(vod_sites, spider_classes)
+    auto_blocked = _load_auto_blocked_keys(sm_root)
+    if auto_blocked:
+        print(f"[type3-auto-block] 加载自动黑名单 {len(auto_blocked)} 个: {sorted(auto_blocked)}")
+    vod_sites, _rescued_vod, _sanitized_dropped = _sanitize_and_filter_sites(
+        vod_sites, spider_classes, extra_blocked_keys=auto_blocked
+    )
     if _rescued_vod:
         print(f"[jar-rescue] 救活 4K/自定义 JAR 源 {len(_rescued_vod)} 个: {_rescued_vod}")
     if _sanitized_dropped:

@@ -135,6 +135,22 @@ def fetch_json(url: str, timeout: float = 12.0):
         return None
 
 
+# 已确认携带广告标签/疑似贴片广告的解析器（禁止收录）
+AD_PARSER_NAMES = {"广告"}
+AD_PARSER_HOSTS = {"yparse.ik9.cc"}
+
+
+def _is_ad_parser(name: str, url: str) -> bool:
+    clean = str(name or "").strip("- ").strip()
+    if clean in AD_PARSER_NAMES:
+        return True
+    try:
+        host = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+    except Exception:
+        host = ""
+    return any(host == h or host.endswith("." + h) for h in AD_PARSER_HOSTS)
+
+
 # ---------- 1. 发现解析器 ----------
 def discover_parsers() -> dict[str, dict]:
     found: dict[str, dict] = {}
@@ -147,11 +163,14 @@ def discover_parsers() -> dict[str, dict]:
                 continue
             url = str(p.get("url", "")).strip()
             typ = p.get("type", 0)
+            name = str(p.get("name", url[:20])).strip("- ")
             if not url or url in ("Demo", "Web") or typ not in (0, 1):
+                continue
+            if _is_ad_parser(name, url):
                 continue
             if url not in found:
                 found[url] = {
-                    "name": str(p.get("name", url[:20])).strip("- "),
+                    "name": name,
                     "type": typ,
                     "url": url,
                     "ext": p.get("ext") or {},

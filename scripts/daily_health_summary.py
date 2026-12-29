@@ -53,6 +53,7 @@ def build_health_summary(db_path: str | Path) -> dict[str, Any]:
             pass
 
         hard_pass_fps = 0
+        candidate_hard_pass = 0
         latest_scored = 0
         try:
             row = con.execute(
@@ -64,6 +65,45 @@ def build_health_summary(db_path: str | Path) -> dict[str, Any]:
             ).fetchone()
             latest_scored = int(row[0] or 0)
             hard_pass_fps = int(row[1] or 0)
+            candidate_hard_pass = int(
+                con.execute(
+                    "SELECT COUNT(*) FROM ("
+                    "  SELECT fingerprint, hard_pass, "
+                    "         ROW_NUMBER() OVER(PARTITION BY fingerprint ORDER BY scored_at DESC) rn "
+                    "  FROM score_snapshot"
+                    ") s JOIN list_state ls ON ls.fingerprint = s.fingerprint "
+                    "WHERE s.rn = 1 AND s.hard_pass = 1 AND ls.state = 'candidate'"
+                ).fetchone()[0] or 0
+            )
+        except sqlite3.OperationalError:
+            pass
+
+        jar_approvals: dict[str, Any] = {"active": 0, "expiring_soon": [], "expired_count": 0}
+        try:
+            from datetime import timedelta
+            now_dt = datetime.now(timezone.utc)
+            warn_dt = now_dt + timedelta(days=14)
+            for sha, status, exp_raw in con.execute(
+                "SELECT content_sha256, status, expires_at FROM dependency_asset_approval "
+                "WHERE asset_type = 'jar'"
+            ).fetchall():
+                if status != "approved" or not exp_raw:
+                    continue
+                try:
+                    exp_dt = datetime.fromisoformat(str(exp_raw).replace("Z", "+00:00"))
+                    if exp_dt.tzinfo is None:
+                        exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                except ValueError:
+                    continue
+                if exp_dt <= now_dt:
+                    jar_approvals["expired_count"] += 1
+                else:
+                    jar_approvals["active"] += 1
+                    if exp_dt <= warn_dt:
+                        jar_approvals["expiring_soon"].append({
+                            "sha256": str(sha),
+                            "expires_at": str(exp_raw),
+                        })
         except sqlite3.OperationalError:
             pass
 
@@ -96,8 +136,10 @@ def build_health_summary(db_path: str | Path) -> dict[str, Any]:
             "funnel": {
                 "latest_scored": latest_scored,
                 "hard_pass": hard_pass_fps,
+                "candidate_hard_pass": candidate_hard_pass,
                 "allow": int(list_states.get("allow", 0)),
             },
+            "jar_approvals": jar_approvals,
             "media_quality": {
                 "tiers": media_tiers,
                 "distinct_hd_plus": int(hd_fps),
@@ -129,6 +171,10 @@ def check_health_alerts(
     hard_pass_count = int(funnel.get("hard_pass", 0))
     if min_hard_pass > 0 and hard_pass_count < min_hard_pass:
         issues.append(f"hard_pass 源数量过低: {hard_pass_count} < {min_hard_pass}")
+    expiring_jars = (summary.get("jar_approvals") or {}).get("expiring_soon") or []
+    if expiring_jars:
+        shas = ", ".join(str(j.get("sha256", ""))[:12] for j in expiring_jars[:5])
+        issues.append(f"JAR 审批即将在14天内过期 ({len(expiring_jars)} 个): {shas}")
     try:
         usage = shutil.disk_usage(str(disk_path))
         if usage.total > 0:
