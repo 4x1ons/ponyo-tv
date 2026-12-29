@@ -81,10 +81,15 @@ def test_drpy_runner_rule_url_and_drpy2_failure_signatures():
 
 def test_live_registry_resets_zero_yield_and_traditional_aliases(tmp_path: Path):
     reg = live_registry.LiveRegistry(tmp_path / "live.db")
-    reg.upsert_source("https://src.example/1.m3u", key="s1", name="s1")
+    reg.upsert_source(
+        canonical_url="https://src.example/1.m3u",
+        url="https://src.example/1.m3u",
+        key="s1",
+        name="s1",
+    )
     for _ in range(5):
         reg.record_yield_result("https://src.example/1.m3u", verified_count=0, max_zero_yield=5)
-    reg.record_fetch_result("https://src.example/1.m3u", healthy=True, target_routes_found=10)
+    reg.record_fetch_result("https://src.example/1.m3u", ok=True, target_routes_found=10)
     con = sqlite3.connect(str(tmp_path / "live.db"))
     row = con.execute(
         "SELECT status, consec_zero_yield FROM live_upstream_sources WHERE key='s1'"
