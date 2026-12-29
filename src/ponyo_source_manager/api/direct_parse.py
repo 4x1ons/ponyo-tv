@@ -548,6 +548,8 @@ async def _try_ranked(
 
 _DIRECT_RESOLVE_CACHE: dict[str, tuple[float, dict | None]] = {}
 _DIRECT_RESOLVE_TTL = 600.0
+_DIRECT_NEG_TTL = 90.0
+_DIRECT_INFLIGHT: dict[str, asyncio.Task] = {}
 _DIRECT_HTTP_CLIENT: httpx.AsyncClient | None = None
 
 
@@ -558,16 +560,63 @@ def _get_direct_http_client() -> httpx.AsyncClient:
     return _DIRECT_HTTP_CLIENT
 
 
+def _store_direct_cache(cache_key: str, value: dict | None, *, ttl: float | None = None) -> None:
+    if len(_DIRECT_RESOLVE_CACHE) > 256:
+        _DIRECT_RESOLVE_CACHE.clear()
+    eff_ttl = (_DIRECT_RESOLVE_TTL if value is not None else _DIRECT_NEG_TTL) if ttl is None else ttl
+    _DIRECT_RESOLVE_CACHE[cache_key] = (time.monotonic() + eff_ttl, value)
+
+
+async def _do_direct_resolve(norm_t, lang_bucket, season, ep_index, cache_key):
+    # trust_env=False: 忽略系统代理环境变量（服务器环境 ALL_PROXY 为畸形 IPv6，会导致 httpx InvalidURL）
+    sources = await asyncio.to_thread(load_dynamic_direct_sources)
+    client = _get_direct_http_client()
+    # ---------- R1：归一化 title 搜索 ----------
+    results = await asyncio.gather(
+        *(search_source(client, s["api"], norm_t) for s in sources)
+    )
+    ranked = _collect_ranked(
+        norm_t, results, min_score=2.0, lang_bucket=lang_bucket, sources=sources
+    )
+    hit = await _try_ranked(
+        client, ranked, ep_index, lang_bucket=lang_bucket, title=norm_t
+    )
+    if hit:
+        _store_direct_cache(cache_key, hit)
+        return hit
+
+    # ---------- R2：系列名兜底（仅带季数的请求） ----------
+    if season:
+        # 剥季数得系列名（比较键层面操作，"小猪佩奇第12季"->"小猪佩奇"）
+        series_key = re.sub(r'第\d+[季部]', '', norm_name_for_cmp(norm_t))
+        if series_key and series_key != norm_name_for_cmp(norm_t):
+            results2 = await asyncio.gather(
+                *(search_source(client, s["api"], series_key) for s in sources)
+            )
+            ranked2 = _collect_ranked(
+                series_key, results2, min_score=1.0, lang_bucket=lang_bucket, sources=sources
+            )
+            if ranked2:
+                # 同系列多季时取"最新季"：按候选名里的季数取最大
+                ranked2.sort(key=lambda vs: _season_of_name(vs[0].get("vod_name") or ""), reverse=True)
+                hit = await _try_ranked(
+                    client,
+                    ranked2,
+                    ep_index,
+                    req_season=season,
+                    lang_bucket=lang_bucket,
+                    title=series_key,
+                )
+                if hit:
+                    _store_direct_cache(cache_key, hit)
+                    return hit
+    _store_direct_cache(cache_key, None)
+    return None
+
+
 async def direct_resolve(title, ep_name=None, ep_index=None, lang=None):
     """
-    无损云直连主流程（多轮搜索版，四平台统一）。
-    R1: 归一化 title（剥语言后缀）直接搜 —— 覆盖"同名不同语言后缀"场景
-        （腾讯"[普通话版]" / 爱奇艺" 英文版"）
-    R2: R1 无有效候选且请求带季数时，剥季数按系列名搜 ——
-        覆盖"腾讯第12季 vs 采集站第九季"的季数错位场景（含优酷/芒果中文数字季），
-        命中后取该系列最新季，jxFrom 标注"~近似季"供 UI 提示
-    lang: App 端 &lang= 显式参数（可选），与 title 自动提取的语言取并集，显式优先。
-    返回 {"url": m3u8, "parse": 0, "jxFrom": "direct:<源名>"} 或 None（miss）。
+    无损云直连主流程（多轮搜索 + 负缓存 + singleflight 并发合并）。
     """
     if not title:
         return None
@@ -587,51 +636,14 @@ async def direct_resolve(title, ep_name=None, ep_index=None, lang=None):
     if hit is not None and hit[0] > now_m:
         return hit[1]
 
-    # trust_env=False: 忽略系统代理环境变量（服务器环境 ALL_PROXY 为畸形 IPv6，会导致 httpx InvalidURL）
-    sources = await asyncio.to_thread(load_dynamic_direct_sources)
-    client = _get_direct_http_client()
-    if True:
-        # ---------- R1：归一化 title 搜索 ----------
-        results = await asyncio.gather(
-            *(search_source(client, s["api"], norm_t) for s in sources)
-        )
-        ranked = _collect_ranked(
-            norm_t, results, min_score=2.0, lang_bucket=lang_bucket, sources=sources
-        )
-        hit = await _try_ranked(
-            client, ranked, ep_index, lang_bucket=lang_bucket, title=norm_t
-        )
-        if hit:
-            if len(_DIRECT_RESOLVE_CACHE) > 256:
-                _DIRECT_RESOLVE_CACHE.clear()
-            _DIRECT_RESOLVE_CACHE[cache_key] = (now_m + _DIRECT_RESOLVE_TTL, hit)
-            return hit
+    inflight = _DIRECT_INFLIGHT.get(cache_key)
+    if inflight is not None:
+        return await asyncio.shield(inflight)
 
-        # ---------- R2：系列名兜底（仅带季数的请求） ----------
-        if season:
-            # 剥季数得系列名（比较键层面操作，"小猪佩奇第12季"->"小猪佩奇"）
-            series_key = re.sub(r'第\d+[季部]', '', norm_name_for_cmp(norm_t))
-            if series_key and series_key != norm_name_for_cmp(norm_t):
-                results2 = await asyncio.gather(
-                    *(search_source(client, s["api"], series_key) for s in sources)
-                )
-                ranked2 = _collect_ranked(
-                    series_key, results2, min_score=1.0, lang_bucket=lang_bucket, sources=sources
-                )
-                if ranked2:
-                    # 同系列多季时取"最新季"：按候选名里的季数取最大
-                    ranked2.sort(key=lambda vs: _season_of_name(vs[0].get("vod_name") or ""), reverse=True)
-                    hit = await _try_ranked(
-                        client,
-                        ranked2,
-                        ep_index,
-                        req_season=season,
-                        lang_bucket=lang_bucket,
-                        title=series_key,
-                    )
-                    if hit:
-                        if len(_DIRECT_RESOLVE_CACHE) > 256:
-                            _DIRECT_RESOLVE_CACHE.clear()
-                        _DIRECT_RESOLVE_CACHE[cache_key] = (now_m + _DIRECT_RESOLVE_TTL, hit)
-                        return hit
-    return None
+    task = asyncio.create_task(_do_direct_resolve(norm_t, lang_bucket, season, ep_index, cache_key))
+    _DIRECT_INFLIGHT[cache_key] = task
+    try:
+        return await task
+    finally:
+        if _DIRECT_INFLIGHT.get(cache_key) is task:
+            _DIRECT_INFLIGHT.pop(cache_key, None)

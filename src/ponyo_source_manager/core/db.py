@@ -118,10 +118,17 @@ def prune_old_history(
         deleted[table] = total
 
     if _table_exists(con, "score_snapshot"):
+        has_list_state_ss = _table_exists(con, "list_state")
+        deny_ss_clause = (
+            " OR EXISTS (SELECT 1 FROM list_state ls "
+            "   WHERE ls.fingerprint = score_snapshot.fingerprint AND ls.state = 'deny')"
+            if has_list_state_ss
+            else ""
+        )
         where_sql = (
-            "scored_at < ? AND id NOT IN ("
-            "  SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint"
-            ")"
+            "scored_at < ? AND ("
+            "  id NOT IN (SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint)"
+            f"{deny_ss_clause})"
         )
         if dry_run:
             cnt = con.execute(
@@ -305,7 +312,6 @@ HOT_INDEX_STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS idx_conn_probe_at ON conn_probe(probed_at)",
     "CREATE INDEX IF NOT EXISTS idx_raw_source_site_key ON raw_source(site_key)",
     "CREATE INDEX IF NOT EXISTS idx_raw_source_type_api ON raw_source(type, api)",
-    "CREATE INDEX IF NOT EXISTS idx_score_snapshot_fp_id ON score_snapshot(fingerprint, id)",
     "CREATE INDEX IF NOT EXISTS idx_score_snapshot_at ON score_snapshot(scored_at)",
     "CREATE INDEX IF NOT EXISTS idx_drpy_test_fp_ver_at ON drpy_test_result(fingerprint, adapter_version, tested_at)",
     "CREATE INDEX IF NOT EXISTS idx_maccms_probe_at_id ON maccms_probe_result(probed_at, id)",
@@ -316,9 +322,18 @@ HOT_INDEX_STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS idx_security_finding_at ON security_finding(scanned_at)",
 )
 
+REDUNDANT_INDEXES = (
+    "idx_score_snapshot_fp_id",
+)
+
 
 def ensure_hot_indexes(con: sqlite3.Connection) -> list[str]:
-    """Idempotently create missing hot-path indexes on existing tables."""
+    """Idempotently drop redundant indexes and create missing hot-path indexes on existing tables."""
+    for old_idx in REDUNDANT_INDEXES:
+        try:
+            con.execute(f"DROP INDEX IF EXISTS {old_idx}")
+        except sqlite3.OperationalError:
+            continue
     existing_tables = {
         r[0]
         for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()

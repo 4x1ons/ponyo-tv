@@ -744,9 +744,9 @@ def generate_crontab(db_path: str, python: str = None) -> str:
         f"15 10 * * * cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} scripts/sync_spider_jar.py --update-subscription --subscription {PONYO_ROOT}/subscription/ponyo.json >> {LOG_DIR}/spider-jar-sync.log 2>&1",
         f"20 10 * * * cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} -u scripts/audit_type3_sources.py >> {LOG_DIR}/type3-audit.log 2>&1",
         f"30 10 * * * cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} CHILDREN_API_URL=https://api.ponyo.fun {python_exe} scripts/daily_publish.py --push >> /var/log/ponyo-sub-publish.log 2>&1",
-        "# 6. Weekly Sunday DB prune & VACUUM (03:30 CST)",
-        f"30 3 * * 0 cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} -m ponyo_source_manager.core.db --db {db_path} --prune --retention-days 14 --vacuum >> {LOG_DIR}/maintenance.log 2>&1",
-        "# 6. 解析器测速刷新（每周三/周日 05:30 CST）",
+        "# 6. Weekly Sunday DB prune & VACUUM (05:00 CST, staggered off 03:30 live discovery)",
+        f"0 5 * * 0 find {PONYO_ROOT}/reports -type f -mtime +7 -delete && docker builder prune -f --filter until=168h >/dev/null 2>&1 && cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} -m ponyo_source_manager.core.db --db {db_path} --prune --retention-days 14 --vacuum >> {LOG_DIR}/maintenance.log 2>&1",
+        "# 7. 解析器测速刷新（每周三/周日 05:30 CST）",
         f"30 5 * * 0,3 cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} -u scripts/refresh_parsers.py >> {LOG_DIR}/refresh-parsers.log 2>&1",
         "# END PONYO MANAGED",
     ]

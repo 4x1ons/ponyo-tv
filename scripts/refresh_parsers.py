@@ -245,6 +245,49 @@ def test_parser(item: tuple[str, dict], vips: list[tuple[str, str]]) -> dict:
     }
 
 
+_BAD_MEDIA_RE = re.compile(r"404|not found|error|m1907\.top/.*?/video\.mp4", re.I)
+
+
+def _is_real_media_url(url: str, *, timeout: float = 6.0) -> bool:
+    """Validate an intercepted media URL (reject preview-short HLS and decoy non-HLS)."""
+    u = str(url or "").strip()
+    if not u.startswith(("http://", "https://")) or _BAD_MEDIA_RE.search(u):
+        return False
+    path = u.lower().split("?", 1)[0]
+    if path.endswith((".m3u8", ".m3u")) or ".m3u8" in u.lower():
+        try:
+            from ponyo_source_manager.probes.playback import inspect_hls_duration
+            res = inspect_hls_duration(u, timeout=timeout)
+            if isinstance(res, dict) and res.get("verdict") == "short":
+                return False
+            return True
+        except Exception:
+            return True
+    try:
+        from ponyo_source_manager.core import net as _net
+        safe_url = _net.check_public_url(u, timeout=timeout)
+        req = urllib.request.Request(
+            safe_url, headers={"User-Agent": "Mozilla/5.0", "Range": "bytes=0-2047"}
+        )
+        with _net._ssrf_opener.open(req, timeout=timeout) as r:
+            if int(getattr(r, "status", 200)) not in (200, 206):
+                return False
+            ctype = str(r.headers.get("Content-Type") or "").lower()
+            if ctype.startswith(("text/", "application/json", "application/xml")):
+                return False
+            crange = str(r.headers.get("Content-Range") or "")
+            m = re.search(r"/(\d+)\s*$", crange)
+            total = int(m.group(1)) if m else None
+            if total is None:
+                clen = str(r.headers.get("Content-Length") or "")
+                total = int(clen) if clen.isdigit() else None
+            if total is not None and total < 65536:
+                return False
+            return True
+    except Exception:
+        return False
+
+
 def pw_m3u8_test(parsers: list[dict], vips: list[str]) -> dict[str, list[str]] | None:
     """用无头 Chromium 真实跑解析器 JS，返回 {平台flag: [能出流的解析器url]}。
 
@@ -302,7 +345,16 @@ def pw_m3u8_test(parsers: list[dict], vips: list[str]) -> dict[str, list[str]] |
                             except Exception:
                                 pass
                         if found:
-                            working.setdefault(flag, []).append(p["url"])
+                            # Prefer m3u8 URLs first, validate duration/real media to drop preview shorts & decoys
+                            ordered = sorted(
+                                dict.fromkeys(found),
+                                key=lambda x: (0 if ".m3u8" in x.lower() else 1),
+                            )
+                            for cand in ordered[:4]:
+                                ok = await asyncio.to_thread(_is_real_media_url, cand)
+                                if ok:
+                                    working.setdefault(flag, []).append(p["url"])
+                                    break
             await asyncio.gather(*[probe(p) for p in parsers])
             await browser.close()
         return working
