@@ -725,6 +725,29 @@ def resolve_approved_jar(
     return target if target.is_file() else None
 
 
+@app.get("/assets/tv-logos/{filename}")
+async def serve_tv_logo(filename: str):
+    """Serve self-hosted verified PNG TV channel logos."""
+    if not filename or ".." in filename or "/" in filename or "\\" in filename or "\x00" in filename:
+        raise HTTPException(status_code=400, detail="invalid filename")
+    if not filename.lower().endswith(".png"):
+        raise HTTPException(status_code=404, detail="logo not found")
+    base = (SUB_DIR / "assets" / "tv-logos").resolve()
+    target = (base / filename).resolve()
+    if not target.is_relative_to(base) or not target.is_file():
+        raise HTTPException(status_code=404, detail="logo not found")
+    return FileResponse(
+        target,
+        media_type="image/png",
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "CDN-Cache-Control": "public, max-age=86400",
+            "Cloudflare-CDN-Cache-Control": "public, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @app.get("/assets/jar/spider.jar")
 async def self_hosted_spider_jar():
     """Serve the verified self-hosted spider.jar without altering SHA256 approval rules."""
