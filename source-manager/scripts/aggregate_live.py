@@ -1053,7 +1053,7 @@ def _publish_m3u_to_cdn(serve_path: Path) -> None:
             check=True, timeout=30,
         )
         subprocess.run(["git", "-C", str(publish_repo), "push", "origin", "main"], check=True, timeout=120)
-        purge_url = "https://purge.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/aggregated-live.m3u"
+        purge_url = "https://purge.jsdelivr.net/gh/4x1ons/ponyo-tv@main/subscription/aggregated-live.m3u"
         with urllib.request.urlopen(purge_url, timeout=45) as resp:
             print(f"[publish] 已推送 GitHub 并刷新 jsDelivr CDN (HTTP {resp.status})")
     except Exception as exc:

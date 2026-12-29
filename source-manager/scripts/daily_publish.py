@@ -43,8 +43,8 @@ GIT_TARGET = PUBLISH_REPO / "subscription" / "ponyo.json"
 LOG = PUBLISH_REPO / "subscription" / "update-log.txt"
 
 CDN_PURGE_URLS = [
-    "https://purge.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/ponyo.json",
-    "https://purge.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/aggregated-live.m3u",
+    "https://purge.jsdelivr.net/gh/4x1ons/ponyo-tv@main/subscription/ponyo.json",
+    "https://purge.jsdelivr.net/gh/4x1ons/ponyo-tv@main/subscription/aggregated-live.m3u",
 ]
 
 # 点播源数量达到该值即切换正式版（工具源不计入；正式配额 29 点播）
@@ -81,7 +81,7 @@ def ensure_repo() -> None:
             "1",
             "--filter=blob:none",
             "--sparse",
-            "git@github.com:darkings/lat3ncy-tvbox.git",
+            "git@github.com:4x1ons/ponyo-tv.git",
             str(PUBLISH_REPO),
         ]
     )

@@ -14,7 +14,7 @@ def test_version_json_endpoint_returns_manifest_no_store(tmp_path: Path, monkeyp
     manifest = {
         "version_code": 202612251,
         "version_name": "Ponyo-20261225-jx3.0.3",
-        "apk_url": "https://github.com/darkings/lat3ncy-tvbox/releases/latest",
+        "apk_url": "https://github.com/4x1ons/ponyo-tv/releases/latest",
         "sha256": "0" * 64,
         "notes": "test",
         "force": False,

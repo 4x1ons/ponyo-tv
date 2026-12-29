@@ -36,7 +36,7 @@ import okhttp3.Response;
  */
 public final class AppUpdateChecker {
     public static final String PRIMARY_VERSION_URL = "https://api.ponyo.fun/version.json";
-    public static final String BACKUP_VERSION_URL = "https://cdn.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/version.json";
+    public static final String BACKUP_VERSION_URL = "https://cdn.jsdelivr.net/gh/4x1ons/ponyo-tv@main/subscription/version.json";
     private static final String UPDATE_APK_NAME = "ponyo_update.apk";
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());

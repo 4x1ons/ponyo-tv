@@ -2,22 +2,22 @@
     "version_code": 202612294,
     "version_name": "Ponyo-20261229-jx3.2.5",
     "apk_url": "https://api.ponyo.fun/releases/PonyoTV-3.2.5-20261229-java-release.apk",
-    "backup_apk_url": "https://github.com/4x1ons/lat3ncy-tvbox/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java-release.apk",
+    "backup_apk_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java-release.apk",
     "sha256": "1d0df74d843a7298fdadd219367f530a7159c13dbcf8f6a75009969ae1a698da",
     "apk_urls": {
         "arm64-v8a": {
             "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.5-20261229-java64-release.apk",
-            "backup_url": "https://github.com/4x1ons/lat3ncy-tvbox/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java64-release.apk",
+            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java64-release.apk",
             "sha256": "77b26c4fc6d7edcea21a31d8833cceb30e2d876cfd6bdc4eee0249b4f23c1362"
         },
         "armeabi-v7a": {
             "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.5-20261229-java32-release.apk",
-            "backup_url": "https://github.com/4x1ons/lat3ncy-tvbox/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java32-release.apk",
+            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java32-release.apk",
             "sha256": "802b7ad1a7e23fb9261e158f21c3f3389ebc294559d923ae1a99b0ebd59ff8df"
         },
         "universal": {
             "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.5-20261229-java-release.apk",
-            "backup_url": "https://github.com/4x1ons/lat3ncy-tvbox/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java-release.apk",
+            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.5/PonyoTV-3.2.5-20261229-java-release.apk",
             "sha256": "1d0df74d843a7298fdadd219367f530a7159c13dbcf8f6a75009969ae1a698da"
         }
     },

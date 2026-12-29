@@ -201,9 +201,9 @@ public class ApiConfig {
         return new ConfigUrlResult(configUrl, key);
     }
     public static final String PRIMARY_SUBSCRIPTION_URL = "https://api.ponyo.fun/ponyo.json";
-    public static final String BACKUP_SUBSCRIPTION_URL = "https://cdn.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/ponyo.json";
+    public static final String BACKUP_SUBSCRIPTION_URL = "https://cdn.jsdelivr.net/gh/4x1ons/ponyo-tv@main/subscription/ponyo.json";
     public static final String PRIMARY_LIVE_URL = "https://api.ponyo.fun/aggregated-live.m3u";
-    public static final String BACKUP_LIVE_URL = "https://cdn.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/aggregated-live.m3u";
+    public static final String BACKUP_LIVE_URL = "https://cdn.jsdelivr.net/gh/4x1ons/ponyo-tv@main/subscription/aggregated-live.m3u";
     private static final String SELF_HOSTED_MAIN_JAR_URL = "https://api.ponyo.fun/assets/jar/spider.jar";
 
     public static String getFallbackSubscriptionUrl(String requestUrl) {

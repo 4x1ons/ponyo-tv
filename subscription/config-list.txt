@@ -21,4 +21,4 @@
 小虎斑,https://hb.xyyh.online/tvbox/
 老虎,http://tv.laohu.cool/tvbox.json
 无易4K,https://ym.wya6.cn/
-Ponyo 正式,https://cdn.jsdelivr.net/gh/darkings/lat3ncy-tvbox@main/subscription/ponyo.json
+Ponyo 正式,https://cdn.jsdelivr.net/gh/4x1ons/ponyo-tv@main/subscription/ponyo.json

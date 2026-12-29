@@ -85,12 +85,12 @@ jobs:
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
           chmod +x gradlew
-          ./gradlew :app:assembleJavaRelease -PsplitAbi=true --no-daemon
-          sha256sum app/build/outputs/apk/java/release/*.apk > app/build/outputs/apk/java/release/SHA256SUMS.txt
+          ./gradlew :app:assembleJava64Release :app:assembleJava32Release :app:assembleJavaRelease --no-daemon
+          sha256sum app/build/outputs/apk/*/release/*.apk > app/build/outputs/apk/SHA256SUMS.txt
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ponyo-tv-release-apk
           path: |
-            android/app/build/outputs/apk/java/release/*.apk
-            android/app/build/outputs/apk/java/release/SHA256SUMS.txt
+            android/app/build/outputs/apk/*/release/*.apk
+            android/app/build/outputs/apk/SHA256SUMS.txt
