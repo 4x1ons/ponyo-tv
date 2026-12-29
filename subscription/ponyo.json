@@ -668,6 +668,7 @@
       "categories": [
         "电影",
         "动漫",
+        "综艺",
         "电视剧",
         "短剧",
         "纪录片"
@@ -850,22 +851,6 @@
       "name": "飞马",
       "type": 1,
       "searchable": 1
-    },
-    {
-      "key": "csp_xBPQ_素白",
-      "name": "素白-BPQ",
-      "type": 3,
-      "api": "csp_XBPQ",
-      "playerType": "1",
-      "jar": "https://ghproxy.net/https://raw.githubusercontent.com/Dong-learn9/TVBox-zyjk/main/JAR/XBPQ.jar;md5;bb155c3f0133bbce4756ad52003f5968",
-      "ext": "https://ghproxy.net/https://raw.githubusercontent.com/Dong-learn9/TVBox-zyjk/main/xBPQ/素白白.json",
-      "categories": [
-        "电影",
-        "电视剧",
-        "综艺",
-        "动漫"
-      ],
-      "category_provenance": "default_drpy"
     },
     {
       "key": "csp_XBPQ_天堂",
@@ -1299,23 +1284,6 @@
       "category_provenance": "default_drpy"
     },
     {
-      "key": "csp_Ikanbot",
-      "name": "分享机器",
-      "type": 3,
-      "api": "csp_Ikanbot",
-      "changeable": 1,
-      "playerType": 2,
-      "jar": "https://gh-proxy.com/https://raw.githubusercontent.com/maoystv/TV/refs/heads/master/jar/Xiang.txt",
-      "ext": "https://v.aikanbot.com",
-      "categories": [
-        "电影",
-        "电视剧",
-        "综艺",
-        "动漫"
-      ],
-      "category_provenance": "default_drpy"
-    },
-    {
       "key": "肥猫的",
       "name": "金牌-影视",
       "type": 3,
@@ -1514,64 +1482,11 @@
       "category_provenance": "default_drpy"
     },
     {
-      "key": "gao_盘友圈",
-      "name": "【高天】网盘 | 盘友圈",
-      "type": 3,
-      "api": "csp_Panyq",
-      "timeout": 60,
-      "ext": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/lib/token.json",
-      "jar": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/jar/pg.jar;md5;dffec63fb83a2b31b8606bd4bf6bead9",
-      "categories": [
-        "电影",
-        "电视剧",
-        "综艺",
-        "动漫"
-      ],
-      "category_provenance": "default_drpy"
-    },
-    {
-      "key": "gao_盤搜索",
-      "name": "【高天】阿里 | 盤搜索[jar]",
-      "type": 3,
-      "api": "csp_PanSearch",
-      "searchable": 1,
-      "changeable": 0,
-      "ext": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/lib/token.json",
-      "timeout": 30,
-      "jar": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/jar/pg.jar;md5;dffec63fb83a2b31b8606bd4bf6bead9",
-      "categories": [
-        "电影",
-        "电视剧",
-        "综艺",
-        "动漫"
-      ],
-      "category_provenance": "default_drpy"
-    },
-    {
-      "key": "gao_Funletu",
-      "name": "【高天】夸克 | 趣盘搜[jar]",
-      "type": 3,
-      "api": "csp_Funletu",
-      "quickSearch": 1,
-      "changeable": 1,
-      "filterable": 1,
-      "timeout": 30,
-      "ext": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/lib/token.json",
-      "jar": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/jar/pg.jar;md5;dffec63fb83a2b31b8606bd4bf6bead9",
-      "categories": [
-        "电影",
-        "电视剧",
-        "综艺",
-        "动漫"
-      ],
-      "category_provenance": "default_drpy"
-    },
-    {
-      "key": "gao_drpy_js_B站影视",
-      "name": "【高天】影视 | B站",
+      "key": "gao_drpy_js_落攻阁影视",
+      "name": "【高天】影视 | 落攻阁",
       "type": 3,
       "api": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/lib/drpy2.min.js",
-      "ext": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/js/B站影视.js",
+      "ext": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/js/落攻阁影视.js",
       "jar": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/jar/pg.jar;md5;dffec63fb83a2b31b8606bd4bf6bead9"
     }
   ],
@@ -1617,17 +1532,6 @@
       },
       "platforms": [
         "qiyi"
-      ]
-    },
-    {
-      "name": "广告",
-      "type": 0,
-      "url": "https://yparse.ik9.cc/index.php?url=",
-      "platforms": [
-        "qq",
-        "mgtv",
-        "qiyi",
-        "youku"
       ]
     },
     {
