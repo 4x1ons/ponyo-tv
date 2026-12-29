@@ -304,7 +304,7 @@ def _is_pure_adult_categories(
             return True
         if any(t.lower() in low for t in deny_tokens):
             hits += 1
-    return hits >= 2 or (hits / len(raw_names)) >= threshold
+    return (hits / len(raw_names)) >= threshold
 
 
 def _is_sub_name(name: str, tx: dict[str, Any]) -> bool:
@@ -542,7 +542,7 @@ SITE_GROUPS: list[list[str]] = [
     ["api.ukuapi88.com", "api.ukuapi.com", "ukuapi.com"],
     ["api.1080zyku.com", "1080zyku.com"],
     ["caiji.maotaizy.cc", "maotaizy.cc"],
-    ["api.wujinapi.me", "wujinapi.com"],
+    ["api.wujinapi.cc", "wujinapi.cc", "api.wujinapi.me", "wujinapi.me", "wujinapi.com"],
     ["feisuzyapi.com"],
     ["haiwaikan.com"],
     ["caiji.kuaichezy.org", "kuaichezy.org", "caiji.kczyapi.com", "kczyapi.com"],
