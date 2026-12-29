@@ -85,7 +85,8 @@
             android:paddingRight="@dimen/vs_18"
             android:text="管理"
             android:textColor="@color/cinema_secondary_btn_text"
-            android:textSize="@dimen/ts_14" />
+            android:textSize="@dimen/ts_14"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvDeleteSelected"
@@ -120,7 +121,8 @@
             android:paddingRight="@dimen/vs_18"
             android:text="清空"
             android:textColor="@color/danger_action_text"
-            android:textSize="@dimen/ts_14" />
+            android:textSize="@dimen/ts_14"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvDone"

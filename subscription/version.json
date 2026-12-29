@@ -1,26 +1,26 @@
 {
-  "version_code": 202612291,
-  "version_name": "Ponyo-20261229-jx3.2.2",
-  "apk_url": "https://api.ponyo.fun/releases/PonyoTV-3.2.2-20261229-java-release.apk",
-  "backup_apk_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.2/PonyoTV-3.2.2-20261229-java-release.apk",
-  "sha256": "3e9474fcda3ac784b2154b2556dcea81a99675d6db89944e2701f05e5da8a5c2",
-  "apk_urls": {
-    "arm64-v8a": {
-      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.2-20261229-java64-release.apk",
-      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.2/PonyoTV-3.2.2-20261229-java64-release.apk",
-      "sha256": "c84c3e85ecc688a876625dbf347b0e0f36ce61349140ad4411331b68701b349e"
-    },
-    "armeabi-v7a": {
-      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.2-20261229-java32-release.apk",
-      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.2/PonyoTV-3.2.2-20261229-java32-release.apk",
-      "sha256": "283157518a0218a5abbed4dbf2321a7041692210ffe883f50b5101e7ea79086d"
-    },
-    "universal": {
-      "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.2-20261229-java-release.apk",
-      "backup_url": "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.2/PonyoTV-3.2.2-20261229-java-release.apk",
-      "sha256": "3e9474fcda3ac784b2154b2556dcea81a99675d6db89944e2701f05e5da8a5c2"
-    }
-  },
-  "notes": "• 搜索防闪退、初始焦 A 键与历史 4 列对齐\n• 首页 7 列紧凑清晰海报与分类真透明渐变\n• 直播央视 1 台起顺序重排与选台对齐优化\n• 设置左侧竖线常驻、行内检查更新与下载进度条",
-  "force": false
+    "version_code":  202612292,
+    "version_name":  "Ponyo-20261229-jx3.2.3",
+    "apk_url":  "https://api.ponyo.fun/releases/PonyoTV-3.2.3-20261229-java-release.apk",
+    "backup_apk_url":  "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.3/PonyoTV-3.2.3-20261229-java-release.apk",
+    "sha256":  "ea4b938020f58b5aa96b257789ec2123651cc0e3bb67fba352bf76e7bcddddeb",
+    "apk_urls":  {
+                     "arm64-v8a":  {
+                                       "url":  "https://api.ponyo.fun/releases/PonyoTV-3.2.3-20261229-java64-release.apk",
+                                       "backup_url":  "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.3/PonyoTV-3.2.3-20261229-java64-release.apk",
+                                       "sha256":  "1e0962589b50eaef76cae21e27755e9f3e2c12c7d66a54b523153fe5e57a16ed"
+                                   },
+                     "armeabi-v7a":  {
+                                         "url":  "https://api.ponyo.fun/releases/PonyoTV-3.2.3-20261229-java32-release.apk",
+                                         "backup_url":  "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.3/PonyoTV-3.2.3-20261229-java32-release.apk",
+                                         "sha256":  "c88768c76a90bc893f213a468d1eb1720cb836e0f19e682fa2d2fadcd1c21cca"
+                                     },
+                     "universal":  {
+                                       "url":  "https://api.ponyo.fun/releases/PonyoTV-3.2.3-20261229-java-release.apk",
+                                       "backup_url":  "https://github.com/darkings/lat3ncy-tvbox/releases/download/v3.2.3/PonyoTV-3.2.3-20261229-java-release.apk",
+                                       "sha256":  "ea4b938020f58b5aa96b257789ec2123651cc0e3bb67fba352bf76e7bcddddeb"
+                                   }
+                 },
+    "notes":  "• 直播上下键默认支持跨分组连续换台（央视→卫视→少儿等无缝衔接）\n• 观看历史改为真实播放进度条（无进度时不显示假进度），返回自动刷新\n• 观看历史与我的收藏同步 1.5x 高清海报解码，消除模糊\n• 修复历史/收藏顶部工具栏首帧闪现及空态焦点切换",
+    "force":  false
 }

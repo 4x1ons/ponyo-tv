@@ -98,8 +98,9 @@
             android:layout_height="3dp"
             android:layout_marginTop="@dimen/vs_14"
             android:max="100"
-            android:progress="48"
-            android:progressDrawable="@drawable/bg_cinema_coral_bar" />
+            android:progress="0"
+            android:progressDrawable="@drawable/bg_cinema_coral_bar"
+            android:visibility="gone" />
 
         <!-- Compatibility hidden bindings -->
         <TextView android:id="@+id/tvLang" android:layout_width="1dp" android:layout_height="1dp" android:visibility="gone" />

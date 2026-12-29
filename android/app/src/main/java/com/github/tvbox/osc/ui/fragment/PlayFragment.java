@@ -152,6 +152,9 @@ public class PlayFragment extends BaseLazyFragment {
     private DanmakuView mDanmuView;
     private DanmuLoadController danmuLoadController;
     private final java.util.concurrent.ExecutorService preloadExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService historyProgressExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile long lastHistoryProgressPersistMs = 0L;
+    private volatile long lastHistoryPersistedPos = -1L;
     private volatile String preloadedUrlHint = "";
     private com.github.tvbox.osc.player.TvAudioFocusHelper audioFocusHelper;
 
@@ -287,6 +290,38 @@ public class PlayFragment extends BaseLazyFragment {
                     VodInfo.VodSeries vs = getCurrentSeries(mVodInfo.playFlag, mVodInfo.playIndex);
                     java.util.List<VodInfo.VodSeries> list = VodPlayData.getSeriesList(mVodInfo, mVodInfo.playFlag);
                     boolean isSeries = list != null && list.size() > 1;
+                    mVodInfo.playPosition = Math.max(0L, progress);
+                    if (dur > 0) {
+                        mVodInfo.playDuration = dur;
+                    }
+                    if (dur > 0 && progress > 0 && !TextUtils.isEmpty(mVodInfo.sourceKey) && !TextUtils.isEmpty(mVodInfo.id)) {
+                        long nowElapsed = android.os.SystemClock.elapsedRealtime();
+                        if (nowElapsed - lastHistoryProgressPersistMs >= 15000L
+                                || lastHistoryPersistedPos < 0L
+                                || Math.abs(progress - lastHistoryPersistedPos) >= 15000L) {
+                            lastHistoryProgressPersistMs = nowElapsed;
+                            lastHistoryPersistedPos = progress;
+                            final String sk = mVodInfo.sourceKey;
+                            final VodInfo snapshot = mVodInfo.copy();
+                            snapshot.playNote = vs == null ? "" : vs.name;
+                            snapshot.playPosition = Math.max(0L, progress);
+                            snapshot.playDuration = dur;
+                            if (!historyProgressExecutor.isShutdown()) {
+                                try {
+                                    historyProgressExecutor.execute(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            try {
+                                                com.github.tvbox.osc.cache.RoomDataManger.insertVodRecord(sk, snapshot);
+                                            } catch (Throwable ignored) {
+                                            }
+                                        }
+                                    });
+                                } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                                }
+                            }
+                        }
+                    }
                     com.github.tvbox.osc.util.TvWatchNextHelper.publishOrUpdate(
                             getContext(),
                             mVodInfo.sourceKey,
@@ -1397,6 +1432,7 @@ public class PlayFragment extends BaseLazyFragment {
     public void onDestroyView() {
         if (audioFocusHelper != null) audioFocusHelper.abandonFocus();
         preloadExecutor.shutdownNow();
+        historyProgressExecutor.shutdownNow();
         super.onDestroyView();
         ApiConfig.get().setCurrentPlaySourceKey("");
         cancelPlayTimeout();

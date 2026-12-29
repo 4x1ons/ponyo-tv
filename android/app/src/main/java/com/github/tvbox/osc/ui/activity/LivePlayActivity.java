@@ -3198,7 +3198,7 @@ public class LivePlayActivity extends BaseActivity {
 
     private int getAutoSwitchChannelLimit() {
         if (liveChannelGroupList == null || liveChannelGroupList.isEmpty()) return 1;
-        if (!Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false)) {
+        if (!Hawk.get(HawkConfig.LIVE_CROSS_GROUP, HawkConfig.DEFAULT_LIVE_CROSS_GROUP)) {
             ArrayList<LiveChannelItem> channels = getLiveChannels(currentChannelGroupIndex);
             return channels == null || channels.isEmpty() ? 1 : channels.size();
         }
@@ -3511,7 +3511,7 @@ public class LivePlayActivity extends BaseActivity {
                         Hawk.put(HawkConfig.LIVE_CHANNEL_REVERSE, select);
                         break;
                     case 4:
-                        select = !Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false);
+                        select = !Hawk.get(HawkConfig.LIVE_CROSS_GROUP, HawkConfig.DEFAULT_LIVE_CROSS_GROUP);
                         Hawk.put(HawkConfig.LIVE_CROSS_GROUP, select);
                         break;
                 }
@@ -3999,7 +3999,7 @@ public class LivePlayActivity extends BaseActivity {
         liveSettingGroupList.get(4).getLiveSettingItems().get(1).setItemSelected(Hawk.get(HawkConfig.LIVE_SHOW_NET_SPEED, true));
         liveSettingGroupList.get(4).getLiveSettingItems().get(2).setItemSelected(Hawk.get(HawkConfig.LIVE_SHOW_RESOLUTION, false));
         liveSettingGroupList.get(4).getLiveSettingItems().get(3).setItemSelected(Hawk.get(HawkConfig.LIVE_CHANNEL_REVERSE, false));
-        liveSettingGroupList.get(4).getLiveSettingItems().get(4).setItemSelected(Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false));
+        liveSettingGroupList.get(4).getLiveSettingItems().get(4).setItemSelected(Hawk.get(HawkConfig.LIVE_CROSS_GROUP, HawkConfig.DEFAULT_LIVE_CROSS_GROUP));
         int liveGroupIndex = ApiConfig.getLiveGroupIndex();
         if (liveGroupIndex >= 0 && liveGroupIndex < liveSettingGroupList.get(5).getLiveSettingItems().size()) {
             liveSettingGroupList.get(5).getLiveSettingItems().get(liveGroupIndex).setItemSelected(true);
@@ -4299,56 +4299,23 @@ public class LivePlayActivity extends BaseActivity {
             return new Integer[]{0, 0};
         }
         int maxGroups = liveChannelGroupList.size();
-        int channelGroupIndex = Math.max(0, Math.min(currentChannelGroupIndex, maxGroups - 1));
-        int liveChannelIndex = currentLiveChannelIndex;
-
-        //跨选分组模式下跳过加密频道分组（遥控器上下键换台/超时换源）
-        if (direction > 0) {
-            liveChannelIndex++;
-            if (liveChannelIndex >= getLiveChannels(channelGroupIndex).size()) {
-                liveChannelIndex = 0;
-                if (Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false) && maxGroups > 1) {
-                    int nextGroup = channelGroupIndex;
-                    for (int attempts = 0; attempts < maxGroups; attempts++) {
-                        nextGroup++;
-                        if (nextGroup >= maxGroups) nextGroup = 0;
-                        if (nextGroup != channelGroupIndex
-                                && liveChannelGroupList.get(nextGroup) != null
-                                && liveChannelGroupList.get(nextGroup).getGroupPassword().isEmpty()
-                                && !getLiveChannels(nextGroup).isEmpty()) {
-                            channelGroupIndex = nextGroup;
-                            break;
-                        }
-                    }
-                }
-            }
-        } else {
-            liveChannelIndex--;
-            if (liveChannelIndex < 0) {
-                if (Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false) && maxGroups > 1) {
-                    int prevGroup = channelGroupIndex;
-                    for (int attempts = 0; attempts < maxGroups; attempts++) {
-                        prevGroup--;
-                        if (prevGroup < 0) prevGroup = maxGroups - 1;
-                        if (prevGroup != channelGroupIndex
-                                && liveChannelGroupList.get(prevGroup) != null
-                                && liveChannelGroupList.get(prevGroup).getGroupPassword().isEmpty()
-                                && !getLiveChannels(prevGroup).isEmpty()) {
-                            channelGroupIndex = prevGroup;
-                            break;
-                        }
-                    }
-                }
-                int groupSize = getLiveChannels(channelGroupIndex).size();
-                liveChannelIndex = Math.max(0, groupSize - 1);
-            }
+        int[] groupSizes = new int[maxGroups];
+        boolean[] groupLocked = new boolean[maxGroups];
+        for (int i = 0; i < maxGroups; i++) {
+            LiveChannelGroup group = liveChannelGroupList.get(i);
+            groupLocked[i] = group == null || !group.getGroupPassword().isEmpty();
+            groupSizes[i] = groupLocked[i] ? 0 : getLiveChannels(i).size();
         }
-
-        Integer[] groupChannelIndex = new Integer[2];
-        groupChannelIndex[0] = channelGroupIndex;
-        groupChannelIndex[1] = liveChannelIndex;
-
-        return groupChannelIndex;
+        boolean crossGroup = Hawk.get(HawkConfig.LIVE_CROSS_GROUP, HawkConfig.DEFAULT_LIVE_CROSS_GROUP);
+        int[] next = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                groupSizes,
+                groupLocked,
+                currentChannelGroupIndex,
+                currentLiveChannelIndex,
+                direction,
+                crossGroup
+        );
+        return new Integer[]{next[0], next[1]};
     }
 
     private int getFirstNoPasswordChannelGroup() {

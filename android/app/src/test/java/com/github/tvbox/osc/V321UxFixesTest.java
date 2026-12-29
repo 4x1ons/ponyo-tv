@@ -101,4 +101,56 @@ public class V321UxFixesTest {
                         -1)
         );
     }
+
+    @Test
+    public void defaultLiveCrossGroupIsEnabledAndNavigatorCrossesGroupsCleanly() {
+        org.junit.Assert.assertTrue(com.github.tvbox.osc.util.HawkConfig.DEFAULT_LIVE_CROSS_GROUP);
+
+        int[] groupSizes = new int[]{18, 0, 5, 12, 3};
+        boolean[] groupLocked = new boolean[]{false, false, true, false, false};
+
+        // Forward: end of CCTV (group 0, idx 17) skips empty group 1 and locked group 2 -> group 3, idx 0
+        int[] next = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                groupSizes, groupLocked, 0, 17, 1, true);
+        org.junit.Assert.assertArrayEquals(new int[]{3, 0}, next);
+
+        // Forward wrap from last group end -> group 0, idx 0
+        int[] wrapFwd = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                groupSizes, groupLocked, 4, 2, 1, true);
+        org.junit.Assert.assertArrayEquals(new int[]{0, 0}, wrapFwd);
+
+        // Backward: start of group 0 -> last non-empty non-locked group (group 4, idx 2)
+        int[] prev = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                groupSizes, groupLocked, 0, 0, -1, true);
+        org.junit.Assert.assertArrayEquals(new int[]{4, 2}, prev);
+
+        // Backward: start of group 3 skips locked group 2 and empty group 1 -> group 0, idx 17
+        int[] prevSkip = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                groupSizes, groupLocked, 3, 0, -1, true);
+        org.junit.Assert.assertArrayEquals(new int[]{0, 17}, prevSkip);
+
+        // With crossGroup=false: wraps within current group
+        int[] sameFwd = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                groupSizes, groupLocked, 0, 17, 1, false);
+        org.junit.Assert.assertArrayEquals(new int[]{0, 0}, sameFwd);
+
+        int[] sameBack = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                groupSizes, groupLocked, 0, 0, -1, false);
+        org.junit.Assert.assertArrayEquals(new int[]{0, 17}, sameBack);
+
+        // Empty groups fallback
+        int[] empty = com.github.tvbox.osc.player.LiveChannelNavigator.resolveNextChannel(
+                new int[0], new boolean[0], 0, 0, 1, true);
+        org.junit.Assert.assertArrayEquals(new int[]{0, 0}, empty);
+    }
+
+    @Test
+    public void historyProgressPercentHandlesUnknownAndClampsValidRange() {
+        assertEquals(-1, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(0L, 0L));
+        assertEquals(-1, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(1000L, 0L));
+        assertEquals(-1, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(0L, 60000L));
+        assertEquals(1, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(100L, 3600000L));
+        assertEquals(50, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(1800000L, 3600000L));
+        assertEquals(100, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(3700000L, 3600000L));
+    }
 }

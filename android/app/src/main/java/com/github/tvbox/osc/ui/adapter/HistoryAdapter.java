@@ -80,6 +80,14 @@ public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
         return -1;
     }
 
+    public static int computeProgressPercent(long positionMs, long durationMs) {
+        if (positionMs <= 0L || durationMs <= 0L) {
+            return -1;
+        }
+        int pct = Math.round((positionMs * 100f) / (float) durationMs);
+        return Math.max(1, Math.min(100, pct));
+    }
+
     private String keyOf(VodInfo item) {
         if (item == null) return "";
         return String.valueOf(item.sourceKey) + "\n" + String.valueOf(item.id);
@@ -132,10 +140,16 @@ public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
 
         final android.widget.ProgressBar pb = helper.getView(R.id.pbHistoryProgress);
         if (pb != null) {
-            pb.setVisibility(View.VISIBLE);
-            pb.setProgress(48);
-            pb.setProgressDrawable(androidx.core.content.ContextCompat.getDrawable(
-                    mContext, R.drawable.bg_cinema_coral_bar));
+            int pct = item == null ? -1 : computeProgressPercent(item.playPosition, item.playDuration);
+            if (pct >= 0) {
+                pb.setVisibility(View.VISIBLE);
+                pb.setProgress(pct);
+                pb.setProgressDrawable(androidx.core.content.ContextCompat.getDrawable(
+                        mContext, R.drawable.bg_cinema_coral_bar));
+            } else {
+                pb.setProgress(0);
+                pb.setVisibility(View.GONE);
+            }
         }
 
         bindImage(helper.getView(R.id.ivThumb), item == null ? "" : item.pic, meta.title);
@@ -144,10 +158,11 @@ public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
     private void bindImage(ImageView imageView, String rawPic, String label) {
         int width = AutoSizeUtils.mm2px(mContext, POSTER_WIDTH);
         int height = AutoSizeUtils.mm2px(mContext, POSTER_HEIGHT);
-        int radius = AutoSizeUtils.dp2px(mContext, 10);
+        int decodeWidth = Math.max(1, Math.round(width * 1.5f));
+        int decodeHeight = Math.max(1, Math.round(height * 1.5f));
         String pic = rawPic == null ? "" : rawPic.trim();
-        imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, radius));
-        if (!TextUtils.isEmpty(pic)) ImgUtil.load(pic, imageView, radius, width, height, label);
+        imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, 0));
+        if (!TextUtils.isEmpty(pic)) ImgUtil.load(pic, imageView, 0, decodeWidth, decodeHeight, label);
     }
 
     private static void setOptional(TextView view, String value) {

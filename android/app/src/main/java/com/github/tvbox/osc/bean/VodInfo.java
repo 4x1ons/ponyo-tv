@@ -50,6 +50,8 @@ public class VodInfo implements Serializable {
     public String playFlag = null;
     public int playIndex = 0;
     public String playNote = "";
+    public long playPosition = 0L;
+    public long playDuration = 0L;
     public String sourceKey;
     public String playerCfg = "";
     public boolean reverseSort = false;
@@ -174,6 +176,8 @@ public class VodInfo implements Serializable {
         copy.playFlag = playFlag;
         copy.playIndex = playIndex;
         copy.playNote = playNote;
+        copy.playPosition = playPosition;
+        copy.playDuration = playDuration;
         copy.sourceKey = sourceKey;
         copy.playerCfg = playerCfg;
         copy.reverseSort = reverseSort;

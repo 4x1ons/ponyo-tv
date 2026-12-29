@@ -64,6 +64,14 @@ public class HistoryActivity extends BaseActivity {
         initData(true);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (historyAdapter != null) {
+            initData(getCurrentFocus() == null);
+        }
+    }
+
     private void initView() {
         EventBus.getDefault().register(this);
         tvEdit = findViewById(R.id.tvEdit);
@@ -89,6 +97,7 @@ public class HistoryActivity extends BaseActivity {
         emptyTitle.setText("还没有观看记录");
         emptyBody.setText("看过的影片会自动出现在这里");
         emptyPrimary.setText("去首页看看");
+        emptyPrimary.setNextFocusUpId(R.id.tabLibraryCollect);
         emptySecondary.setVisibility(View.GONE);
         emptyPrimary.setOnClickListener(new View.OnClickListener() {
             @Override

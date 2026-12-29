@@ -39,6 +39,7 @@ public class HawkConfig {
     public static final String LIVE_CHANNEL = "last_live_channel_name";
     public static final String LIVE_CHANNEL_REVERSE = "live_channel_reverse";
     public static final String LIVE_CROSS_GROUP = "live_cross_group";
+    public static final boolean DEFAULT_LIVE_CROSS_GROUP = true;
     public static final String LIVE_CONNECT_TIMEOUT = "live_connect_timeout";
     public static final String LIVE_SHOW_NET_SPEED = "live_show_net_speed";
     public static final String LIVE_SHOW_RESOLUTION = "live_show_resolution";
