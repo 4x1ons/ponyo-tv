@@ -141,6 +141,10 @@ public class AppDataManager {
 
     public static synchronized boolean backup(File path) throws IOException {
         if (dbInstance != null && dbInstance.isOpen()) {
+            try {
+                dbInstance.getOpenHelper().getWritableDatabase().query("PRAGMA wal_checkpoint(TRUNCATE)").close();
+            } catch (Throwable ignored) {
+            }
             dbInstance.close();
         }
         dbInstance = null;
@@ -150,6 +154,17 @@ public class AppDataManager {
             return true;
         } else {
             return false;
+        }
+    }
+
+    static void deleteSqliteSidecars(File dbFile) {
+        if (dbFile == null) return;
+        String base = dbFile.getAbsolutePath();
+        for (String suffix : new String[]{"-wal", "-shm", "-journal"}) {
+            File sidecar = new File(base + suffix);
+            if (sidecar.exists()) {
+                sidecar.delete();
+            }
         }
     }
 
@@ -178,6 +193,7 @@ public class AppDataManager {
             dbInstance.close();
         }
         dbInstance = null;
+        deleteSqliteSidecars(db);
         if (db.exists() && !db.delete()) {
             tmp.delete();
             throw new IOException("无法替换现有数据库文件");
@@ -186,6 +202,7 @@ public class AppDataManager {
             FileUtils.copyFile(tmp, db);
             tmp.delete();
         }
+        deleteSqliteSidecars(db);
         return true;
     }
 }

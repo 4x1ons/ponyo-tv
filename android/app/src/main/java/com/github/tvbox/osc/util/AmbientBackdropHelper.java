@@ -45,6 +45,14 @@ public final class AmbientBackdropHelper {
     }
 
     private static final LruCache<String, CachedAmbient> CACHE = new LruCache<>(16);
+    private static final java.util.concurrent.ExecutorService AMBIENT_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "ponyo-ambient-blur");
+                t.setDaemon(true);
+                return t;
+            });
+    private static final android.os.Handler MAIN_HANDLER =
+            new android.os.Handler(android.os.Looper.getMainLooper());
 
     private AmbientBackdropHelper() {
     }
@@ -125,6 +133,9 @@ public final class AmbientBackdropHelper {
         if (backdropView != null) {
             backdropView.setTag(key);
         }
+        if (auraView != null) {
+            auraView.setTag(key);
+        }
         if (TextUtils.isEmpty(key)) {
             applyAura(auraView, 0xFF000000 | DEFAULT_AURA_RGB);
             if (backdropView != null) {
@@ -149,16 +160,22 @@ public final class AmbientBackdropHelper {
                     .into(new CustomTarget<Bitmap>(SAMPLE_W, SAMPLE_H) {
                         @Override
                         public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
-                            int auraRgb = extractAmbientColor(resource);
-                            Bitmap blurred = blurBitmap(resource, BLUR_RADIUS);
-                            CachedAmbient entry = new CachedAmbient(blurred, auraRgb);
-                            CACHE.put(key, entry);
-                            if (backdropView != null && key.equals(backdropView.getTag())) {
-                                applyBackdrop(backdropView, blurred);
-                                applyAura(auraView, auraRgb);
-                            } else if (backdropView == null) {
-                                applyAura(auraView, auraRgb);
-                            }
+                            final boolean needBackdrop = backdropView != null;
+                            AMBIENT_EXECUTOR.execute(() -> {
+                                final int auraRgb = extractAmbientColor(resource);
+                                final Bitmap blurred = needBackdrop ? blurBitmap(resource, BLUR_RADIUS) : null;
+                                if (needBackdrop && blurred != null) {
+                                    CACHE.put(key, new CachedAmbient(blurred, auraRgb));
+                                }
+                                MAIN_HANDLER.post(() -> {
+                                    if (backdropView != null && key.equals(backdropView.getTag())) {
+                                        applyBackdrop(backdropView, blurred);
+                                        applyAura(auraView, auraRgb);
+                                    } else if (backdropView == null && auraView != null && key.equals(auraView.getTag())) {
+                                        applyAura(auraView, auraRgb);
+                                    }
+                                });
+                            });
                         }
 
                         @Override
@@ -212,6 +229,10 @@ public final class AmbientBackdropHelper {
         if (view == null || bmp == null) return;
         Drawable next = new BitmapDrawable(view.getResources(), bmp);
         Drawable prev = view.getDrawable();
+        if (prev instanceof TransitionDrawable) {
+            TransitionDrawable oldTd = (TransitionDrawable) prev;
+            prev = oldTd.getNumberOfLayers() > 1 ? oldTd.getDrawable(1) : oldTd.getDrawable(0);
+        }
         if (prev == null) {
             prev = new ColorDrawable(0xFF0A0A0C);
         }

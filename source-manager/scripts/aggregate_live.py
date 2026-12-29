@@ -125,7 +125,7 @@ BLOCKED_LIVE_HOSTS = (
     "ottiptv.cc",
     "xykt-fix.github.io",
     "go.bkpcp.top",
-    "t.061899.xyz",
+    "061899.xyz",
     "148.135.93.213",
     "kwimgs.com",
     "cdn-redge.media",
@@ -251,6 +251,8 @@ def group_of(norm: str) -> str:
         return "卫视" if norm.endswith("卫视") else "凤凰"
     if norm.startswith(("CCTV", "CGTN")):
         return "央视"
+    if norm in ("翡翠台", "明珠台", "TVB翡翠台", "TVB明珠台"):
+        return "港澳"
     if norm.endswith("卫视") or norm in ("凤凰卫视", "星空卫视"):
         return "卫视"
     return "其他"
@@ -344,13 +346,18 @@ def load_vod_sources(path: str, min_china: int = 30) -> list[dict]:
         ru = _real_url(str(r.get("url", "")))
         if ru not in best or r.get("china_channels", 0) > best[ru].get("china_channels", 0):
             best[ru] = r
+    import hashlib
     out = []
-    for i, r in enumerate(best.values(), 1):
+    for r in best.values():
+        raw_url = str(r.get("url", "") or "")
+        ru = _real_url(raw_url)
+        digest = hashlib.sha1(ru.encode("utf-8", errors="ignore")).hexdigest()[:10]
+        key = f"vod_{digest}"
         out.append({
-            "key": f"vod_{i}",
-            "name": str(r.get("name", f"vod_{i}")),
+            "key": key,
+            "name": str(r.get("name", key)),
             # 用原始(可能是CDN镜像)URL, 保证国内服务器可达
-            "url": str(r.get("url", "")),
+            "url": raw_url,
         })
     print(f"[vod] 从挖掘报告载入 {len(out)} 个新源(中国频道>={min_china})")
     return out
@@ -626,26 +633,61 @@ class HostFailTracker:
                 self._consecutive_fails[host] = self._consecutive_fails.get(host, 0) + 1
 
 
+def _is_audio_only_live_url(url: str) -> bool:
+    """识别明显为纯音频/广播电台的直播 URL（避免误入电视频道）。"""
+    low = str(url or "").lower()
+    if "/audio/" in low:
+        return True
+    if "satellitepull.cnr.cn/live/" in low and ("gb/" in low or "gb." in low):
+        return True
+    return False
+
+
+def _is_audio_only_playlist(text: str) -> bool:
+    """检测纯音频 HLS 清单（无视频编解码器或仅 mp4a）。"""
+    if not text or "#EXTM3U" not in text:
+        return False
+    low = text.lower()
+    if 'codecs="' in low:
+        codec_vals = re.findall(r'codecs="([^"]+)"', low)
+        if codec_vals and all(
+            ("mp4a" in c or "aac" in c or "mp3" in c)
+            and not any(v in c for v in ("avc", "h264", "hevc", "hvc", "hev", "vp9", "av01"))
+            for c in codec_vals
+        ):
+            return True
+    return False
+
+
 def _probe_stream_header(url: str, timeout: int = 5) -> tuple[bool, str]:
-    """检测 HTTP 直播响应头和首包字节，拦截伪装成 .php 的静态 MP4 / HTML / 非直播流或对安卓 okhttp 超时/拒访的源。"""
+    """检测 HTTP 直播响应头和首包字节，拦截伪装成 .php 的静态 MP4 / 纯音频广播 / HTML / 非直播流或对安卓 okhttp 超时/拒访的源。"""
     if not str(url or "").lower().startswith(("http://", "https://")):
         return True, ""
+    if _is_audio_only_live_url(url):
+        return False, "audio_only_url"
     import urllib.error
     import urllib.request
 
+    try:
+        safe_url = net.check_public_url(url, timeout=timeout)
+    except Exception as exc:
+        return False, f"ssrf_blocked:{type(exc).__name__}"
     req = urllib.request.Request(
-        url,
+        safe_url,
         headers={
             "User-Agent": "okhttp/3.15",
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        resp = net._ssrf_opener.open(req, timeout=timeout)
+        try:
             status = int(getattr(resp, "status", 200))
             if status >= 400:
                 return False, f"http_status:{status}"
             ctype = str(resp.headers.get("Content-Type") or "").lower()
-            head = resp.read(256) or b""
+            head = resp.read(2048) or b""
+        finally:
+            getattr(resp, "close", lambda: None)()
     except urllib.error.HTTPError as exc:
         return False, f"okhttp_http_{exc.code}"
     except Exception as exc:
@@ -656,6 +698,8 @@ def _probe_stream_header(url: str, timeout: int = 5) -> tuple[bool, str]:
         return False, "mp4_ftyp_magic"
     # 允许 HLS (#EXTM3U)、MPEG-TS (0x47 sync byte)、FLV (b"FLV")
     if head.startswith(b"#EXTM3U") or b"#EXTM3U" in head[:128]:
+        if _is_audio_only_playlist(head.decode("utf-8", errors="ignore")):
+            return False, "audio_only_hls"
         return True, ""
     if head.startswith(b"FLV"):
         return True, ""
@@ -738,10 +782,15 @@ def _probe_segment_realtime_ok(
 
     max_elapsed = target_dur * 0.75
     budget = min(float(timeout), max(1.2, max_elapsed))
-    req = urllib.request.Request(seg_url, headers={"User-Agent": "okhttp/3.15"})
+    try:
+        safe_seg_url = net.check_public_url(seg_url, timeout=budget)
+    except Exception as exc:
+        return False, f"segment_ssrf_blocked:{type(exc).__name__}"
+    req = urllib.request.Request(safe_seg_url, headers={"User-Agent": "okhttp/3.15"})
     t0 = time.monotonic()
     try:
-        with urllib.request.urlopen(req, timeout=budget + 0.5) as resp:
+        resp = net._ssrf_opener.open(req, timeout=budget + 0.5)
+        try:
             total_bytes = 0
             while True:
                 chunk = resp.read(65536)
@@ -750,6 +799,8 @@ def _probe_segment_realtime_ok(
                 total_bytes += len(chunk)
                 if time.monotonic() - t0 > budget:
                     return False, f"segment_too_slow:{time.monotonic() - t0:.2f}s>target{target_dur:.1f}s"
+        finally:
+            getattr(resp, "close", lambda: None)()
     except Exception as exc:
         return False, f"segment_timeout_or_error:{type(exc).__name__}"
 
@@ -1102,6 +1153,7 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
     # 2. 分批测速 + 凑够 max_keep 条快线立即早停
     results: list[dict] = []
     ok_urls: set[str] = set()
+    completed_urls: set[str] = set()
     tested_urls: list[str] = []
     fast_verified = 0
     batch_size = max(1, min(workers, max_keep * 3, 10))
@@ -1121,6 +1173,8 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
             tested_urls.extend(u for u, _e in batch)
             try:
                 for fut in concurrent.futures.as_completed(futures, timeout=rem_timeout):
+                    fut_url = futures[fut]
+                    completed_urls.add(fut_url)
                     try:
                         r = fut.result()
                     except Exception:
@@ -1151,10 +1205,10 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
         if fast_verified >= max_keep:
             break
 
-    # 回写本轮测失败的历史好线路（自动进入 grace 宽容期，连败 N 次标 dead）
+    # 只对真正执行完成的失败线路记失败（避免早停取消的在途健康线路被误杀），同时收录新发现的死候选
     if registry is not None:
-        for u in tested_urls:
-            if u in cached_set and u not in ok_urls:
+        for u in completed_urls:
+            if u not in ok_urls:
                 registry.record_route_fail(
                     norm, u,
                     source_key=source_by_url.get(u, ""),
@@ -1310,7 +1364,7 @@ def pick_diverse_routes(routes: list[dict], max_keep: int = 3) -> list[dict]:
     return picked
 
 
-GROUP_ORDER = ("央视", "卫视", "少儿", "体育", "电影", "纪实", "凤凰", "新闻", "教育", "其他")
+GROUP_ORDER = ("央视", "卫视", "港澳", "少儿", "体育", "电影", "纪实", "凤凰", "新闻", "教育", "其他")
 _GROUP_RANK = {name: idx for idx, name in enumerate(GROUP_ORDER)}
 
 
@@ -1346,21 +1400,70 @@ def order_channels(
     return sorted(built, key=_key)
 
 
-def build_channel_logo_url(channel_name: str) -> str:
-    """生成高可用频道 PNG 台标 URL（替换已 404 的 logo.wyfc.qzz.io）。"""
+LOGO_KEY_ALIASES: dict[str, str] = {
+    "凤凰卫视": "凤凰中文",
+    "北京纪实": "北京纪实科教",
+}
+
+TV_LOGO_LOCAL_DIR = PONYO_ROOT / "subscription" / "assets" / "tv-logos"
+
+
+def _resolve_logo_key(channel_name: str) -> str:
     raw = str(channel_name or "").strip()
     upper = raw.upper()
     if upper in ("CCTV5P", "CCTV5+", "CCTV-5+"):
-        logo_key = "CCTV5+"
-    elif upper in ("CCTV4K", "CCTV-4K"):
-        logo_key = "CCTV4K"
-    elif upper.startswith("CCTV-"):
-        logo_key = "CCTV" + upper[5:]
-    elif upper.startswith("CCTV"):
-        logo_key = upper
-    else:
-        logo_key = raw
-    return f"https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/{urllib.parse.quote(logo_key, safe='')}.png"
+        return "CCTV5+"
+    if upper in ("CCTV4K", "CCTV-4K"):
+        return "CCTV4K"
+    if upper.startswith("CCTV-"):
+        return "CCTV" + upper[5:]
+    if upper.startswith("CCTV"):
+        return upper
+    return LOGO_KEY_ALIASES.get(raw, raw)
+
+
+def build_channel_logo_url(channel_name: str) -> str:
+    """生成高可用频道 PNG 台标 URL：优先使用 api.ponyo.fun 自托管镜像，缺失时回退 jsDelivr。"""
+    logo_key = _resolve_logo_key(channel_name)
+    if not logo_key:
+        return ""
+    encoded = urllib.parse.quote(logo_key, safe="")
+    if (TV_LOGO_LOCAL_DIR / f"{logo_key}.png").is_file():
+        return f"https://api.ponyo.fun/assets/tv-logos/{encoded}.png"
+    return f"https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/{encoded}.png"
+
+
+def deduplicate_cross_channel_urls(built: list[dict]) -> list[dict]:
+    """剔除跨频道复用同一直播 URL 的串台线路（如陕西卫视复用山西卫视、甘肃卫视复用福州台）。"""
+    from collections import defaultdict
+    url_claims: dict[str, list[str]] = defaultdict(list)
+    for ch in built:
+        cname = str(ch.get("channel") or "")
+        for rt in ch.get("routes") or []:
+            u = str(rt.get("url") or "").strip()
+            if u:
+                url_claims[u].append(cname)
+    shared = {u for u, names in url_claims.items() if len(set(names)) > 1}
+    if not shared:
+        return built
+    cleaned: list[dict] = []
+    claimed_owner: dict[str, str] = {}
+    for ch in built:
+        cname = str(ch.get("channel") or "")
+        kept = []
+        for rt in ch.get("routes") or []:
+            u = str(rt.get("url") or "").strip()
+            if u in shared:
+                if u not in claimed_owner:
+                    claimed_owner[u] = cname
+                elif claimed_owner[u] != cname:
+                    continue
+            kept.append(rt)
+        if kept:
+            new_ch = dict(ch)
+            new_ch["routes"] = kept
+            cleaned.append(new_ch)
+    return cleaned
 
 
 def render_m3u(channels: list[dict], epg_url: str) -> str:
@@ -1522,16 +1625,20 @@ def main() -> None:
         else:
             print(f"  [{i}/{len(target_set)}] {norm}: 全部不可用")
 
-    # 回写上游源产出统计，连续 5 轮零产出自动退役
+    # 回写上游源产出统计：仅对真正产出或未因早停被跳过的源更新零产出计数，避免误杀健康源
     if registry is not None:
         for sk, cu in canonical_by_key.items():
-            if cu:
+            if not cu:
+                continue
+            y = source_yield.get(sk, 0)
+            if y > 0:
                 registry.record_yield_result(
                     cu,
-                    verified_count=source_yield.get(sk, 0),
+                    verified_count=y,
                     max_zero_yield=int(gates["source_max_zero_yield"]),
                 )
 
+    built = deduplicate_cross_channel_urls(built)
     built = order_channels(built, default_channels=targets)
     gate_ok, gate_reason = check_publish_gate(
         built,

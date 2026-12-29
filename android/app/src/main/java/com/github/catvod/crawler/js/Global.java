@@ -33,7 +33,14 @@ public class Global {
 
     public Global(ExecutorService executor) {
         this.executor = executor;
-        this.timer = new Timer();
+        this.timer = new Timer("js-global-timer", true);
+    }
+
+    public void destroy() {
+        try {
+            this.timer.cancel();
+        } catch (Throwable ignored) {
+        }
     }
 
     @Keep

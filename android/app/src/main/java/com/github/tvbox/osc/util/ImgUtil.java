@@ -269,6 +269,7 @@ public class ImgUtil {
         }
         String effectiveUrl = upgradeHighResImageUrl(url);
         String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
+        view.setTag(com.github.tvbox.osc.R.id.tag_img_url, effectiveUrl);
         RequestOptions options = new RequestOptions()
                 .format(DecodeFormat.PREFER_ARGB_8888)
                 .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
@@ -288,15 +289,18 @@ public class ImgUtil {
                     @Override
                     public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Bitmap> target, boolean isFirstResource) {
                         if (!TextUtils.isEmpty(fallbackOriginalUrl)) {
-                            view.post(() -> safeGlide(view)
-                                    .asBitmap()
-                                    .load(getUrl(fallbackOriginalUrl))
-                                    .apply(new RequestOptions()
-                                            .format(DecodeFormat.PREFER_ARGB_8888)
-                                            .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                                            .transform(new TopBiasCenterCrop())
-                                            .override(newWidth, newHeight))
-                                    .into(view));
+                            view.post(() -> {
+                                if (!effectiveUrl.equals(view.getTag(com.github.tvbox.osc.R.id.tag_img_url))) return;
+                                safeGlide(view)
+                                        .asBitmap()
+                                        .load(getUrl(fallbackOriginalUrl))
+                                        .apply(new RequestOptions()
+                                                .format(DecodeFormat.PREFER_ARGB_8888)
+                                                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                                                .transform(new TopBiasCenterCrop())
+                                                .override(newWidth, newHeight))
+                                        .into(view);
+                            });
                             return true;
                         }
                         return false;
@@ -326,6 +330,7 @@ public class ImgUtil {
         }
         String effectiveUrl = upgradeHighResImageUrl(url);
         String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
+        view.setTag(com.github.tvbox.osc.R.id.tag_img_url, effectiveUrl);
         RequestOptions options = buildBitmapOptions(ImageView.ScaleType.CENTER_CROP, roundingRadius, newWidth, newHeight);
         com.bumptech.glide.RequestBuilder<Bitmap> builder = safeGlide(view)
                 .asBitmap()
@@ -396,11 +401,15 @@ public class ImgUtil {
         if (width <= 0) width = 180;
         if (height <= 0) height = 240;
         if (cornerRadius <= 0) cornerRadius = 1;
-        String key = "placeholder_" + width + "x" + height + "_" + (int) cornerRadius;
+        // 限制占位图 Bitmap 尺寸上限（避免 720x1080 ARGB_8888 单张占 3.1MB 内存）
+        float downscale = Math.min(1f, Math.min(160f / width, 240f / height));
+        int bmpW = Math.max(24, Math.round(width * downscale));
+        int bmpH = Math.max(24, Math.round(height * downscale));
+        String key = "placeholder_" + bmpW + "x" + bmpH + "_" + (int) cornerRadius;
         Drawable cachedPlaceholder = drawableCache.get(key);
         if (cachedPlaceholder != null) return cachedPlaceholder;
 
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
 
         Drawable icon = App.getInstance().getResources().getDrawable(
@@ -410,15 +419,15 @@ public class ImgUtil {
             icon.setAlpha(60); // subtle dim cinema placeholder instead of harsh gray block
             int iconWidth = icon.getIntrinsicWidth();
             int iconHeight = icon.getIntrinsicHeight();
-            if (iconWidth <= 0) iconWidth = Math.min(width, height) / 6;
-            if (iconHeight <= 0) iconHeight = Math.min(width, height) / 6;
-            int maxIconSize = Math.max(1, Math.min(width, height) / 6);
+            if (iconWidth <= 0) iconWidth = Math.min(bmpW, bmpH) / 6;
+            if (iconHeight <= 0) iconHeight = Math.min(bmpW, bmpH) / 6;
+            int maxIconSize = Math.max(1, Math.min(bmpW, bmpH) / 6);
             float scale = Math.min(1f, Math.min((float) maxIconSize / iconWidth,
                     (float) maxIconSize / iconHeight));
             iconWidth = Math.max(1, Math.round(iconWidth * scale));
             iconHeight = Math.max(1, Math.round(iconHeight * scale));
-            int left = (width - iconWidth) / 2;
-            int top = (height - iconHeight) / 2;
+            int left = (bmpW - iconWidth) / 2;
+            int top = (bmpH - iconHeight) / 2;
             icon.setBounds(left, top, left + iconWidth, top + iconHeight);
             icon.draw(canvas);
         }
@@ -617,6 +626,8 @@ public class ImgUtil {
                     final int retryW = targetW > 0 ? targetW : view.getWidth();
                     final int retryH = targetH > 0 ? targetH : view.getHeight();
                     view.post(() -> {
+                        if (!originalUrl.equals(view.getTag(com.github.tvbox.osc.R.id.tag_img_url))) return;
+                        view.setTag(com.github.tvbox.osc.R.id.tag_img_url, fallbackOriginalUrl);
                         RequestOptions retryOpts = buildBitmapOptions(scaleType, roundingRadius, retryW, retryH);
                         safeGlide(view)
                                 .asBitmap()
@@ -638,6 +649,7 @@ public class ImgUtil {
                     final int retryW = targetW > 0 ? targetW : view.getWidth();
                     final int retryH = targetH > 0 ? targetH : view.getHeight();
                     view.post(() -> {
+                        if (!originalUrl.equals(view.getTag(com.github.tvbox.osc.R.id.tag_img_url))) return;
                         RequestOptions retryOpts = buildBitmapOptions(scaleType, roundingRadius, retryW, retryH);
                         safeGlide(view)
                                 .asBitmap()

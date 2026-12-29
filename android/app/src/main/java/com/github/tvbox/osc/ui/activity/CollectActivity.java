@@ -47,6 +47,7 @@ public class CollectActivity extends BaseActivity {
 
     private boolean editMode;
     private String lastFocusedKey;
+    private boolean initialLoadDone = false;
     private int lastFocusedPosition;
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
 
@@ -59,6 +60,7 @@ public class CollectActivity extends BaseActivity {
     protected void init() {
         initView();
         initData(true);
+        initialLoadDone = true;
     }
 
     /**
@@ -68,6 +70,9 @@ public class CollectActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!initialLoadDone) {
+            return;
+        }
         if (collectAdapter != null) {
             initData(getCurrentFocus() == null);
         }
@@ -200,8 +205,16 @@ public class CollectActivity extends BaseActivity {
         initData(requestFocus, null);
     }
 
+    private void runDbTask(Runnable task) {
+        if (dbExecutor.isShutdown() || isFinishing() || isDestroyed()) return;
+        try {
+            dbExecutor.execute(task);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
+    }
+
     private void initData(final boolean requestFocus, final Runnable onLoaded) {
-        dbExecutor.execute(new Runnable() {
+        runDbTask(new Runnable() {
             @Override
             public void run() {
                 final List<VodCollect> records = RoomDataManger.getAllVodCollect();
@@ -329,7 +342,7 @@ public class CollectActivity extends BaseActivity {
                     public void onConfirm() {
                         final List<VodCollect> selected = new ArrayList<>(collectAdapter.getSelectedItems());
                         collectAdapter.clearSelection();
-                        dbExecutor.execute(new Runnable() {
+                        runDbTask(new Runnable() {
                             @Override
                             public void run() {
                                 for (VodCollect item : selected) {
@@ -375,7 +388,7 @@ public class CollectActivity extends BaseActivity {
                     public void onConfirm() {
                         editMode = false;
                         collectAdapter.setEditMode(false);
-                        dbExecutor.execute(new Runnable() {
+                        runDbTask(new Runnable() {
                             @Override
                             public void run() {
                                 RoomDataManger.deleteVodCollectAll();

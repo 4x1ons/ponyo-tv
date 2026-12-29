@@ -360,6 +360,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
         final TextView tvUpdateProgressText = findViewById(R.id.tvUpdateProgressText);
         final TextView btnUpdateNow = findViewById(R.id.btnUpdateNow);
         final TextView btnUpdateCancel = findViewById(R.id.btnUpdateCancel);
+        final File[] downloadedApkHolder = new File[1];
         final String currentVer = DefaultConfig.getAppVersionName(mContext);
         if (tvCheckUpdate != null && currentVer != null && !currentVer.isEmpty()) {
             tvCheckUpdate.setText(currentVer);
@@ -444,6 +445,11 @@ public class ModelSettingFragment extends BaseLazyFragment {
             btnUpdateNow.setOnClickListener(v -> {
                 FastClickCheckUtil.check(v);
                 if (pendingUpdateInfo == null || updateDownloadHandle != null) return;
+                if (downloadedApkHolder[0] != null && downloadedApkHolder[0].isFile()
+                        && "重新安装".contentEquals(btnUpdateNow.getText())) {
+                    AppUpdateChecker.installApk(mActivity, downloadedApkHolder[0]);
+                    return;
+                }
                 if (llUpdateDownloadBox != null) llUpdateDownloadBox.setVisibility(View.VISIBLE);
                 if (pbUpdateDownload != null) {
                     pbUpdateDownload.setIndeterminate(false);
@@ -482,6 +488,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
                             public void onCompleted(File apkFile) {
                                 if (!isAdded()) return;
                                 updateDownloadHandle = null;
+                                downloadedApkHolder[0] = apkFile;
                                 if (pbUpdateDownload != null) {
                                     pbUpdateDownload.setIndeterminate(false);
                                     pbUpdateDownload.setProgress(100);
@@ -1741,7 +1748,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
         View row = findViewById(R.id.llParseSetting);
         if (row == null) return;
         int group = getArguments() != null ? getArguments().getInt("group", 0) : 0;
-        boolean inPlayerGroup = group == 2; // groups: 通用0 内容1 播放2 网络3 外观4 数据5
+        boolean inPlayerGroup = group == 1; // 4-group layout: 订阅与启动0 播放与画质1 系统与网络2 维护与关于3
         boolean hasOfficial = !ApiConfig.get().getVipParseFlags().isEmpty()
                 && !ApiConfig.get().getParseBeanList().isEmpty();
         row.setVisibility(inPlayerGroup && hasOfficial ? View.VISIBLE : View.GONE);

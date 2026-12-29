@@ -628,14 +628,19 @@ public class LivePlayActivity extends BaseActivity {
         @SuppressLint("SimpleDateFormat") SimpleDateFormat timeFormat = new SimpleDateFormat("yyyy-MM-dd");
         timeFormat.setTimeZone(TimeZone.getTimeZone("GMT+8:00"));
         String epgTagName = channelNameReal;
-        if (logoUrl==null || logoUrl.isEmpty()){
+        if (!TextUtils.isEmpty(channel_Name.getChannelLogo())) {
+            String[] epgInfo = EpgUtil.getEpgInfo(channelNameReal);
+            if (epgInfo != null && !epgInfo[1].isEmpty()) {
+                epgTagName = epgInfo[1];
+            }
+        } else if (logoUrl==null || logoUrl.isEmpty()){
             String[] epgInfo = EpgUtil.getEpgInfo(channelNameReal);
             if (epgInfo != null && !epgInfo[1].isEmpty()) {
                 epgTagName = epgInfo[1];
             }
             updateChannelIcon(channelName, epgInfo == null ? null : epgInfo[0]);
         }else if(logoUrl.equals("false")){
-            updateChannelIcon(channelName, null);
+            updateChannelIcon(channelName, "false");
         }else {
             String logo= logoUrl.replace("{name}",epgTagName);
             updateChannelIcon(channelName, logo);
@@ -1209,7 +1214,9 @@ public class LivePlayActivity extends BaseActivity {
                     int size = arrayList.size() - 1;
                     boolean hasInfo = false;
                     while (size >= 0) {
-                        if (date.after((arrayList.get(size)).startdateTime) & date.before((arrayList.get(size)).enddateTime)) {
+                        Epginfo curItem = arrayList.get(size);
+                        if (curItem != null && curItem.startdateTime != null && curItem.enddateTime != null
+                                && date.after(curItem.startdateTime) && date.before(curItem.enddateTime)) {
                             tip_epg1.setText((arrayList.get(size)).start + "-" + (arrayList.get(size)).end);
                             String rawCurrent = (arrayList.get(size)).title;
                             String heroProg = extractBannerProgramTitle(rawCurrent);
@@ -1343,20 +1350,27 @@ public class LivePlayActivity extends BaseActivity {
     public static String resolvePrimaryLogoUrl(String channelName, String rawLogoUrl) {
         if (rawLogoUrl != null && !rawLogoUrl.trim().isEmpty()) {
             String trimmed = rawLogoUrl.trim();
+            if ("false".equalsIgnoreCase(trimmed)) {
+                return null;
+            }
             if (!trimmed.contains("logo.wyfc.qzz.io")) {
                 return trimmed;
             }
         }
         String key = resolveCanonicalLogoKey(channelName);
         if (key.isEmpty()) return null;
-        return "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/" + encodeLogoSegment(key) + ".png";
+        return "https://api.ponyo.fun/assets/tv-logos/" + encodeLogoSegment(key) + ".png";
     }
 
     public static String resolveFallbackLogoUrl(String channelName, String primaryUrl) {
         String key = resolveCanonicalLogoKey(channelName);
         if (key.isEmpty()) return null;
-        String url = "https://epg.112114.xyz/logo/" + encodeLogoSegment(key) + ".png";
-        return url.equals(primaryUrl) ? null : url;
+        String jsdelivrUrl = "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/" + encodeLogoSegment(key) + ".png";
+        if (!jsdelivrUrl.equals(primaryUrl)) {
+            return jsdelivrUrl;
+        }
+        String epgUrl = "https://epg.112114.xyz/logo/" + encodeLogoSegment(key) + ".png";
+        return epgUrl.equals(primaryUrl) ? null : epgUrl;
     }
 
     private void updateCurrentChannelIcon() {
@@ -1438,8 +1452,8 @@ public class LivePlayActivity extends BaseActivity {
         if (liveIconNullText != null) liveIconNullText.setVisibility(View.GONE);
 
         final String targetName = channelName;
-        final String primaryUrl = resolvePrimaryLogoUrl(channelName, logoUrl);
-        final String fallbackUrl = resolveFallbackLogoUrl(channelName, primaryUrl);
+        final String primaryUrl = "false".equalsIgnoreCase(logoUrl) ? null : resolvePrimaryLogoUrl(channelName, logoUrl);
+        final String fallbackUrl = "false".equalsIgnoreCase(logoUrl) ? null : resolveFallbackLogoUrl(channelName, primaryUrl);
 
         if (activeLogoTarget != null) {
             try {
@@ -1449,7 +1463,7 @@ public class LivePlayActivity extends BaseActivity {
             activeLogoTarget = null;
         }
 
-        if (TextUtils.isEmpty(primaryUrl) || isFinishing()) {
+        if (TextUtils.isEmpty(primaryUrl) || isFinishing() || isDestroyed()) {
             try {
                 com.bumptech.glide.Glide.with(this).clear(imgLiveIcon);
             } catch (Throwable ignored) {
@@ -1723,6 +1737,28 @@ public class LivePlayActivity extends BaseActivity {
                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && !isFocusInView(mLiveChannelView) && !isFocusInView(mRightEpgList)) {
                     focusCurrentGroupInMenu();
                     return true;
+                }
+            }
+            if (tvRightSettingLayout.getVisibility() == View.VISIBLE) {
+                if (isFocusInView(mSettingGroupView)) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        focusSettingItemList();
+                        return true;
+                    }
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_UP && mSettingGroupView.getSelectedPosition() <= 0) {
+                        focusSettingItemList();
+                        return true;
+                    }
+                } else if (isFocusInView(mSettingItemView)) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                        focusCurrentSettingGroupItem();
+                        return true;
+                    }
+                    int itemCount = liveSettingItemAdapter == null ? 0 : liveSettingItemAdapter.getData().size();
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && (itemCount == 0 || mSettingItemView.getSelectedPosition() >= itemCount - 1)) {
+                        focusCurrentSettingGroupItem();
+                        return true;
+                    }
                 }
             }
             if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_INFO || keyCode == KeyEvent.KEYCODE_HELP) {
@@ -3453,6 +3489,8 @@ public class LivePlayActivity extends BaseActivity {
 
             @Override
             public void onItemClick(TvRecyclerView parent, View itemView, int position) {
+                selectVisibleSettingGroup(position, true);
+                focusSettingItemList();
             }
         });
 
@@ -3462,6 +3500,51 @@ public class LivePlayActivity extends BaseActivity {
             public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
                 FastClickCheckUtil.check(view);
                 selectVisibleSettingGroup(position, false);
+            }
+        });
+    }
+
+    private void focusSettingItemList() {
+        if (mSettingItemView == null || liveSettingItemAdapter == null || liveSettingItemAdapter.getData().isEmpty()) {
+            return;
+        }
+        int targetPos = 0;
+        for (int i = 0; i < liveSettingItemAdapter.getData().size(); i++) {
+            LiveSettingItem item = liveSettingItemAdapter.getData().get(i);
+            if (item != null && item.isItemSelected()) {
+                targetPos = i;
+                break;
+            }
+        }
+        final int pos = targetPos;
+        mSettingItemView.setSelection(pos);
+        mSettingItemView.post(() -> {
+            if (mSettingItemView != null) {
+                mSettingItemView.setSelection(pos);
+                mSettingItemView.requestFocus();
+            }
+        });
+    }
+
+    private void focusCurrentSettingGroupItem() {
+        if (mSettingGroupView == null || liveSettingGroupAdapter == null || liveSettingGroupAdapter.getData().isEmpty()) {
+            return;
+        }
+        int selectedGroup = liveSettingGroupAdapter.getSelectedGroupIndex();
+        int visiblePos = 0;
+        for (int i = 0; i < liveSettingGroupAdapter.getData().size(); i++) {
+            LiveSettingGroup group = liveSettingGroupAdapter.getData().get(i);
+            if (group != null && group.getGroupIndex() == selectedGroup) {
+                visiblePos = i;
+                break;
+            }
+        }
+        final int pos = visiblePos;
+        mSettingGroupView.setSelection(pos);
+        mSettingGroupView.post(() -> {
+            if (mSettingGroupView != null) {
+                mSettingGroupView.setSelection(pos);
+                mSettingGroupView.requestFocus();
             }
         });
     }
@@ -3934,41 +4017,32 @@ public class LivePlayActivity extends BaseActivity {
                 @Override
                 public void onSuccess(Response<String> response) {
                     // 关键诊断日志：记录拉到的列表字节数，判断是"没拉到"还是"解析为空"
-                    String body = response.body();
+                    final String body = response.body();
                     LOG.i("echo-live-list-len:" + (body == null ? -1 : body.length()));
-                    JsonArray livesArray = TxtSubscribe.parseToJsonArray(body);
-
-                    ApiConfig.get().loadLives(livesArray);
-                    List<LiveChannelGroup> list = ApiConfig.get().getChannelGroupList();
-                    // 记录解析结果：分组数与首组频道数，定位"拉到但解析失败"
-                    int firstGroupChannels = list.isEmpty() ? 0 : list.get(0).getLiveChannels().size();
-                    LOG.i("echo-live-parse groups:" + list.size() + " firstGroupChannels:" + firstGroupChannels);
-                    // 当前线路解析为空时，自动 fallback 到下一条有频道的线路，避免直播页空白
-                    if (list.isEmpty() && tryFallbackToNextLiveSource()) {
-                        return;
-                    }
-                    if (list.isEmpty()) {
-                        mHandler.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (isFinishing() || isDestroyed()) return;
-                                setEmptyLiveChannelList();
-                            }
-                        });
-                        return;
-                    }
-                    liveChannelGroupList.clear();
-                    liveChannelGroupList.addAll(list);
-                    // 成功解析出频道，重置降级标记，允许下次空源时再次自动切换
-                    liveSourceFallbackTried = false;
-
-                    mHandler.post(new Runnable() {
-                        @Override
-                        public void run() {
+                    snapshotExecutor.execute(() -> {
+                        JsonArray livesArray = TxtSubscribe.parseToJsonArray(body);
+                        ApiConfig.get().loadLives(livesArray);
+                        final List<LiveChannelGroup> list = ApiConfig.get().getChannelGroupList();
+                        // 记录解析结果：分组数与首组频道数，定位"拉到但解析失败"
+                        int firstGroupChannels = list.isEmpty() ? 0 : list.get(0).getLiveChannels().size();
+                        LOG.i("echo-live-parse groups:" + list.size() + " firstGroupChannels:" + firstGroupChannels);
+                        mHandler.post(() -> {
                             if (isFinishing() || isDestroyed()) return;
+                            // 当前线路解析为空时，自动 fallback 到下一条有频道的线路，避免直播页空白
+                            if (list.isEmpty() && tryFallbackToNextLiveSource()) {
+                                return;
+                            }
+                            if (list.isEmpty()) {
+                                setEmptyLiveChannelList();
+                                return;
+                            }
+                            liveChannelGroupList.clear();
+                            liveChannelGroupList.addAll(list);
+                            // 成功解析出频道，重置降级标记，允许下次空源时再次自动切换
+                            liveSourceFallbackTried = false;
                             LivePlayActivity.this.showSuccess();
                             initLiveState();
-                        }
+                        });
                     });
                 }
 
@@ -4087,7 +4161,11 @@ public class LivePlayActivity extends BaseActivity {
     private void initLiveSettingGroupList() {
         liveSettingGroupList=ApiConfig.get().getLiveSettingGroupList();
         if (liveSettingGroupList.size() < 7) return;
-        liveSettingGroupList.get(3).getLiveSettingItems().get(Hawk.get(HawkConfig.LIVE_CONNECT_TIMEOUT, 1)).setItemSelected(true);
+        ArrayList<LiveSettingItem> timeoutItems = liveSettingGroupList.get(3).getLiveSettingItems();
+        if (timeoutItems != null && !timeoutItems.isEmpty()) {
+            int timeoutIdx = Math.max(0, Math.min(timeoutItems.size() - 1, Hawk.get(HawkConfig.LIVE_CONNECT_TIMEOUT, 1)));
+            timeoutItems.get(timeoutIdx).setItemSelected(true);
+        }
         liveSettingGroupList.get(4).getLiveSettingItems().get(0).setItemSelected(Hawk.get(HawkConfig.LIVE_SHOW_TIME, false));
         liveSettingGroupList.get(4).getLiveSettingItems().get(1).setItemSelected(Hawk.get(HawkConfig.LIVE_SHOW_NET_SPEED, true));
         liveSettingGroupList.get(4).getLiveSettingItems().get(2).setItemSelected(Hawk.get(HawkConfig.LIVE_SHOW_RESOLUTION, false));
@@ -4512,6 +4590,7 @@ public class LivePlayActivity extends BaseActivity {
 
                 @Override
                 public void onClick(View arg0) {
+                    mUserPaused = false;
                     if (mVideoView != null) mVideoView.start();
                     iv_play.setVisibility(View.INVISIBLE);
                     if (countDownTimer != null) countDownTimer.start();
@@ -4524,11 +4603,13 @@ public class LivePlayActivity extends BaseActivity {
                 @Override
                 public void onClick(View arg0) {
                     if (mVideoView != null && mVideoView.isPlaying()) {
+                        mUserPaused = true;
                         mVideoView.pause();
                         if (countDownTimer != null) countDownTimer.cancel();
                         iv_play.setVisibility(View.VISIBLE);
                         iv_playpause.setBackground(ContextCompat.getDrawable(LivePlayActivity.this, R.drawable.icon_play));
                     } else {
+                        mUserPaused = false;
                         if (mVideoView != null) mVideoView.start();
                         iv_play.setVisibility(View.INVISIBLE);
                         if (countDownTimer != null) countDownTimer.start();
@@ -4572,11 +4653,13 @@ public class LivePlayActivity extends BaseActivity {
                     if(event.getAction()==KeyEvent.ACTION_DOWN){
                         if(keycode==KeyEvent.KEYCODE_DPAD_CENTER||keycode==KeyEvent.KEYCODE_ENTER){
                             if (mVideoView != null && mVideoView.isPlaying()) {
+                                mUserPaused = true;
                                 mVideoView.pause();
                                 if (countDownTimer != null) countDownTimer.cancel();
                                 iv_play.setVisibility(View.VISIBLE);
                                 iv_playpause.setBackground(ContextCompat.getDrawable(LivePlayActivity.this, R.drawable.icon_play));
                             } else {
+                                mUserPaused = false;
                                 if (mVideoView != null) mVideoView.start();
                                 iv_play.setVisibility(View.INVISIBLE);
                                 if (countDownTimer != null) countDownTimer.start();

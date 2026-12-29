@@ -49,6 +49,7 @@ public class HistoryActivity extends BaseActivity {
     private TextView emptySecondary;
 
     private boolean editMode;
+    private boolean initialLoadDone = false;
     private String lastFocusedKey;
     private int lastFocusedPosition;
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
@@ -62,11 +63,15 @@ public class HistoryActivity extends BaseActivity {
     protected void init() {
         initView();
         initData(true);
+        initialLoadDone = true;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (!initialLoadDone) {
+            return;
+        }
         if (historyAdapter != null) {
             initData(getCurrentFocus() == null);
         }
@@ -192,8 +197,16 @@ public class HistoryActivity extends BaseActivity {
         initData(requestFocus, null);
     }
 
+    private void runDbTask(Runnable task) {
+        if (dbExecutor.isShutdown() || isFinishing() || isDestroyed()) return;
+        try {
+            dbExecutor.execute(task);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
+    }
+
     private void initData(final boolean requestFocus, final Runnable onLoaded) {
-        dbExecutor.execute(new Runnable() {
+        runDbTask(new Runnable() {
             @Override
             public void run() {
                 List<VodInfo> records = RoomDataManger.getAllVodRecord(100);
@@ -340,7 +353,7 @@ public class HistoryActivity extends BaseActivity {
                     public void onConfirm() {
                         final List<VodInfo> selected = new ArrayList<>(historyAdapter.getSelectedItems());
                         historyAdapter.clearSelection();
-                        dbExecutor.execute(new Runnable() {
+                        runDbTask(new Runnable() {
                             @Override
                             public void run() {
                                 for (VodInfo item : selected) {
@@ -386,7 +399,7 @@ public class HistoryActivity extends BaseActivity {
                     public void onConfirm() {
                         editMode = false;
                         historyAdapter.setEditMode(false);
-                        dbExecutor.execute(new Runnable() {
+                        runDbTask(new Runnable() {
                             @Override
                             public void run() {
                                 RoomDataManger.deleteVodRecordAll();

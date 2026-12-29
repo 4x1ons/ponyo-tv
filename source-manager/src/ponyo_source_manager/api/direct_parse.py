@@ -254,10 +254,11 @@ def _candidate_score(vod, title, lang_bucket=None):
     if s <= 0:
         return 0
     # ---- 语言感知 ----
-    if lang_t:
+    effective_lang = lang_bucket or lang_t
+    if effective_lang:
         for kw, bucket in _LANG_BUCKET.items():
             if kw in name:
-                s += 0.5 if bucket == lang_t else -2.0  # 一致加分 / 冲突沉底
+                s += 0.5 if bucket == effective_lang else -2.0  # 一致加分 / 冲突沉底
                 break
     return s
 
@@ -319,6 +320,8 @@ async def resolve_share_link(client, url):
     if ".m3u8" in url.split("?")[0]:
         return url
     try:
+        from ponyo_source_manager.core import net as _net
+        _net.check_public_url(url, timeout=5.0)
         r = await client.get(url, timeout=SHARE_TIMEOUT, headers=UA,
                              follow_redirects=True)
         m = _M3U8_REF_RE.search(r.text)

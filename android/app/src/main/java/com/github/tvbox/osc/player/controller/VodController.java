@@ -897,7 +897,7 @@ public class VodController extends BaseController {
             }
         });
 
-        mGridParseView.setLayoutManager(new V7LinearLayoutManager(getContext(), 0, false));
+        mGridParseView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(getContext(), 0, false));
         ParseAdapter parseAdapter = new ParseAdapter();
         parseAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override
@@ -905,9 +905,13 @@ public class VodController extends BaseController {
                 ParseBean parseBean = parseAdapter.getItem(position);
                 // 当前默认解析需要刷新
                 int currentDefault = parseAdapter.getData().indexOf(ApiConfig.get().getDefaultParse());
-                parseAdapter.notifyItemChanged(currentDefault);
+                if (currentDefault >= 0 && currentDefault < parseAdapter.getItemCount()) {
+                    parseAdapter.notifyItemChanged(currentDefault);
+                }
                 ApiConfig.get().setDefaultParse(parseBean);
-                parseAdapter.notifyItemChanged(position);
+                if (position >= 0 && position < parseAdapter.getItemCount()) {
+                    parseAdapter.notifyItemChanged(position);
+                }
                 listener.changeParse(parseBean);
                 hideBottom();
             }

@@ -15,6 +15,6 @@
     "key": "live_qist_ipv6",
     "name": "IPv6直播",
     "url": "https://cdn.jsdelivr.net/gh/qist/tvbox@master/tvboxtv.txt",
-    "enabled": true
+    "enabled": false
   }
 ]

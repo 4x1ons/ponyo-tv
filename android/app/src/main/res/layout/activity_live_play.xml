@@ -414,7 +414,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/vs_8"
             android:gravity="center"
-            android:text="按实体返回关闭设置"
+            android:text="确定/右键进入选项 · 左键返回分组 · 返回关闭"
             android:textColor="@color/md3_on_surface_variant"
             android:textSize="@dimen/ts_12" />
     </LinearLayout>
@@ -912,7 +912,7 @@
 		android:id="@+id/backcontroller"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:layout_alignParentBottom="true"
+		android:layout_gravity="bottom"
 		android:layout_marginBottom="10mm"
 		android:visibility="visible"
 		android:elevation="10dp"

@@ -40,11 +40,12 @@ public final class AppUpdateChecker {
     private static final String UPDATE_APK_NAME = "ponyo_update.apk";
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
-    private static final ExecutorService IO_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "ponyo-ota-checker");
+    private static final ExecutorService IO_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "ponyo-ota-worker");
         t.setDaemon(true);
         return t;
     });
+    private static volatile OkHttpClient sDownloadClient;
 
     private AppUpdateChecker() {
     }
@@ -339,7 +340,7 @@ public final class AppUpdateChecker {
             }
             if (temp.exists()) temp.delete();
             Request req = new Request.Builder().url(url).build();
-            okhttp3.Call call = httpClient().newCall(req);
+            okhttp3.Call call = downloadHttpClient().newCall(req);
             if (handle != null) {
                 handle.setCall(call);
             }
@@ -475,15 +476,66 @@ public final class AppUpdateChecker {
             lp.topMargin = Math.round(12 * activity.getResources().getDisplayMetrics().density);
             root.addView(bar, lp);
 
+            final DownloadHandle[] handleRef = new DownloadHandle[1];
             AlertDialog dialog = new AlertDialog.Builder(activity)
                     .setTitle("正在下载更新")
                     .setView(root)
-                    .setCancelable(false)
+                    .setCancelable(true)
+                    .setNegativeButton("取消下载", (d, which) -> {
+                        if (handleRef[0] != null) handleRef[0].cancel();
+                        d.dismiss();
+                    })
+                    .setOnCancelListener(d -> {
+                        if (handleRef[0] != null) handleRef[0].cancel();
+                    })
                     .create();
             dialog.show();
             dlgRef[0] = dialog;
             msgRef[0] = msgView;
             barRef[0] = bar;
+            handleRef[0] = downloadApkAsync(activity, info, new DownloadCallback() {
+                @Override
+                public void onProgress(long downloadedBytes, long totalBytes, int percent) {
+                    if (dlgRef[0] != null && dlgRef[0].isShowing()) {
+                        if (barRef[0] != null) {
+                            if (percent >= 0) {
+                                barRef[0].setIndeterminate(false);
+                                barRef[0].setProgress(percent);
+                            } else {
+                                barRef[0].setIndeterminate(true);
+                            }
+                        }
+                        if (msgRef[0] != null) {
+                            msgRef[0].setText(formatProgressText(downloadedBytes, totalBytes, percent));
+                        }
+                    }
+                }
+
+                @Override
+                public void onVerifying() {
+                    if (dlgRef[0] != null && dlgRef[0].isShowing()) {
+                        if (barRef[0] != null) barRef[0].setIndeterminate(true);
+                        if (msgRef[0] != null) msgRef[0].setText("正在校验安装包...");
+                    }
+                }
+
+                @Override
+                public void onCompleted(File apkFile) {
+                    if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
+                }
+
+                @Override
+                public void onCancelled() {
+                    if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
+                    ToastUtil.info(activity, "更新失败：" + message);
+                }
+            });
+            return;
         } catch (Throwable ignored) {
         }
         downloadApkAsync(activity, info, new DownloadCallback() {
@@ -530,8 +582,22 @@ public final class AppUpdateChecker {
         });
     }
 
-    private static void installApk(Activity activity, File apkFile) {
+    public static void installApk(Activity activity, File apkFile) {
+        if (isActivityUnavailable(activity) || apkFile == null || !apkFile.isFile()) return;
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && !activity.getPackageManager().canRequestPackageInstalls()) {
+                ToastUtil.info(activity, "请先允许「安装未知应用」权限后重试安装");
+                try {
+                    Intent permIntent = new Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + activity.getPackageName()));
+                    permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(permIntent);
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             Uri uri;
@@ -569,6 +635,19 @@ public final class AppUpdateChecker {
         OkHttpClient client = OkGoHelper.getDefaultClient();
         if (client == null) client = com.github.catvod.net.OkHttp.client();
         return client;
+    }
+
+    private static OkHttpClient downloadHttpClient() {
+        OkHttpClient cached = sDownloadClient;
+        if (cached != null) return cached;
+        OkHttpClient base = httpClient();
+        OkHttpClient built = base.newBuilder()
+                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .build();
+        sDownloadClient = built;
+        return built;
     }
 
     private static String readString(JsonObject obj, String key) {

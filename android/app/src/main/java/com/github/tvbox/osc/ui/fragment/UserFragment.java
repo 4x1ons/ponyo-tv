@@ -513,8 +513,7 @@ public class UserFragment extends BaseLazyFragment {
             tvHotList.setOnInBorderKeyEventListener((direction, view) -> {
                 if (direction == View.FOCUS_UP) {
                     if (btnHomeContinuePill != null
-                            && btnHomeContinuePill.getVisibility() == View.VISIBLE
-                            && lastFocusedPosterPos >= 4) {
+                            && btnHomeContinuePill.getVisibility() == View.VISIBLE) {
                         btnHomeContinuePill.requestFocus();
                         return true;
                     }
@@ -754,14 +753,36 @@ public class UserFragment extends BaseLazyFragment {
                         @Override
                         public void onSuccess(Response<String> response) {
                             String netJson = response.body();
-                            Hawk.put("home_hot_day", today);
-                            Hawk.put("home_hot", netJson);
                             ArrayList<Movie.Video> hotMovies = loadHots(netJson);
+                            if (hotMovies == null || hotMovies.isEmpty()) {
+                                String cachedJson = Hawk.get("home_hot", "");
+                                hotMovies = TextUtils.isEmpty(cachedJson) ? new ArrayList<>() : loadHots(cachedJson);
+                            } else {
+                                Hawk.put("home_hot_day", today);
+                                Hawk.put("home_hot", netJson);
+                            }
                             if (mActivity == null) return;
+                            final ArrayList<Movie.Video> finalMovies = hotMovies;
+                            mActivity.runOnUiThread(() -> {
+                                if (!isAdded() || finalMovies.isEmpty()) return;
+                                adapter.setNewData(finalMovies);
+                                if (currentHeroVod == null) {
+                                    bindHeroImmediate(finalMovies.get(0), false);
+                                }
+                                tryApplyInitialPosterFocus();
+                            });
+                        }
+
+                        @Override
+                        public void onError(Response<String> response) {
+                            String cachedJson = Hawk.get("home_hot", "");
+                            if (TextUtils.isEmpty(cachedJson) || mActivity == null) return;
+                            final ArrayList<Movie.Video> hotMovies = loadHots(cachedJson);
+                            if (hotMovies == null || hotMovies.isEmpty()) return;
                             mActivity.runOnUiThread(() -> {
                                 if (!isAdded()) return;
                                 adapter.setNewData(hotMovies);
-                                if (currentHeroVod == null && !hotMovies.isEmpty()) {
+                                if (currentHeroVod == null) {
                                     bindHeroImmediate(hotMovies.get(0), false);
                                 }
                                 tryApplyInitialPosterFocus();

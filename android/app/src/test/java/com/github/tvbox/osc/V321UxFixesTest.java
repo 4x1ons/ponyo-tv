@@ -47,11 +47,11 @@ public class V321UxFixesTest {
         assertEquals("湖南卫视", LivePlayActivity.resolveCanonicalLogoKey("湖南卫视 超清"));
 
         assertEquals(
-                "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png",
+                "https://api.ponyo.fun/assets/tv-logos/CCTV17.png",
                 LivePlayActivity.resolvePrimaryLogoUrl("CCTV17", "https://logo.wyfc.qzz.io/cctv17.png")
         );
         assertEquals(
-                "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png",
+                "https://api.ponyo.fun/assets/tv-logos/CCTV5%2B.png",
                 LivePlayActivity.resolvePrimaryLogoUrl("CCTV5P", null)
         );
         assertEquals(
@@ -59,11 +59,12 @@ public class V321UxFixesTest {
                 LivePlayActivity.resolvePrimaryLogoUrl("CCTV1", "https://custom.cdn.example/logo/cctv1.png")
         );
         assertEquals(
+                "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png",
+                LivePlayActivity.resolveFallbackLogoUrl("CCTV17", "https://api.ponyo.fun/assets/tv-logos/CCTV17.png")
+        );
+        assertEquals(
                 "https://epg.112114.xyz/logo/CCTV17.png",
                 LivePlayActivity.resolveFallbackLogoUrl("CCTV17", "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png")
-        );
-        assertNull(
-                LivePlayActivity.resolveFallbackLogoUrl("CCTV17", "https://epg.112114.xyz/logo/CCTV17.png")
         );
     }
 

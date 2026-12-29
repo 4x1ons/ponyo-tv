@@ -255,6 +255,9 @@ def evaluate_demotion(con: sqlite3.Connection, fp: str) -> dict:
     if is_blocked_or_dead_api(_src_api):
         return {"action": "demote", "target_state": "deny",
                 "reason": "命中失效/黑名单域名"}
+    if is_adult_source(_src_name, _src_api):
+        return {"action": "demote", "target_state": "deny",
+                "reason": "命中成人内容过滤规则"}
 
     # 连续时段失败
     consec = get_consecutive_timeslot_failures(con, fp)

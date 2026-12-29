@@ -231,7 +231,11 @@
 }
 
 -keep class com.github.catvod.Proxy { *; }
--keep class com.github.catvod.crawler.*{*;}
+-keep class com.github.catvod.crawler.** { *; }
+-keepclassmembers class * {
+    @com.whl.quickjs.wrapper.ContextSetter *;
+    @com.whl.quickjs.wrapper.Function *;
+}
 -keep class com.github.catvod.net.** { *; }
 -keep class com.github.tvbox.osc.bean.ProxyRule { *; }
 -keep class com.github.tvbox.osc.util.net.** { *; }

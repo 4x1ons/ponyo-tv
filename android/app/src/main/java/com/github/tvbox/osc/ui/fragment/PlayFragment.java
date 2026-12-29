@@ -1034,10 +1034,12 @@ public class PlayFragment extends BaseLazyFragment {
                         int selectedIndex = trackInfo.getSubtitleSelected(true);
                         boolean hasCh =false;
                         for(TrackInfoBean subtitleTrackInfoBean : subtitleTrackList) {
-                            String lowerLang = subtitleTrackInfoBean.language.toLowerCase();
+                            String lowerLang = subtitleTrackInfoBean.language == null ? "" : subtitleTrackInfoBean.language.toLowerCase();
                             if (lowerLang.contains("zh") || lowerLang.contains("ch") || lowerLang.contains("国语")) {
                                 hasCh=true;
-                                if (selectedIndex != subtitleTrackInfoBean.trackId) {
+                                boolean alreadySelected = subtitleTrackInfoBean.selected
+                                        || (mediaPlayer instanceof IjkMediaPlayer && selectedIndex == subtitleTrackInfoBean.trackId);
+                                if (!alreadySelected) {
                                     if (mediaPlayer instanceof IjkMediaPlayer) {
                                         ((IjkMediaPlayer) mediaPlayer).setTrack(subtitleTrackInfoBean.trackId);
                                     } else if (mediaPlayer instanceof ExoPlayer) {
@@ -2016,6 +2018,10 @@ public class PlayFragment extends BaseLazyFragment {
         taskResult.put("header", headers);
         taskResult.put("url", url);
         taskResult.put("parse", parse ? 1 : 0);
+        String jxFrom = playData.optString("jxFrom", jsonPlayData.optString("jxFrom", ""));
+        if (!TextUtils.isEmpty(jxFrom)) {
+            taskResult.put("jxFrom", jxFrom);
+        }
         return taskResult;
     }
 
@@ -2180,10 +2186,17 @@ public class PlayFragment extends BaseLazyFragment {
         }
     }
 
+    static boolean isStateErrorOrInactive(int state) {
+        return state == VideoView.STATE_ERROR
+                || state == VideoView.STATE_IDLE
+                || state == VideoView.STATE_PLAYBACK_COMPLETED;
+    }
+
     boolean isPlaybackStarted() {
-        if (playbackStarted) return true;
-        if (mVideoView == null) return false;
+        if (mVideoView == null) return playbackStarted;
         int state = mVideoView.getCurrentPlayState();
+        if (isStateErrorOrInactive(state)) return false;
+        if (playbackStarted) return true;
         return isStartedPlayState(state) || hasPlaybackProgress(mVideoView.getCurrentPosition()) || mVideoView.isPlaying();
     }
 
@@ -2612,7 +2625,10 @@ public class PlayFragment extends BaseLazyFragment {
 
             @Override
             public void onResponse(okhttp3.Call call, okhttp3.Response response) throws java.io.IOException {
-                String json = response.body() != null ? response.body().string() : "";
+                final String json;
+                try (okhttp3.Response res = response) {
+                    json = res.body() != null ? res.body().string() : "";
+                }
                 mHandler.post(new Runnable() {
                     @Override
                     public void run() {
@@ -2620,6 +2636,10 @@ public class PlayFragment extends BaseLazyFragment {
                         if (parseSessionId != mParseSessionId) return;
                         try {
                             JSONObject rs = jsonParse(vipUrl, json);
+                            if (rs == null) {
+                                errorWithRetry("解析错误", false);
+                                return;
+                            }
                             HashMap<String, String> headers = getHeaders(rs);
                             if (rs.optInt("parse", 0) == 1) {
                                 webHeaderMap = headers;

@@ -19,6 +19,15 @@ import java.util.ArrayList;
 public class SeriesAdapter extends BaseQuickAdapter<VodInfo.VodSeries, BaseViewHolder> {
     private RecyclerView.LayoutManager mLayoutManager;
     private int firstRowNextFocusUpId = R.id.mGridViewFlag;
+    private int currentEpisodeProgressPercent = 0;
+
+    public void setCurrentEpisodeProgressPercent(int percent) {
+        int clamped = Math.max(0, Math.min(100, percent));
+        if (this.currentEpisodeProgressPercent != clamped) {
+            this.currentEpisodeProgressPercent = clamped;
+            notifyDataSetChanged();
+        }
+    }
 
     public SeriesAdapter(RecyclerView.LayoutManager layoutManager) {
         super(R.layout.item_series, new ArrayList<>());
@@ -50,8 +59,9 @@ public class SeriesAdapter extends BaseQuickAdapter<VodInfo.VodSeries, BaseViewH
             stateRail.setVisibility(item.selected ? View.VISIBLE : View.INVISIBLE);
         }
         if (pb != null) {
-            pb.setVisibility(item.selected ? View.VISIBLE : View.GONE);
-            pb.setProgress(item.selected ? 62 : 0);
+            boolean showPb = item.selected && currentEpisodeProgressPercent > 0;
+            pb.setVisibility(showPb ? View.VISIBLE : View.GONE);
+            pb.setProgress(showPb ? currentEpisodeProgressPercent : 0);
             pb.setProgressDrawable(ContextCompat.getDrawable(mContext, R.drawable.bg_cinema_coral_bar));
         }
 

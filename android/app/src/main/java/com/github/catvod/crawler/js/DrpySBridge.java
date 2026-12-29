@@ -52,6 +52,7 @@ public class DrpySBridge {
         return v;
     }
 
+    @androidx.annotation.Keep
     @ContextSetter
     public void setJSContext(QuickJSContext runtime) {
         this.runtime = runtime;

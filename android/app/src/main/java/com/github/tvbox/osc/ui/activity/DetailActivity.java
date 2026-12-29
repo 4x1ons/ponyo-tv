@@ -2162,9 +2162,9 @@ public class DetailActivity extends BaseActivity {
         }
         final QuickSearchDialog dialogRef = new QuickSearchDialog(DetailActivity.this);
         quickSearchDialog = dialogRef;
+        dialogRef.show();
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH, quickSearchData));
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD, quickSearchWord));
-        dialogRef.show();
         if (pauseRunnable != null && pauseRunnable.size() > 0) {
             searchExecutorService = Executors.newFixedThreadPool(5);
             for (Runnable runnable : pauseRunnable) {
