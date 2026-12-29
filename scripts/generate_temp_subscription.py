@@ -113,7 +113,13 @@ def _probe_cms_status_and_format(api: str, timeout: int = 6) -> tuple[bool, bool
 
 def _detect_cms_site(api: str, cache_entry: Any = None, max_cache_age_s: float = 86400.0) -> tuple[list[str] | None, bool, bool, str | None]:
     """并发检测单个 HTTP CMS 站点的顶级分类、是否死站、是否实际返回 JSON。
-    优先命中 24h 内新鲜缓存，否则合并为单次网络检测（连接失败立即快退）。"""
+    优先命中 24h 内新鲜且通过白名单校验的缓存，否则合并为单次网络检测（连接失败立即快退）。"""
+    from ponyo_source_manager.core.source_filters import (
+        ALLOWED_OUTPUT_CATEGORIES,
+        MUSIC_ALLOWED_CATEGORIES,
+        is_adult_category_list,
+        is_music_exempt_site,
+    )
     if isinstance(cache_entry, dict):
         cached_cats = cache_entry.get("cats")
         at_raw = str(cache_entry.get("at") or "").strip()
@@ -123,7 +129,11 @@ def _detect_cms_site(api: str, cache_entry: Any = None, max_cache_age_s: float =
                 dt = datetime.fromisoformat(at_raw.replace("Z", "+00:00"))
                 if dt.tzinfo is None:
                     dt = dt.replace(tzinfo=timezone.utc)
-                if (datetime.now(timezone.utc) - dt).total_seconds() < max_cache_age_s:
+                is_music = is_music_exempt_site(api=api, categories=cached_cats)
+                allowed_set = MUSIC_ALLOWED_CATEGORIES if is_music else ALLOWED_OUTPUT_CATEGORIES
+                bad_cache, _ = is_adult_category_list(cached_cats, is_music_exempt=is_music)
+                all_allowed = all(str(c).strip() in allowed_set for c in cached_cats)
+                if not bad_cache and all_allowed and (datetime.now(timezone.utc) - dt).total_seconds() < max_cache_age_s:
                     cached_is_json = cache_entry.get("is_json")
                     if cached_is_json is None:
                         low_api = str(api or "").lower()
@@ -185,6 +195,9 @@ BLOCKED_KEYS = {
     "X细胞资源网采集接口",
     "魔爪资源采集网采集接口",
     "麒麟资源站全站采集接口",
+    "蝙蝠",
+    "迅游采集",
+    "api_vnzyz_com",
 }
 
 # 官源（VIP 解析源）：腾讯/芒果/爱奇艺/优酷 官方源。它们 play 返回 VIP 页面地址 + jx 标记，
@@ -1421,10 +1434,47 @@ def main() -> None:
         _deduped.append(_s)
     vod_sites = _deduped
     vod_sites = _apply_site_dedup(vod_sites)
+    def _persist_adult_denylist(db_con: sqlite3.Connection, adult_sites: list[dict[str, Any]], now_ts: str) -> int:
+        if not adult_sites:
+            return 0
+        fps: set[str] = set()
+        for site_obj in adult_sites:
+            skey = str(site_obj.get("key") or "").strip()
+            sapi = str(site_obj.get("api") or "").strip()
+            if skey:
+                for row in db_con.execute(
+                    "SELECT DISTINCT n.fingerprint FROM norm_source n "
+                    "JOIN raw_source r ON r.id = n.raw_id WHERE r.site_key = ?",
+                    (skey,),
+                ).fetchall():
+                    fps.add(str(row[0]))
+            if sapi.startswith(("http://", "https://")):
+                for row in db_con.execute(
+                    "SELECT DISTINCT n.fingerprint FROM norm_source n "
+                    "JOIN raw_source r ON r.id = n.raw_id WHERE r.api = ?",
+                    (sapi,),
+                ).fetchall():
+                    fps.add(str(row[0]))
+        if not fps:
+            return 0
+        db_con.executemany(
+            "INSERT OR REPLACE INTO list_state(fingerprint, state, reason, updated_at) "
+            "VALUES(?, 'deny', 'adult_auto_block', ?)",
+            [(fp, now_ts) for fp in fps],
+        )
+        db_con.commit()
+        return len(fps)
+
+    from datetime import datetime as _dt, timezone as _tz
+    _now_iso = _dt.now(_tz.utc).isoformat()
+    _adult_blocked_records: list[dict[str, Any]] = []
     _adult_tokens = list(dict.fromkeys([str(k) for k in load_taxonomy().get("adult_deny", [])] + ["杏吧", "母鸡", "极品资源"]))
     # 清洗名前先做一次原始 name/key/api 成人过滤，避免 _assign_names() 剥掉 🔞 导致漏网
+    _before_pre_adult = list(vod_sites)
     vod_sites, _pre_adult_dropped = _gs._filter_adult_sites(vod_sites, _adult_tokens)
     if _pre_adult_dropped:
+        _kept_ids = {id(x) for x in vod_sites}
+        _adult_blocked_records.extend(x for x in _before_pre_adult if id(x) not in _kept_ids)
         print(f"[adult-filter] 预清洗剔除 {len(_pre_adult_dropped)} 个成人源: {_pre_adult_dropped}")
     vod_sites = vod_sites[: args.limit * 2]
     _assign_names(vod_sites)
@@ -1440,11 +1490,15 @@ def main() -> None:
                 s["categories"] = list(DRPY_DEFAULT_CATS)
                 s["category_provenance"] = "default_drpy"
 
+    from ponyo_source_manager.core.source_filters import (
+        ALLOWED_OUTPUT_CATEGORIES as _ALLOWED_OUT_CATS,
+        MUSIC_ALLOWED_CATEGORIES as _MUSIC_CATS,
+        is_adult_category_list as _is_adult_cat_list,
+        is_music_exempt_site as _is_music_exempt,
+    )
     cache = _load_cache()
-    _pure_adult_keys: set[str] = set()  # 被判定为纯色情站的源 key（整源剔除）
+    _pure_adult_keys: set[str] = set()  # 被判定为纯色情/野生分类站的源 key（整源剔除）
     _dead_http_keys: set[str] = set()   # 实测 403/404/410/5xx 或 XML 无分类死站 key（整源剔除）
-    from datetime import datetime as _dt, timezone as _tz
-    _now_iso = _dt.now(_tz.utc).isoformat()
     with ThreadPoolExecutor(max_workers=12) as ex:
         futs = {
             ex.submit(_detect_cms_site, str(s.get("api", "") or ""), cache.get(str(s.get("api", "") or ""))): s
@@ -1467,14 +1521,26 @@ def main() -> None:
                 continue
             entry = cache.get(api)
             if cats:
+                is_music = _is_music_exempt(name=str(s.get("name") or ""), key=str(s.get("key") or ""), api=api, categories=cats)
+                bad_cats, bad_reason = _is_adult_cat_list(cats, is_music_exempt=is_music)
+                if bad_cats:
+                    print(f"[adult-filter] 拦截异常/成人分类源 ({bad_reason}): {s.get('name')} ({api}) cats={cats[:6]}")
+                    _pure_adult_keys.add(str(s.get("key", "")))
+                    _adult_blocked_records.append(s)
+                    cache.pop(api, None)
+                    continue
+                allowed_set = _MUSIC_CATS if is_music else _ALLOWED_OUT_CATS
+                cats = [c for c in cats if str(c).strip() in allowed_set]
+                if not cats:
+                    _pure_adult_keys.add(str(s.get("key", "")))
+                    _adult_blocked_records.append(s)
+                    cache.pop(api, None)
+                    continue
                 s["categories"] = cats
                 s["category_provenance"] = "detected"
                 cache[api] = {"sig": "", "at": _now_iso, "cats": cats, "is_json": bool(is_json)}
                 continue
-            # cats 为 None：区分「纯色情整源剔除」与「接口故障/无分类」。
-            # _detect_top_categories 命中纯色情占比时会把 api 记入 PURE_ADULT_APIS；
-            # 此外兜底复核该源已声明分类(raw_json categories)/缓存分类的占比，
-            # 防止缓存里残留旧词表探测到的色情分类(如"森林")被回退填回。
+            # cats 为 None：区分「纯色情/野生分类整源剔除」与「接口故障/无分类」。
             declared_names = [
                 str(x) for x in (s.get("categories") or []) if str(x).strip()
             ]
@@ -1482,12 +1548,12 @@ def main() -> None:
                 declared_names = [str(x) for x in (entry.get("cats") or [])]
             elif not declared_names and isinstance(entry, list):
                 declared_names = [str(x) for x in entry]
-            is_pure_adult = (api in _gs.PURE_ADULT_APIS) or (
-                declared_names
-                and _is_pure_adult_categories(declared_names, _adult_tokens)
-            )
+            is_music = _is_music_exempt(name=str(s.get("name") or ""), key=str(s.get("key") or ""), api=api, categories=declared_names)
+            bad_decl, _ = _is_adult_cat_list(declared_names, is_music_exempt=is_music) if declared_names else (False, "")
+            is_pure_adult = (api in _gs.PURE_ADULT_APIS) or bad_decl
             if is_pure_adult:
                 _pure_adult_keys.add(str(s.get("key", "")))
+                _adult_blocked_records.append(s)
                 cache.pop(api, None)  # 清掉色情缓存，防止回退
                 continue
             # XML(type=0) 无分类且无历史缓存/声明分类 -> 剔除
@@ -1496,29 +1562,43 @@ def main() -> None:
                 _dead_http_keys.add(str(s.get("key", "")))
                 cache.pop(api, None)
                 continue
-            # 接口故障/无分类：回退缓存保持可用
-            if isinstance(entry, dict):
-                s["categories"] = list(entry.get("cats") or [])
-                s["category_provenance"] = "cache"
-            elif isinstance(entry, list):
-                s["categories"] = list(entry)
-                s["category_provenance"] = "cache-legacy"
+            # 接口故障/无分类：仅回退通过白名单校验的缓存
+            fallback_cats = (
+                list(entry.get("cats") or [])
+                if isinstance(entry, dict)
+                else (list(entry) if isinstance(entry, list) else [])
+            )
+            if fallback_cats:
+                allowed_set = _MUSIC_CATS if is_music else _ALLOWED_OUT_CATS
+                fallback_cats = [c for c in fallback_cats if str(c).strip() in allowed_set]
+                bad_fb, _ = _is_adult_cat_list(fallback_cats, is_music_exempt=is_music) if fallback_cats else (True, "empty")
+                if not bad_fb and fallback_cats:
+                    s["categories"] = fallback_cats
+                    s["category_provenance"] = "cache" if isinstance(entry, dict) else "cache-legacy"
+                else:
+                    cache.pop(api, None)
+                    _pure_adult_keys.add(str(s.get("key", "")))
+                    _adult_blocked_records.append(s)
     # 整源剔除实测 403/404/410/5xx 死站
     if _dead_http_keys:
         before = len(vod_sites)
         vod_sites = [s for s in vod_sites if str(s.get("key", "")) not in _dead_http_keys]
         print(f"[cms-dead] 剔除 {before - len(vod_sites)} 个死站: {sorted(_dead_http_keys)}")
-    # 整源剔除纯色情站（名字干净但分类全为成人内容，如"森林" slapibf.com）
+    # 整源剔除纯色情站（名字干净但分类/片名为成人内容）
     if _pure_adult_keys:
         before = len(vod_sites)
         vod_sites = [s for s in vod_sites if str(s.get("key", "")) not in _pure_adult_keys]
-        print(f"[adult-filter] 剔除 {before - len(vod_sites)} 个纯色情源: {sorted(_pure_adult_keys)}")
-    # 名字级成人过滤：兜住走 DRPy 本地兜底分类(未被分类占比命中)的名字级成人站，
-    # 如"麻豆社[密]"(logo=madou.club, csp_madou 麻豆传媒爬虫)。复用 publishing 的
-    # _filter_adult_sites(命中 adult_deny 词即剔除, 自动豁免 WebDAV 网盘的 AV 误判)。
+        print(f"[adult-filter] 剔除 {before - len(vod_sites)} 个纯色情/野生分类源: {sorted(_pure_adult_keys)}")
+    # 名字级成人过滤：兜住走 DRPy 本地兜底分类(未被分类占比命中)的名字级成人站
+    _before_name_adult = list(vod_sites)
     vod_sites, _name_dropped = _gs._filter_adult_sites(vod_sites, _adult_tokens)
     if _name_dropped:
+        _kept_ids2 = {id(x) for x in vod_sites}
+        _adult_blocked_records.extend(x for x in _before_name_adult if id(x) not in _kept_ids2)
         print(f"[adult-filter] 名字级剔除 {len(_name_dropped)} 个成人源: {_name_dropped}")
+    _denied_n = _persist_adult_denylist(con, _adult_blocked_records, _now_iso)
+    if _denied_n:
+        print(f"[adult-filter] 自动永久拉黑写入 list_state=deny: {_denied_n} 条指纹")
     _save_cache(cache)
     # 站点级分类覆盖（config/site-category-overrides.json）：官源等无法 ac=list 检测的源补少儿等分类
     _override_n = apply_site_category_overrides(vod_sites)
