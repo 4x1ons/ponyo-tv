@@ -387,6 +387,24 @@
       "category_provenance": "detected"
     },
     {
+      "key": "mdzyw",
+      "name": "魔都",
+      "type": 1,
+      "api": "http://www.mdzyapi.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "categories": [
+        "动漫",
+        "电影",
+        "电视剧",
+        "综艺",
+        "体育",
+        "短剧"
+      ],
+      "category_provenance": "detected"
+    },
+    {
       "key": "itv_07",
       "name": "厂长-二号",
       "type": 1,
@@ -421,24 +439,6 @@
       "category_provenance": "detected",
       "type": 1,
       "searchable": 1
-    },
-    {
-      "key": "modu_direct",
-      "name": "魔都直连",
-      "type": 1,
-      "api": "https://caiji.moduapi.cc/api.php/provide/vod",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "categories": [
-        "动漫",
-        "电影",
-        "电视剧",
-        "综艺",
-        "体育",
-        "短剧"
-      ],
-      "category_provenance": "detected"
     },
     {
       "key": "itv_05",
@@ -503,6 +503,24 @@
         "综艺",
         "动漫",
         "体育"
+      ],
+      "category_provenance": "detected"
+    },
+    {
+      "key": "s06",
+      "name": "爱奇艺",
+      "type": 1,
+      "api": "https://www.iqiyizyapi.com/api.php/provide/vod/at/json/",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "categories": [
+        "电影",
+        "电视剧",
+        "综艺",
+        "动漫",
+        "体育",
+        "短剧"
       ],
       "category_provenance": "detected"
     },
@@ -1870,24 +1888,6 @@
       "type": 3,
       "timeout": 12,
       "api": "csp_HeMa",
-      "jar": "https://api.ponyo.fun/assets/jar/2ff484674c512cc9ea6e9d52f54e7154de113e7aee83230e493259655f71b3ec.jar;md5;00280b06bb5a8f8334902fc59995978f",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "categories": [
-        "电影",
-        "电视剧",
-        "综艺",
-        "动漫"
-      ],
-      "category_provenance": "default_drpy"
-    },
-    {
-      "key": "csp_Czsapp",
-      "name": "[宝盒接口] 厂长-十七",
-      "type": 3,
-      "api": "csp_Czsapp",
-      "ext": "https://www.4kcz.com",
       "jar": "https://api.ponyo.fun/assets/jar/2ff484674c512cc9ea6e9d52f54e7154de113e7aee83230e493259655f71b3ec.jar;md5;00280b06bb5a8f8334902fc59995978f",
       "searchable": 1,
       "quickSearch": 1,
