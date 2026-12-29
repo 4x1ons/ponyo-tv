@@ -208,3 +208,67 @@ def test_daily_publish_validate_blocks_adult_and_wild_categories():
         }
     )
     assert "总源 2" in summary
+
+
+def test_mainstream_cms_with_minor_adult_subcats_not_false_positive():
+    jisu = [
+        "电视剧", "电影", "欧美剧", "香港剧", "韩剧", "日剧", "马泰剧", "伦理片", "动作片", "爱情片",
+        "喜剧片", "科幻片", "恐怖片", "剧情片", "战争片", "记录片", "动漫", "内地剧", "动画片", "中国动漫",
+        "日本动漫", "欧美动漫", "综艺", "台湾剧", "体育赛事", "大陆综艺", "日韩综艺", "港台综艺", "欧美综艺",
+        "灾难片", "悬疑片", "犯罪片", "奇幻片", "短剧", "预告片", "足球", "篮球", "台球", "其他赛事",
+        "古装仙侠", "现代都市", "穿越年代", "言情总裁", "重生民国", "反转爽剧", "脑洞悬疑", "擦边短剧", "AI漫剧",
+    ]
+    zuid = [
+        "电影", "电视剧", "综艺", "动漫", "动作片", "喜剧片", "爱情片", "科幻片", "恐怖片", "剧情片",
+        "战争片", "国产剧", "欧美剧", "韩剧", "日剧", "港剧", "台剧", "泰剧", "纪录片", "海外剧",
+        "大陆综艺", "日韩综艺", "港台综艺", "欧美综艺", "国产动漫", "日韩动漫", "欧美动漫", "动画片", "港台动漫",
+        "海外动漫", "演唱会", "体育赛事", "篮球", "足球", "预告片", "斯诺克", "影视解说", "爽文短剧",
+        "伦理", "港台三级", "韩国伦理", "西方伦理", "日本伦理", "两性课堂", "写真热舞", "4K电影", "有声动漫",
+        "女频恋爱", "反转爽剧", "古装仙侠", "年代穿越", "脑洞悬疑", "现代都市", "邵氏电影", "Netflix电影",
+        "Netflix自制剧", "擦边短剧", "科普学习", "漫剧",
+    ]
+    modu = [
+        "国产动漫", "日韩动漫", "欧美动漫", "港台动漫", "动漫电影", "里番动漫", "电影", "连续剧", "综艺",
+        "动作片", "喜剧片", "爱情片", "科幻片", "恐怖片", "剧情片", "战争片", "惊悚片", "家庭片", "古装片",
+        "历史片", "悬疑片", "犯罪片", "灾难片", "记录片", "短片", "国产剧", "香港剧", "韩国剧", "欧美剧",
+        "台湾剧", "日本剧", "海外剧", "泰国剧", "大陆综艺", "港台综艺", "日韩综艺", "欧美综艺", "短剧",
+        "伦理片", "体育", "足球", "AI漫剧",
+    ]
+    for sample in (jisu, zuid, modu):
+        assert is_adult_category_list(sample) == (False, "")
+
+    # Pure adult sources remain strictly blocked
+    assert is_adult_category_list(["国产自拍", "欧美极品", "动漫", "HEYZO", "独家DMM"])[0] is True
+    assert is_adult_category_list(["视频一区", "视频二区", "视频三区"])[0] is True
+
+
+def test_wujinapi_mirrors_deduplicated():
+    sites = [
+        {"key": "w1", "name": "无尽1", "api": "https://api.wujinapi.cc/api.php/provide/vod/"},
+        {"key": "w2", "name": "无尽2", "api": "https://api.wujinapi.me/api.php/provide/vod"},
+    ]
+    deduped = gs._apply_site_dedup(sites)
+    assert len(deduped) == 1
+    assert deduped[0]["key"] == "w1"
+
+
+def test_self_host_custom_jars_handles_404_rescue_and_drop(tmp_path: Path):
+    import urllib.error
+
+    gts = _load_script("generate_temp_subscription")
+    sites = [
+        {"key": "rescue", "api": "csp_XBPQ", "jar": "https://dead.example/404.jpg;md5;1111"},
+        {"key": "drop", "api": "csp_Missing", "jar": "https://dead.example/404.jpg;md5;1111"},
+    ]
+
+    def _raise_404(u: str) -> bytes:
+        raise urllib.error.HTTPError(u, 404, "Not Found", {}, None)
+
+    stats = gts._self_host_custom_jars(
+        sites, tmp_path, None, fetch_fn=_raise_404, spider_classes={"XBPQ"}
+    )
+    assert stats["rescued_404"] == 1
+    assert stats["dropped_404"] == 1
+    assert [s["key"] for s in sites] == ["rescue"]
+    assert "jar" not in sites[0]
+

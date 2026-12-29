@@ -137,8 +137,6 @@ HARD_ADULT_CATEGORY_TOKENS: tuple[str, ...] = (
     "人兽",
     "色情",
     "情色",
-    "三级",
-    "里番",
     "禁漫",
     "18av",
     "missav",
@@ -381,7 +379,7 @@ def is_adult_category_list(
         if str(t).strip() and str(t).strip() not in _NON_CONTENT_DENY_TOKENS
     ]
     hits = sum(1 for n in names if any(t.lower() in n.lower() for t in deny_tokens))
-    if hits >= 2 or (hits / len(names)) >= 0.25:
+    if (hits / len(names)) >= 0.25:
         return True, f"adult_category_ratio:{hits}/{len(names)}"
 
     if is_music_exempt:

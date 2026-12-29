@@ -427,7 +427,7 @@ SITE_GROUPS: list[list[str]] = [
     ["api.ukuapi88.com", "api.ukuapi.com", "ukuapi.com"],
     ["api.1080zyku.com", "1080zyku.com"],
     ["caiji.maotaizy.cc", "maotaizy.cc"],
-    ["api.wujinapi.me", "wujinapi.com"],
+    ["api.wujinapi.cc", "wujinapi.cc", "api.wujinapi.me", "wujinapi.me", "wujinapi.com"],
     ["feisuzyapi.com"],
     ["haiwaikan.com"],
     ["caiji.kuaichezy.org", "kuaichezy.org", "caiji.kczyapi.com", "kczyapi.com"],
@@ -911,10 +911,12 @@ def _self_host_custom_jars(
     base_url: str = "https://api.ponyo.fun",
     fetch_fn=None,
     danger_fn=None,
+    spider_classes: set[str] | None = None,
 ) -> dict[str, int]:
     """Mirror safe external site JARs under data/approved-assets/jar/{sha256}.jar and rewrite URLs."""
+    import urllib.error as _uerr
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
-    stats = {"rewritten": 0, "cached": 0, "skipped_danger": 0, "failed": 0}
+    stats = {"rewritten": 0, "cached": 0, "skipped_danger": 0, "failed": 0, "rescued_404": 0, "dropped_404": 0}
     jar_dir = sm_root / "data" / "approved-assets" / "jar"
     jar_dir.mkdir(parents=True, exist_ok=True)
     map_path = jar_dir / "custom_jar_map.json"
@@ -945,21 +947,26 @@ def _self_host_custom_jars(
     expires_iso = (now + _td(days=90)).isoformat()
     dirty_map = False
     session_cache: dict[str, tuple[str, str] | None] = {}
+    keep_sites: list[dict[str, Any]] = []
 
     for s in sites:
         raw_jar = str(s.get("jar") or "").strip()
         if not raw_jar:
+            keep_sites.append(s)
             continue
         clean_url = raw_jar.split(";md5;", 1)[0].strip()
         if clean_url.startswith("img+"):
             clean_url = clean_url[4:].strip()
         low = clean_url.lower()
         if not clean_url.startswith(("http://", "https://")):
+            keep_sites.append(s)
             continue
         if "api.ponyo.fun/assets/jar/" in low:
+            keep_sites.append(s)
             continue
         if any(pat in low for pat in DANGEROUS_EXTERNAL_JAR_PATTERNS):
             stats["skipped_danger"] += 1
+            keep_sites.append(s)
             continue
 
         if clean_url not in session_cache:
@@ -996,15 +1003,33 @@ def _self_host_custom_jars(
                             url_map[clean_url] = {"sha256": sha256, "md5": md5, "updated_at": now_iso}
                             dirty_map = True
                             session_cache[clean_url] = (sha256, md5)
+                except _uerr.HTTPError as http_err:
+                    if getattr(http_err, "code", None) in (404, 410):
+                        session_cache[clean_url] = ("__DEAD_404__", "")
+                    else:
+                        stats["failed"] += 1
+                        session_cache[clean_url] = None
                 except Exception:
                     stats["failed"] += 1
                     session_cache[clean_url] = None
 
         entry = session_cache.get(clean_url)
+        if entry == ("__DEAD_404__", ""):
+            api = str(s.get("api") or "").strip()
+            if spider_classes and api.startswith("csp_") and api[4:] in spider_classes:
+                s.pop("jar", None)
+                stats["rescued_404"] += 1
+                keep_sites.append(s)
+            else:
+                stats["dropped_404"] += 1
+            continue
         if entry:
             sha256, md5 = entry
             s["jar"] = f"{base_url}/assets/jar/{sha256}.jar;md5;{md5}"
             stats["rewritten"] += 1
+        keep_sites.append(s)
+
+    sites[:] = keep_sites
 
     if dirty_map:
         try:
@@ -1629,7 +1654,7 @@ def main() -> None:
     if synced_md5:
         print(f"[spider-md5] 同步真实 MD5: {synced_md5}")
     if not args.no_self_host_jars:
-        jar_stats = _self_host_custom_jars(final_sites, sm_root, con)
+        jar_stats = _self_host_custom_jars(final_sites, sm_root, con, spider_classes=spider_classes)
         print(f"[self-host-jars] {jar_stats}")
     result["sites"] = final_sites
     result["parses"] = _clean_parses(list(template.get("parses", [])))
