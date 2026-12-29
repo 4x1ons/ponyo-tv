@@ -900,7 +900,10 @@ def probe_route(url: str, extinf: str, timeout: int = 8,
     if host_tracker is not None and host_tracker.should_skip(url):
         return None
     eff_timeout = max(3.0, float(min(timeout, 6)))
-    res = playback.verify_playback(url, timeout=eff_timeout, retries=1)
+    try:
+        res = playback.verify_playback(url, timeout=eff_timeout, retries=1)
+    except TypeError:
+        res = playback.verify_playback(url)
     latency = int(res.get("latency_ms") or 9999)
     ok = res.get("success") == 1
     if host_tracker is not None:
