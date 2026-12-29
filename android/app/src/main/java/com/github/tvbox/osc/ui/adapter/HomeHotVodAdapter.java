@@ -78,10 +78,12 @@ public class HomeHotVodAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
 
         ProgressBar pb = helper.getView(R.id.pbWatchProgress);
         if (pb != null) {
-            if (item != null && item.note != null && item.note.startsWith("上次看到")) {
-                pb.setProgress(100);
+            int progress = item == null ? -1 : HomeContinueAdapter.parseProgressOrHidden(item.tag);
+            if (progress > 0) {
+                pb.setProgress(progress);
                 pb.setVisibility(View.VISIBLE);
             } else {
+                pb.setProgress(0);
                 pb.setVisibility(View.GONE);
             }
         }

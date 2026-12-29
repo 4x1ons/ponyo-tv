@@ -133,7 +133,31 @@ public class ExoPlayer extends ExoMediaPlayer {
      * 默认 false，仅对已知异常设备/解码器组合返回 true。
      */
     private boolean shouldDisableAsyncQueueing() {
-        // TODO: 根据设备型号、SoC、Android 版本、解码器名称维护白名单
+        return shouldDisableAsyncQueueing(
+                android.os.Build.VERSION.SDK_INT,
+                android.os.Build.MANUFACTURER,
+                android.os.Build.MODEL,
+                android.os.Build.HARDWARE);
+    }
+
+    /**
+     * Pure-Java whitelist check for disabling MediaCodec asynchronous queueing on older TV SoCs.
+     */
+    public static boolean shouldDisableAsyncQueueing(int sdkInt, String manufacturer, String model, String hardware) {
+        if (sdkInt < 30) {
+            return true;
+        }
+        if (sdkInt <= 31) {
+            String sig = ((manufacturer == null ? "" : manufacturer) + " "
+                    + (model == null ? "" : model) + " "
+                    + (hardware == null ? "" : hardware)).toLowerCase(java.util.Locale.US);
+            String[] tokens = {"amlogic", "meson", "rockchip", "rk3", "allwinner", "sunxi", "mstar", "hisilicon", "hi37"};
+            for (String token : tokens) {
+                if (sig.contains(token)) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 

@@ -217,7 +217,7 @@ public class UserFragment extends BaseLazyFragment {
         if (hotList != null) {
             hotList.setNestedScrollingEnabled(false);
             if (hotList.getLayoutManager() == null) {
-                hotList.setLayoutManager(new V7GridLayoutManager(mContext, 7));
+                hotList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(mContext, 7));
             }
         }
         androidx.core.widget.NestedScrollView homeScroll = view.findViewById(R.id.homeScroll);
@@ -241,7 +241,7 @@ public class UserFragment extends BaseLazyFragment {
         if (tvHotList != null && !(tvHotList.getLayoutManager() instanceof V7GridLayoutManager)) {
             tvHotList.setVisibility(View.VISIBLE);
             tvHotList.setHasFixedSize(true);
-            tvHotList.setLayoutManager(new V7GridLayoutManager(this.mContext, 7));
+            tvHotList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 7));
         }
         refreshContinueWatchingShelf();
     }
@@ -292,13 +292,19 @@ public class UserFragment extends BaseLazyFragment {
     }
 
     private String resolveHistoryProgressTag(VodInfo vodInfo) {
-        if (vodInfo == null || vodInfo.playIndex < 0) return "";
+        if (vodInfo == null) return "";
+        int pct = com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(
+                vodInfo.playPosition, vodInfo.playDuration);
+        if (pct > 0) {
+            return String.valueOf(pct);
+        }
+        if (vodInfo.playIndex < 0) return "";
         try {
             if (vodInfo.seriesMap != null && vodInfo.playFlag != null) {
                 List<VodInfo.VodSeries> list = vodInfo.seriesMap.get(vodInfo.playFlag);
                 if (list != null && !list.isEmpty()) {
-                    int pct = Math.max(5, Math.min(100, (int) (((vodInfo.playIndex + 1L) * 100L) / list.size())));
-                    return String.valueOf(pct);
+                    int epPct = Math.max(5, Math.min(100, (int) (((vodInfo.playIndex + 1L) * 100L) / list.size())));
+                    return String.valueOf(epPct);
                 }
             }
         } catch (Throwable ignored) {
@@ -320,26 +326,14 @@ public class UserFragment extends BaseLazyFragment {
             tvHomeContinueText.setText(label);
         }
         if (pbHomeContinue != null) {
-            int progress = 0;
-            try {
-                if (!TextUtils.isEmpty(latestContinueVod.tag)) {
-                    progress = Integer.parseInt(latestContinueVod.tag);
-                }
-            } catch (NumberFormatException ignored) {
-            }
+            int progress = com.github.tvbox.osc.ui.adapter.HomeContinueAdapter.parseProgressOrHidden(latestContinueVod.tag);
             if (progress > 0) {
                 pbHomeContinue.setVisibility(View.VISIBLE);
-                pbHomeContinue.setProgress(Math.max(5, Math.min(100, progress)));
+                pbHomeContinue.setProgress(progress);
             } else {
+                pbHomeContinue.setProgress(0);
                 pbHomeContinue.setVisibility(View.GONE);
             }
-            try {
-                if (!TextUtils.isEmpty(latestContinueVod.tag)) {
-                    progress = Math.max(8, Math.min(100, Integer.parseInt(latestContinueVod.tag)));
-                }
-            } catch (NumberFormatException ignored) {
-            }
-            pbHomeContinue.setProgress(progress);
         }
         btnHomeContinuePill.setVisibility(View.VISIBLE);
     }

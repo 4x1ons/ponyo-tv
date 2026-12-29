@@ -1207,10 +1207,12 @@ public class DetailActivity extends BaseActivity {
         }
         if (!TextUtils.isEmpty(mVideo.pic)) {
             String resolvedPic = DefaultConfig.checkReplaceProxy(mVideo.pic);
+            int detW = AutoSizeUtils.mm2px(mContext, 210);
+            int detH = AutoSizeUtils.mm2px(mContext, 315);
             com.github.tvbox.osc.util.ImgUtil.load(resolvedPic, ivThumb,
-                    AutoSizeUtils.dp2px(mContext, 16),
-                    AutoSizeUtils.mm2px(mContext, 210),
-                    AutoSizeUtils.mm2px(mContext, 315), mVideo.name);
+                    0,
+                    Math.min(720, Math.round(detW * 1.5f)),
+                    Math.min(1080, Math.round(detH * 1.5f)), mVideo.name);
             com.github.tvbox.osc.util.AmbientBackdropHelper.loadBackdropAndAura(
                     this, resolvedPic, ivDetailBackdrop, detailPosterAura);
         } else {

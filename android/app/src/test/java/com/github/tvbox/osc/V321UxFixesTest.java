@@ -153,4 +153,31 @@ public class V321UxFixesTest {
         assertEquals(50, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(1800000L, 3600000L));
         assertEquals(100, com.github.tvbox.osc.ui.adapter.HistoryAdapter.computeProgressPercent(3700000L, 3600000L));
     }
+
+    @Test
+    public void exoAsyncQueueWhitelistAndContinueProgressAndCooldownPrev() {
+        // ExoPlayer SoC/API whitelist
+        org.junit.Assert.assertTrue(com.github.tvbox.osc.player.ExoPlayer.shouldDisableAsyncQueueing(29, "Google", "Pixel", "qcom"));
+        org.junit.Assert.assertTrue(com.github.tvbox.osc.player.ExoPlayer.shouldDisableAsyncQueueing(30, "Xiaomi", "MiBox", "amlogic"));
+        org.junit.Assert.assertTrue(com.github.tvbox.osc.player.ExoPlayer.shouldDisableAsyncQueueing(31, "Generic", "TV", "rk3566"));
+        org.junit.Assert.assertFalse(com.github.tvbox.osc.player.ExoPlayer.shouldDisableAsyncQueueing(33, "Xiaomi", "MiBox", "amlogic"));
+        org.junit.Assert.assertFalse(com.github.tvbox.osc.player.ExoPlayer.shouldDisableAsyncQueueing(31, "Google", "Pixel 6", "tensor"));
+
+        // HomeContinueAdapter progress helper (no fake 42% / 100%)
+        assertEquals(-1, com.github.tvbox.osc.ui.adapter.HomeContinueAdapter.parseProgressOrHidden(null));
+        assertEquals(-1, com.github.tvbox.osc.ui.adapter.HomeContinueAdapter.parseProgressOrHidden(""));
+        assertEquals(-1, com.github.tvbox.osc.ui.adapter.HomeContinueAdapter.parseProgressOrHidden("0"));
+        assertEquals(-1, com.github.tvbox.osc.ui.adapter.HomeContinueAdapter.parseProgressOrHidden("abc"));
+        assertEquals(37, com.github.tvbox.osc.ui.adapter.HomeContinueAdapter.parseProgressOrHidden("37"));
+        assertEquals(100, com.github.tvbox.osc.ui.adapter.HomeContinueAdapter.parseProgressOrHidden("150"));
+
+        // LiveRouteCooldown pickPrevBestIndex skips cooled routes cleanly
+        com.github.tvbox.osc.util.LiveRouteCooldown cd = new com.github.tvbox.osc.util.LiveRouteCooldown(60_000L);
+        java.util.List<String> urls = java.util.Arrays.asList("http://u0", "http://u1", "http://u2");
+        cd.markFailed("http://u1", 1000L);
+        assertEquals(0, cd.pickPrevBestIndex(urls, 2, 2000L));
+        cd.markFailed("http://u0", 1000L);
+        cd.markFailed("http://u2", 1000L);
+        assertEquals(1, cd.pickPrevBestIndex(urls, 2, 2000L));
+    }
 }

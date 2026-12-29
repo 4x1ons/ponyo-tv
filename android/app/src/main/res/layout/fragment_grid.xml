@@ -129,7 +129,7 @@
             android:layout_marginBottom="@dimen/vs_24"
             android:visibility="gone" />
 
-        <com.owen.tvrecyclerview.widget.TvRecyclerView
+        <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
             android:id="@+id/mGridView"
             android:layout_width="0dp"
             android:layout_height="match_parent"

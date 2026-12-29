@@ -2393,7 +2393,15 @@ public class LivePlayActivity extends BaseActivity {
 
     public void playPreSource() {
         if (!isCurrentLiveChannelValid()) return;
-        currentLiveChannelItem.preSource();
+        if (currentLiveChannelItem.getSourceNum() > 1 && currentLiveChannelItem.getChannelUrls() != null) {
+            int prevIdx = liveRouteCooldown.pickPrevBestIndex(
+                    currentLiveChannelItem.getChannelUrls(),
+                    currentLiveChannelItem.getSourceIndex()
+            );
+            currentLiveChannelItem.setSourceIndex(prevIdx);
+        } else {
+            currentLiveChannelItem.preSource();
+        }
         playChannel(currentChannelGroupIndex, currentLiveChannelIndex, true);
     }
 

@@ -24,6 +24,19 @@ public class HomeContinueAdapter extends BaseQuickAdapter<Movie.Video, BaseViewH
         super(R.layout.item_home_continue, new ArrayList<>());
     }
 
+    public static int parseProgressOrHidden(String rawTag) {
+        if (rawTag == null || rawTag.trim().isEmpty()) {
+            return -1;
+        }
+        try {
+            int parsed = Integer.parseInt(rawTag.trim());
+            if (parsed <= 0) return -1;
+            return Math.min(100, parsed);
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
     @Override
     protected void convert(BaseViewHolder helper, Movie.Video item) {
         MotionHelper.resetFocusScale(helper.itemView);
@@ -40,27 +53,28 @@ public class HomeContinueAdapter extends BaseQuickAdapter<Movie.Video, BaseViewH
 
         ProgressBar pb = helper.getView(R.id.pbContinueProgress);
         if (pb != null) {
-            int progress = 42;
-            if (item != null && !TextUtils.isEmpty(item.tag)) {
-                try {
-                    progress = Math.max(8, Math.min(100, Integer.parseInt(item.tag)));
-                } catch (NumberFormatException ignored) {
-                }
+            int progress = item == null ? -1 : parseProgressOrHidden(item.tag);
+            if (progress > 0) {
+                pb.setVisibility(View.VISIBLE);
+                pb.setProgress(progress);
+                pb.setProgressDrawable(androidx.core.content.ContextCompat.getDrawable(
+                        mContext, R.drawable.bg_cinema_coral_bar));
+            } else {
+                pb.setProgress(0);
+                pb.setVisibility(View.GONE);
             }
-            pb.setProgress(progress);
-            pb.setProgressDrawable(androidx.core.content.ContextCompat.getDrawable(
-                    mContext, R.drawable.bg_cinema_coral_bar));
         }
 
         ImageView thumb = helper.getView(R.id.ivContinueThumb);
         int w = AutoSizeUtils.mm2px(mContext, 66);
         int h = AutoSizeUtils.mm2px(mContext, 98);
-        int r = AutoSizeUtils.dp2px(mContext, 10);
+        int decodeW = Math.max(1, Math.round(w * 1.5f));
+        int decodeH = Math.max(1, Math.round(h * 1.5f));
         String pic = item == null || item.pic == null ? "" : item.pic.trim();
         if (TextUtils.isEmpty(pic)) {
-            thumb.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(w, h, r));
+            thumb.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(w, h, 0));
         } else {
-            ImgUtil.load(pic, thumb, r, w, h, name);
+            ImgUtil.load(pic, thumb, 0, decodeW, decodeH, name);
         }
     }
 }

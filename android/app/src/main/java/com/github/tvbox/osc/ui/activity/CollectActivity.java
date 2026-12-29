@@ -113,7 +113,7 @@ public class CollectActivity extends BaseActivity {
         });
 
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, 6));
+        mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 6));
         collectAdapter = new CollectAdapter();
         mGridView.setAdapter(collectAdapter);
 

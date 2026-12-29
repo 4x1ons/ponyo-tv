@@ -274,7 +274,7 @@ public class SearchActivity extends BaseActivity {
             mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
             // with preview
         else
-            mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, 3));
+            mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 3));
         searchAdapter = new SearchAdapter();
         mGridView.setAdapter(searchAdapter);
         mGridView.setOnItemListener(new TvRecyclerView.OnItemListener() {
@@ -585,7 +585,7 @@ public class SearchActivity extends BaseActivity {
             setAggregateHotTitle();
             wordsSwitch.setFocusable(false);
             wordsSwitch.setBackground(null);
-            mGridViewWord.setLayoutManager(new V7GridLayoutManager(this.mContext, 4));
+            mGridViewWord.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 4));
             mGridViewWord.setAdapter(hotWordAdapter);
             refreshSearchHistoryWords();
         } else {
@@ -609,7 +609,7 @@ public class SearchActivity extends BaseActivity {
         if (rvSearchHotPosters == null) return;
         hotPosterAdapter = new com.github.tvbox.osc.ui.adapter.HomeHotVodAdapter(
                 R.layout.item_search_trending_poster, 156, 234);
-        rvSearchHotPosters.setLayoutManager(new V7GridLayoutManager(this.mContext, 4));
+        rvSearchHotPosters.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 4));
         rvSearchHotPosters.setAdapter(hotPosterAdapter);
         hotPosterAdapter.setOnItemClickListener((adapter, view, position) -> {
             Movie.Video vod = hotPosterAdapter.getItem(position);

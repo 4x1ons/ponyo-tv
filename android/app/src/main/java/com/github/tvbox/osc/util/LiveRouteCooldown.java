@@ -80,6 +80,24 @@ public final class LiveRouteCooldown {
         return (start + 1) % size;
     }
 
+    public synchronized int pickPrevBestIndex(List<String> urls, int currentIndex) {
+        return pickPrevBestIndex(urls, currentIndex, System.currentTimeMillis());
+    }
+
+    public synchronized int pickPrevBestIndex(List<String> urls, int currentIndex, long nowMs) {
+        if (urls == null || urls.isEmpty()) return 0;
+        int size = urls.size();
+        if (size == 1) return 0;
+        int start = ((currentIndex % size) + size) % size;
+        for (int step = 1; step < size; step++) {
+            int candidate = (start - step + size) % size;
+            if (!isInCooldown(urls.get(candidate), nowMs)) {
+                return candidate;
+            }
+        }
+        return (start - 1 + size) % size;
+    }
+
     public synchronized int pickInitialBestIndex(List<String> urls, int preferredIndex) {
         return pickInitialBestIndex(urls, preferredIndex, System.currentTimeMillis());
     }

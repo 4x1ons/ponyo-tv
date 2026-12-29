@@ -107,7 +107,7 @@ public class HistoryActivity extends BaseActivity {
         });
 
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, 3));
+        mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 3));
         historyAdapter = new HistoryAdapter();
         mGridView.setAdapter(historyAdapter);
 

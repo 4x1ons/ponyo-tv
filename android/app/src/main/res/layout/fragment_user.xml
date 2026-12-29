@@ -301,7 +301,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <com.owen.tvrecyclerview.widget.TvRecyclerView
+                <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
                     android:id="@+id/tvHotList"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

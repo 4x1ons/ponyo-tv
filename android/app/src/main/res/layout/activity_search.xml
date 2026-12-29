@@ -257,7 +257,7 @@
                         android:textColor="@color/md3_on_surface_variant"
                         android:textSize="@dimen/ts_13" />
 
-                    <com.owen.tvrecyclerview.widget.TvRecyclerView
+                    <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
                         android:id="@+id/mGridViewWord"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -340,7 +340,7 @@
                         android:textColor="@color/md3_on_surface_variant"
                         android:textSize="@dimen/ts_13" />
 
-                    <com.owen.tvrecyclerview.widget.TvRecyclerView
+                    <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
                         android:id="@+id/rvSearchHotPosters"
                         android:layout_width="match_parent"
                         android:layout_height="@dimen/vs_234"
@@ -361,7 +361,7 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <com.owen.tvrecyclerview.widget.TvRecyclerView
+                <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
                     android:id="@+id/mGridView"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"

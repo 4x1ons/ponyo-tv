@@ -399,7 +399,7 @@ public class GridFragment extends BaseLazyFragment {
             if (spanCount == 1) {
                 mGridView.setLayoutManager(new V7LinearLayoutManager(mContext, spanCount, false));
             } else {
-                mGridView.setLayoutManager(new V7GridLayoutManager(mContext, spanCount));
+                mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(mContext, spanCount));
             }
         }
         mGridView.setAdapter(gridAdapter);

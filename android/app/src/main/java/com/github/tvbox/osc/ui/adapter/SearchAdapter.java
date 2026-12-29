@@ -71,11 +71,12 @@ public class SearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder>
         ImageView imageView = helper.getView(R.id.ivThumb);
         int width = AutoSizeUtils.mm2px(mContext, POSTER_WIDTH);
         int height = AutoSizeUtils.mm2px(mContext, POSTER_HEIGHT);
-        int radius = AutoSizeUtils.dp2px(mContext, 14);
+        int decodeW = Math.min(720, Math.round(width * 1.5f));
+        int decodeH = Math.min(1080, Math.round(height * 1.5f));
         if (!TextUtils.isEmpty(item == null ? "" : item.pic)) {
-            ImgUtil.load(item.pic, imageView, radius, width, height, meta.title);
+            ImgUtil.load(item.pic, imageView, 0, decodeW, decodeH, meta.title);
         } else {
-            imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, radius));
+            imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, 0));
         }
     }
 
