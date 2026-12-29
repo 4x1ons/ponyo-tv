@@ -1,373 +1,319 @@
 #EXTM3U x-tvg-url="https://api.ponyo.fun/epg"
-#EXTINF:-1 tvg-name="CCTV1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" group-title="央视",CCTV1
+#EXTINF:-1 tvg-name="CCTV1" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV1.png" group-title="央视",CCTV1
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-1-HQ/G_CCTV-1-HQ.m3u8
-#EXTINF:-1 tvg-name="CCTV1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" group-title="央视",CCTV1
+#EXTINF:-1 tvg-name="CCTV1" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV1.png" group-title="央视",CCTV1
 http://114.241.104.138:85/tsfile/live/1/1001_1.m3u8?key=txiptv
-#EXTINF:-1 tvg-name="CCTV1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV1.png" group-title="央视",CCTV1
+#EXTINF:-1 tvg-name="CCTV1" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV1.png" group-title="央视",CCTV1
 http://120.198.84.146:9901/tsfile/live/1023_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CCTV2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" group-title="央视",CCTV2
+#EXTINF:-1 tvg-name="CCTV2" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV2.png" group-title="央视",CCTV2
 http://1.203.174.137:8180/rtp/225.1.8.2:8084
-#EXTINF:-1 tvg-name="CCTV2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" group-title="央视",CCTV2
-https://a8.061899.xyz/mg/cctv2
-#EXTINF:-1 tvg-name="CCTV2" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV2.png" group-title="央视",CCTV2
+#EXTINF:-1 tvg-name="CCTV2" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV2.png" group-title="央视",CCTV2
+http://114.241.110.29:85/tsfile/live/2/1002_1.m3u8?key=txiptv
+#EXTINF:-1 tvg-name="CCTV2" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV2.png" group-title="央视",CCTV2
 http://36.36.200.197:44330/tsfile/live/0002_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" group-title="央视",CCTV3
+#EXTINF:-1 tvg-name="CCTV3" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV3.png" group-title="央视",CCTV3
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-3-HQ/G_CCTV-3-HQ.m3u8
-#EXTINF:-1 tvg-name="CCTV3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" group-title="央视",CCTV3
+#EXTINF:-1 tvg-name="CCTV3" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV3.png" group-title="央视",CCTV3
 http://36.36.200.197:44330/tsfile/live/0003_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV3" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV3.png" group-title="央视",CCTV3
+#EXTINF:-1 tvg-name="CCTV3" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV3.png" group-title="央视",CCTV3
 http://38.75.136.137:98/gslb/dsdqbv/cctv3hd.m3u8?auth=test20251009
-#EXTINF:-1 tvg-name="CCTV4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" group-title="央视",CCTV4
-https://a8.061899.xyz/mg/cctv4
-#EXTINF:-1 tvg-name="CCTV4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" group-title="央视",CCTV4
+#EXTINF:-1 tvg-name="CCTV4" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV4.png" group-title="央视",CCTV4
 http://36.36.200.197:44330/tsfile/live/0004_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV4.png" group-title="央视",CCTV4
-http://173.208.234.146/live/cctv4.m3u8
-#EXTINF:-1 tvg-name="CCTV5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" group-title="央视",CCTV5
-http://1.203.174.137:8180/rtp/225.1.8.89:8000
-#EXTINF:-1 tvg-name="CCTV5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" group-title="央视",CCTV5
-https://a8.061899.xyz/mg/cctv5
-#EXTINF:-1 tvg-name="CCTV5" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5.png" group-title="央视",CCTV5
+#EXTINF:-1 tvg-name="CCTV5" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV5.png" group-title="央视",CCTV5
+http://114.241.110.29:85/tsfile/live/5/1005_1.m3u8?key=txiptv
+#EXTINF:-1 tvg-name="CCTV5" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV5.png" group-title="央视",CCTV5
 http://113.98.11.46:3000/641886683
-#EXTINF:-1 tvg-name="CCTV5P" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" group-title="央视",CCTV5P
-https://a8.061899.xyz/mg/cctv5p
-#EXTINF:-1 tvg-name="CCTV5P" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" group-title="央视",CCTV5P
-http://113.98.11.46:3000/641886773
-#EXTINF:-1 tvg-name="CCTV5P" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" group-title="央视",CCTV5P
+#EXTINF:-1 tvg-name="CCTV5" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV5.png" group-title="央视",CCTV5
+http://36.36.200.197:44330/tsfile/live/0005_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="CCTV5P" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV5%2B.png" group-title="央视",CCTV5P
 http://36.36.200.197:44330/tsfile/live/0006_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" group-title="央视",CCTV6
-http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-6-HQ/G_CCTV-6-HQ.m3u8
-#EXTINF:-1 tvg-name="CCTV6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" group-title="央视",CCTV6
+#EXTINF:-1 tvg-name="CCTV5P" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV5%2B.png" group-title="央视",CCTV5P
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv5p
+#EXTINF:-1 tvg-name="CCTV5P" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV5%2B.png" group-title="央视",CCTV5P
+http://113.98.11.46:3000/641886773
+#EXTINF:-1 tvg-name="CCTV6" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV6.png" group-title="央视",CCTV6
 http://114.241.110.29:85/tsfile/live/6/1006_1.m3u8?key=txiptv
-#EXTINF:-1 tvg-name="CCTV6" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV6.png" group-title="央视",CCTV6
-http://1.203.174.137:8180/rtp/225.1.8.84:8000
-#EXTINF:-1 tvg-name="CCTV7" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV7.png" group-title="央视",CCTV7
-http://120.198.84.146:9901/tsfile/live/1029_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CCTV7" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV7.png" group-title="央视",CCTV7
-https://a8.061899.xyz/mg/cctv7
-#EXTINF:-1 tvg-name="CCTV7" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV7.png" group-title="央视",CCTV7
+#EXTINF:-1 tvg-name="CCTV6" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV6.png" group-title="央视",CCTV6
+http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-6-HQ/G_CCTV-6-HQ.m3u8
+#EXTINF:-1 tvg-name="CCTV6" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV6.png" group-title="央视",CCTV6
+http://120.70.60.179:9901/tsfile/live/1009_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="CCTV7" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV7.png" group-title="央视",CCTV7
 http://36.36.200.197:44330/tsfile/live/0008_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV8" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV8.png" group-title="央视",CCTV8
+#EXTINF:-1 tvg-name="CCTV7" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV7.png" group-title="央视",CCTV7
+http://121.199.48.54/live1/jsbv2b.m3u8?id=cctv7hd&usign=sChiQM_-p-L5ewrrorwElg
+#EXTINF:-1 tvg-name="CCTV7" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV7.png" group-title="央视",CCTV7
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv7hd
+#EXTINF:-1 tvg-name="CCTV8" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV8.png" group-title="央视",CCTV8
+http://114.241.110.29:85/tsfile/live/8/1008_1.m3u8?key=txiptv
+#EXTINF:-1 tvg-name="CCTV8" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV8.png" group-title="央视",CCTV8
 http://120.198.84.146:9901/tsfile/live/1030_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CCTV8" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV8.png" group-title="央视",CCTV8
-https://a8.061899.xyz/mg/cctv8
-#EXTINF:-1 tvg-name="CCTV8" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV8.png" group-title="央视",CCTV8
+#EXTINF:-1 tvg-name="CCTV8" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV8.png" group-title="央视",CCTV8
 http://36.36.200.197:44330/tsfile/live/0009_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV9" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV9.png" group-title="央视",CCTV9
+#EXTINF:-1 tvg-name="CCTV9" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV9.png" group-title="央视",CCTV9
 http://1.203.174.137:8180/rtp/225.1.8.9:8112
-#EXTINF:-1 tvg-name="CCTV9" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV9.png" group-title="央视",CCTV9
-https://a8.061899.xyz/mg/cctv9
-#EXTINF:-1 tvg-name="CCTV9" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV9.png" group-title="央视",CCTV9
+#EXTINF:-1 tvg-name="CCTV9" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV9.png" group-title="央视",CCTV9
 http://36.36.200.197:44330/tsfile/live/0010_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV10" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV10.png" group-title="央视",CCTV10
-http://1.203.174.137:8180/rtp/225.1.8.10:8116
-#EXTINF:-1 tvg-name="CCTV10" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV10.png" group-title="央视",CCTV10
+#EXTINF:-1 tvg-name="CCTV9" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV9.png" group-title="央视",CCTV9
+http://121.199.48.54/live1/jsbv2b.m3u8?id=cctv9hd&usign=sChiQM_-p-L5ewrrorwElg
+#EXTINF:-1 tvg-name="CCTV10" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV10.png" group-title="央视",CCTV10
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-10-HQ/G_CCTV-10-HQ.m3u8
-#EXTINF:-1 tvg-name="CCTV10" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV10.png" group-title="央视",CCTV10
+#EXTINF:-1 tvg-name="CCTV10" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV10.png" group-title="央视",CCTV10
+http://1.203.174.137:8180/rtp/225.1.8.10:8116
+#EXTINF:-1 tvg-name="CCTV10" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV10.png" group-title="央视",CCTV10
 http://36.36.200.197:44330/tsfile/live/0011_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV11" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV11.png" group-title="央视",CCTV11
+#EXTINF:-1 tvg-name="CCTV11" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV11.png" group-title="央视",CCTV11
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-11-HQ/G_CCTV-11-HQ.m3u8
-#EXTINF:-1 tvg-name="CCTV11" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV11.png" group-title="央视",CCTV11
-https://a8.061899.xyz/mg/cctv11
-#EXTINF:-1 tvg-name="CCTV11" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV11.png" group-title="央视",CCTV11
+#EXTINF:-1 tvg-name="CCTV11" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV11.png" group-title="央视",CCTV11
 http://120.198.84.146:9901/tsfile/live/1033_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CCTV12" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV12.png" group-title="央视",CCTV12
+#EXTINF:-1 tvg-name="CCTV11" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV11.png" group-title="央视",CCTV11
+http://36.36.200.197:44330/tsfile/live/0012_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="CCTV12" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV12.png" group-title="央视",CCTV12
 http://1.203.174.137:8180/rtp/225.1.8.12:8124
-#EXTINF:-1 tvg-name="CCTV12" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV12.png" group-title="央视",CCTV12
+#EXTINF:-1 tvg-name="CCTV12" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV12.png" group-title="央视",CCTV12
 http://112.123.243.37:50085/tsfile/live/0013_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV12" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV12.png" group-title="央视",CCTV12
-https://a8.061899.xyz/mg/cctv12
-#EXTINF:-1 tvg-name="CCTV13" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV13.png" group-title="央视",CCTV13
+#EXTINF:-1 tvg-name="CCTV13" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV13.png" group-title="央视",CCTV13
 https://event.pull.hebtv.com/jishi/cp1.m3u8
-#EXTINF:-1 tvg-name="CCTV13" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV13.png" group-title="央视",CCTV13
+#EXTINF:-1 tvg-name="CCTV13" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV13.png" group-title="央视",CCTV13
 http://1.203.174.137:8180/rtp/225.1.8.168:8130
-#EXTINF:-1 tvg-name="CCTV13" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV13.png" group-title="央视",CCTV13
-http://112.123.243.37:50085/tsfile/live/0014_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CCTV14" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV14.png" group-title="央视",CCTV14
+#EXTINF:-1 tvg-name="CCTV13" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV13.png" group-title="央视",CCTV13
+http://36.36.200.197:44330/tsfile/live/0014_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="CCTV14" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV14.png" group-title="央视",CCTV14
 https://event.pull.hebtv.com/jishi/cp2.m3u8
-#EXTINF:-1 tvg-name="CCTV14" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV14.png" group-title="央视",CCTV14
-https://a8.061899.xyz/mg/cctv14
-#EXTINF:-1 tvg-name="CCTV14" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV14.png" group-title="央视",CCTV14
+#EXTINF:-1 tvg-name="CCTV14" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV14.png" group-title="央视",CCTV14
 http://36.36.200.197:44330/tsfile/live/0015_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="CCTV15" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV15.png" group-title="央视",CCTV15
+#EXTINF:-1 tvg-name="CCTV15" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV15.png" group-title="央视",CCTV15
 http://114.241.104.138:85/tsfile/live/15/1015_1.m3u8?key=txiptv
-#EXTINF:-1 tvg-name="CCTV15" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV15.png" group-title="央视",CCTV15
-https://a8.061899.xyz/mg/cctv15
-#EXTINF:-1 tvg-name="CCTV15" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV15.png" group-title="央视",CCTV15
+#EXTINF:-1 tvg-name="CCTV15" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV15.png" group-title="央视",CCTV15
 http://59.172.112.202:8000/hls/15/index.m3u8
-#EXTINF:-1 tvg-name="CCTV16" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV16.png" group-title="央视",CCTV16
-https://a8.061899.xyz/mg/cctv16
-#EXTINF:-1 tvg-name="CCTV16" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV16.png" group-title="央视",CCTV16
-http://121.199.48.54/live1/jsbv2b.m3u8?id=cctv16hd&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="CCTV16" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV16.png" group-title="央视",CCTV16
+#EXTINF:-1 tvg-name="CCTV15" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV15.png" group-title="央视",CCTV15
+http://36.36.200.197:44330/tsfile/live/0016_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="CCTV16" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV16.png" group-title="央视",CCTV16
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv16hd
+#EXTINF:-1 tvg-name="CCTV16" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV16.png" group-title="央视",CCTV16
 http://173.208.234.146/live/cctv16.m3u8
-#EXTINF:-1 tvg-name="CCTV17" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png" group-title="央视",CCTV17
+#EXTINF:-1 tvg-name="CCTV17" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV17.png" group-title="央视",CCTV17
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-17-HQ/G_CCTV-17-HQ.m3u8
-#EXTINF:-1 tvg-name="CCTV17" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png" group-title="央视",CCTV17
-http://gslbserv.itv.cmvideo.cn:80/1000000005000056836/1.m3u8?channel-id=ystenlive&Contentid=1000000005000056836&livemode=1&stbId=toShengfen&mode=1
-#EXTINF:-1 tvg-name="湖南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖南卫视
+#EXTINF:-1 tvg-name="CCTV17" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV17.png" group-title="央视",CCTV17
+http://120.198.84.146:9901/tsfile/live/1080_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="CCTV17" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CCTV17.png" group-title="央视",CCTV17
+http://106.115.27.42:9901/tsfile/live/0019_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="湖南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖南卫视
 http://1.203.174.137:8180/udp/225.1.8.41:8012
-#EXTINF:-1 tvg-name="湖南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖南卫视
-http://218.77.84.102:85/tsfile/live/145/2001_1.m3u8?key=txiptv
-#EXTINF:-1 tvg-name="湖南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖南卫视
-https://a8.061899.xyz/mg/hunws
-#EXTINF:-1 tvg-name="浙江卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B5%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",浙江卫视
+#EXTINF:-1 tvg-name="湖南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖南卫视
+http://120.198.84.146:9901/tsfile/live/1039_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="浙江卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B5%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",浙江卫视
 http://ali-xwl.cztv.com/live/channel4k2160p.m3u8
-#EXTINF:-1 tvg-name="浙江卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B5%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",浙江卫视
-http://120.198.84.146:9901/tsfile/live/1047_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="浙江卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B5%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",浙江卫视
-https://a8.061899.xyz/mg/zjws
-#EXTINF:-1 tvg-name="江苏卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B1%9F%E8%8B%8F%E5%8D%AB%E8%A7%86.png" group-title="卫视",江苏卫视
-http://8.138.7.223/tv/jsws4k.php
-#EXTINF:-1 tvg-name="江苏卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B1%9F%E8%8B%8F%E5%8D%AB%E8%A7%86.png" group-title="卫视",江苏卫视
+#EXTINF:-1 tvg-name="江苏卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B1%9F%E8%8B%8F%E5%8D%AB%E8%A7%86.png" group-title="卫视",江苏卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_JIANGSU-HQ/G_JIANGSU-HQ.m3u8
-#EXTINF:-1 tvg-name="江苏卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B1%9F%E8%8B%8F%E5%8D%AB%E8%A7%86.png" group-title="卫视",江苏卫视
+#EXTINF:-1 tvg-name="江苏卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B1%9F%E8%8B%8F%E5%8D%AB%E8%A7%86.png" group-title="卫视",江苏卫视
 http://120.198.84.146:9901/tsfile/live/1051_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="东方卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%9C%E6%96%B9%E5%8D%AB%E8%A7%86.png" group-title="卫视",东方卫视
-http://bp-resource-dfl.bestv.cn/148/3/video.m3u8
-#EXTINF:-1 tvg-name="东方卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%9C%E6%96%B9%E5%8D%AB%E8%A7%86.png" group-title="卫视",东方卫视
+#EXTINF:-1 tvg-name="江苏卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B1%9F%E8%8B%8F%E5%8D%AB%E8%A7%86.png" group-title="卫视",江苏卫视
+http://36.36.200.197:44330/tsfile/live/0127_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="东方卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%B8%9C%E6%96%B9%E5%8D%AB%E8%A7%86.png" group-title="卫视",东方卫视
 http://bp-resource-dfl.bestv.cn/155/3/video.m3u8
-#EXTINF:-1 tvg-name="东方卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%9C%E6%96%B9%E5%8D%AB%E8%A7%86.png" group-title="卫视",东方卫视
-https://a8.061899.xyz/mg/dfws
-#EXTINF:-1 tvg-name="北京卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86.png" group-title="卫视",北京卫视
-http://45.192.97.170:8880/play/265884.m3u8
-#EXTINF:-1 tvg-name="北京卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86.png" group-title="卫视",北京卫视
+#EXTINF:-1 tvg-name="东方卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%B8%9C%E6%96%B9%E5%8D%AB%E8%A7%86.png" group-title="卫视",东方卫视
+http://bp-resource-dfl.bestv.cn/148/3/video.m3u8
+#EXTINF:-1 tvg-name="北京卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86.png" group-title="卫视",北京卫视
 http://120.198.84.146:9901/tsfile/live/1063_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="北京卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86.png" group-title="卫视",北京卫视
-http://satellitepull.cnr.cn/live/wxbtv/playlist.m3u8
-#EXTINF:-1 tvg-name="广东卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",广东卫视
-https://a8.061899.xyz/mg/gdws
-#EXTINF:-1 tvg-name="广东卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",广东卫视
+#EXTINF:-1 tvg-name="北京卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86.png" group-title="卫视",北京卫视
+http://45.192.97.170:8880/play/265884.m3u8
+#EXTINF:-1 tvg-name="北京卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86.png" group-title="卫视",北京卫视
+http://36.36.200.197:44330/tsfile/live/0122_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="广东卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B9%BF%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",广东卫视
 http://120.198.84.146:9901/tsfile/live/1000_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="广东卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",广东卫视
+#EXTINF:-1 tvg-name="广东卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B9%BF%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",广东卫视
 http://36.36.200.197:44330/tsfile/live/0125_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="深圳卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B7%B1%E5%9C%B3%E5%8D%AB%E8%A7%86.png" group-title="卫视",深圳卫视
-https://a8.061899.xyz/mg/szws
-#EXTINF:-1 tvg-name="深圳卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B7%B1%E5%9C%B3%E5%8D%AB%E8%A7%86.png" group-title="卫视",深圳卫视
-http://183.236.43.98:4111/udp/239.77.0.130:5146
-#EXTINF:-1 tvg-name="深圳卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B7%B1%E5%9C%B3%E5%8D%AB%E8%A7%86.png" group-title="卫视",深圳卫视
+#EXTINF:-1 tvg-name="广东卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B9%BF%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",广东卫视
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=gdwshd
+#EXTINF:-1 tvg-name="深圳卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B7%B1%E5%9C%B3%E5%8D%AB%E8%A7%86.png" group-title="卫视",深圳卫视
 http://120.198.84.146:9901/tsfile/live/1052_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="安徽卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%AE%89%E5%BE%BD%E5%8D%AB%E8%A7%86.png" group-title="卫视",安徽卫视
+#EXTINF:-1 tvg-name="深圳卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B7%B1%E5%9C%B3%E5%8D%AB%E8%A7%86.png" group-title="卫视",深圳卫视
+http://36.36.200.197:44330/tsfile/live/0018_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="深圳卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B7%B1%E5%9C%B3%E5%8D%AB%E8%A7%86.png" group-title="卫视",深圳卫视
+http://107.150.60.122/live/szwshd.m3u8
+#EXTINF:-1 tvg-name="安徽卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%AE%89%E5%BE%BD%E5%8D%AB%E8%A7%86.png" group-title="卫视",安徽卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_ANHUI-HQ/G_ANHUI-HQ.m3u8
-#EXTINF:-1 tvg-name="安徽卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%AE%89%E5%BE%BD%E5%8D%AB%E8%A7%86.png" group-title="卫视",安徽卫视
+#EXTINF:-1 tvg-name="安徽卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%AE%89%E5%BE%BD%E5%8D%AB%E8%A7%86.png" group-title="卫视",安徽卫视
 http://120.198.84.146:9901/tsfile/live/1060_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="安徽卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%AE%89%E5%BE%BD%E5%8D%AB%E8%A7%86.png" group-title="卫视",安徽卫视
-https://a8.061899.xyz/mg/ahws
-#EXTINF:-1 tvg-name="四川卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%9B%9B%E5%B7%9D%E5%8D%AB%E8%A7%86.png" group-title="卫视",四川卫视
-https://a8.061899.xyz/mg/scws
-#EXTINF:-1 tvg-name="四川卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%9B%9B%E5%B7%9D%E5%8D%AB%E8%A7%86.png" group-title="卫视",四川卫视
-http://121.199.48.54/live1/jsbv2b.m3u8?id=scwshd&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="四川卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%9B%9B%E5%B7%9D%E5%8D%AB%E8%A7%86.png" group-title="卫视",四川卫视
+#EXTINF:-1 tvg-name="四川卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%9B%9B%E5%B7%9D%E5%8D%AB%E8%A7%86.png" group-title="卫视",四川卫视
 http://45.192.97.170:8880/play/265899.m3u8
-#EXTINF:-1 tvg-name="湖北卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖北卫视
+#EXTINF:-1 tvg-name="四川卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%9B%9B%E5%B7%9D%E5%8D%AB%E8%A7%86.png" group-title="卫视",四川卫视
+http://121.199.48.54/live1/jsbv2b.m3u8?id=scwshd&usign=sChiQM_-p-L5ewrrorwElg
+#EXTINF:-1 tvg-name="湖北卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B9%96%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖北卫视
 http://1.203.174.137:8180/udp/225.1.8.47:8044
-#EXTINF:-1 tvg-name="湖北卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖北卫视
+#EXTINF:-1 tvg-name="湖北卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B9%96%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖北卫视
 http://120.198.84.146:9901/tsfile/live/1043_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="湖北卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖北卫视
-https://a8.061899.xyz/mg/hubws
-#EXTINF:-1 tvg-name="山东卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",山东卫视
+#EXTINF:-1 tvg-name="湖北卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B9%96%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",湖北卫视
+http://36.36.200.197:44330/tsfile/live/0132_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="山东卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B1%B1%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",山东卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_SHANDONG-HQ/G_SHANDONG-HQ.m3u8
-#EXTINF:-1 tvg-name="山东卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",山东卫视
+#EXTINF:-1 tvg-name="山东卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B1%B1%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",山东卫视
 http://120.198.84.146:9901/tsfile/live/1061_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="山东卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",山东卫视
-https://a8.061899.xyz/mg/sdws
-#EXTINF:-1 tvg-name="天津卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%A4%A9%E6%B4%A5%E5%8D%AB%E8%A7%86.png" group-title="卫视",天津卫视
+#EXTINF:-1 tvg-name="山东卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B1%B1%E4%B8%9C%E5%8D%AB%E8%A7%86.png" group-title="卫视",山东卫视
+http://36.36.200.197:44330/tsfile/live/0131_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="天津卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%A4%A9%E6%B4%A5%E5%8D%AB%E8%A7%86.png" group-title="卫视",天津卫视
 http://1.203.174.137:8180/udp/225.1.8.48:8044
-#EXTINF:-1 tvg-name="天津卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%A4%A9%E6%B4%A5%E5%8D%AB%E8%A7%86.png" group-title="卫视",天津卫视
+#EXTINF:-1 tvg-name="天津卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%A4%A9%E6%B4%A5%E5%8D%AB%E8%A7%86.png" group-title="卫视",天津卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_TIANJIN-HQ/G_TIANJIN-HQ.m3u8
-#EXTINF:-1 tvg-name="天津卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%A4%A9%E6%B4%A5%E5%8D%AB%E8%A7%86.png" group-title="卫视",天津卫视
-https://a8.061899.xyz/mg/tjws
-#EXTINF:-1 tvg-name="重庆卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%87%8D%E5%BA%86%E5%8D%AB%E8%A7%86.png" group-title="卫视",重庆卫视
+#EXTINF:-1 tvg-name="天津卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%A4%A9%E6%B4%A5%E5%8D%AB%E8%A7%86.png" group-title="卫视",天津卫视
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=tjwshd
+#EXTINF:-1 tvg-name="重庆卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%87%8D%E5%BA%86%E5%8D%AB%E8%A7%86.png" group-title="卫视",重庆卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CHONGQING-HQ/G_CHONGQING-HQ.m3u8
-#EXTINF:-1 tvg-name="重庆卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%87%8D%E5%BA%86%E5%8D%AB%E8%A7%86.png" group-title="卫视",重庆卫视
-https://a8.061899.xyz/mg/cqws
-#EXTINF:-1 tvg-name="重庆卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%87%8D%E5%BA%86%E5%8D%AB%E8%A7%86.png" group-title="卫视",重庆卫视
-http://183.129.255.66:8480/hls/37/index.m3u8
-#EXTINF:-1 tvg-name="辽宁卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E8%BE%BD%E5%AE%81%E5%8D%AB%E8%A7%86.png" group-title="卫视",辽宁卫视
+#EXTINF:-1 tvg-name="重庆卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%87%8D%E5%BA%86%E5%8D%AB%E8%A7%86.png" group-title="卫视",重庆卫视
+http://36.36.200.197:44330/tsfile/live/0142_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="重庆卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%87%8D%E5%BA%86%E5%8D%AB%E8%A7%86.png" group-title="卫视",重庆卫视
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cqwshd
+#EXTINF:-1 tvg-name="辽宁卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E8%BE%BD%E5%AE%81%E5%8D%AB%E8%A7%86.png" group-title="卫视",辽宁卫视
 http://1.203.174.137:8180/udp/225.1.8.51:8056
-#EXTINF:-1 tvg-name="辽宁卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E8%BE%BD%E5%AE%81%E5%8D%AB%E8%A7%86.png" group-title="卫视",辽宁卫视
-https://a8.061899.xyz/mg/lnws
-#EXTINF:-1 tvg-name="辽宁卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E8%BE%BD%E5%AE%81%E5%8D%AB%E8%A7%86.png" group-title="卫视",辽宁卫视
+#EXTINF:-1 tvg-name="辽宁卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E8%BE%BD%E5%AE%81%E5%8D%AB%E8%A7%86.png" group-title="卫视",辽宁卫视
+http://120.198.84.146:9901/tsfile/live/1055_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="辽宁卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E8%BE%BD%E5%AE%81%E5%8D%AB%E8%A7%86.png" group-title="卫视",辽宁卫视
 http://36.36.200.197:44330/tsfile/live/0121_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="黑龙江卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%BB%91%E9%BE%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",黑龙江卫视
-https://idclive.hljtv.com:4430/live/hljws_own.m3u8
-#EXTINF:-1 tvg-name="黑龙江卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%BB%91%E9%BE%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",黑龙江卫视
+#EXTINF:-1 tvg-name="黑龙江卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%BB%91%E9%BE%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",黑龙江卫视
+http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_HEILONGJIANG-HQ/G_HEILONGJIANG-HQ.m3u8
+#EXTINF:-1 tvg-name="黑龙江卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%BB%91%E9%BE%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",黑龙江卫视
 http://120.198.84.146:9901/tsfile/live/1073_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="黑龙江卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%BB%91%E9%BE%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",黑龙江卫视
-http://gd.109926.xyz:9901/tsfile/live/0143_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="吉林卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%90%89%E6%9E%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",吉林卫视
+#EXTINF:-1 tvg-name="黑龙江卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%BB%91%E9%BE%99%E6%B1%9F%E5%8D%AB%E8%A7%86.png" group-title="卫视",黑龙江卫视
+http://36.36.200.197:44330/tsfile/live/0143_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="吉林卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%90%89%E6%9E%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",吉林卫视
 http://8.138.7.223/so/tool/live/20261201111447_00027.m3u8
-#EXTINF:-1 tvg-name="吉林卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%90%89%E6%9E%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",吉林卫视
-http://36.36.200.197:44330/tsfile/live/0116_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="吉林卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%90%89%E6%9E%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",吉林卫视
-https://a8.061899.xyz/mg/jlws
-#EXTINF:-1 tvg-name="云南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%BA%91%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",云南卫视
+#EXTINF:-1 tvg-name="吉林卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%90%89%E6%9E%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",吉林卫视
+http://114.241.110.29:85/tsfile/live/47/1047_1.m3u8?key=txiptv
+#EXTINF:-1 tvg-name="云南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%BA%91%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",云南卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_YUNNAN-HQ/G_YUNNAN-HQ.m3u8
-#EXTINF:-1 tvg-name="云南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%BA%91%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",云南卫视
-https://a8.061899.xyz/mg/ynws
-#EXTINF:-1 tvg-name="云南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%BA%91%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",云南卫视
+#EXTINF:-1 tvg-name="云南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%BA%91%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",云南卫视
 http://120.198.84.146:9901/tsfile/live/1045_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="贵州卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E8%B4%B5%E5%B7%9E%E5%8D%AB%E8%A7%86.png" group-title="卫视",贵州卫视
+#EXTINF:-1 tvg-name="贵州卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E8%B4%B5%E5%B7%9E%E5%8D%AB%E8%A7%86.png" group-title="卫视",贵州卫视
 http://1.203.174.137:8180/udp/225.1.8.77:8076
-#EXTINF:-1 tvg-name="贵州卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E8%B4%B5%E5%B7%9E%E5%8D%AB%E8%A7%86.png" group-title="卫视",贵州卫视
-https://a8.061899.xyz/mg/gzws
-#EXTINF:-1 tvg-name="贵州卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E8%B4%B5%E5%B7%9E%E5%8D%AB%E8%A7%86.png" group-title="卫视",贵州卫视
+#EXTINF:-1 tvg-name="贵州卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E8%B4%B5%E5%B7%9E%E5%8D%AB%E8%A7%86.png" group-title="卫视",贵州卫视
 http://121.199.48.54/live1/jsbv2b.m3u8?id=gzwshd&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="广西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",广西卫视
+#EXTINF:-1 tvg-name="广西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B9%BF%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",广西卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_GUANGXI-HQ/G_GUANGXI-HQ.m3u8
-#EXTINF:-1 tvg-name="广西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",广西卫视
-http://121.199.48.54/live1/jsbv2b.m3u8?id=gxwshd&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="广西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",广西卫视
-https://a8.061899.xyz/mg/gxws
-#EXTINF:-1 tvg-name="海南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B5%B7%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",海南卫视
+#EXTINF:-1 tvg-name="海南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B5%B7%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",海南卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_HAINAN-HQ/G_HAINAN-HQ.m3u8
-#EXTINF:-1 tvg-name="海南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B5%B7%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",海南卫视
+#EXTINF:-1 tvg-name="海南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B5%B7%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",海南卫视
 http://121.199.48.54/live1/hitv.m3u8?id=lyws&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="海南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B5%B7%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",海南卫视
+#EXTINF:-1 tvg-name="海南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B5%B7%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",海南卫视
 http://1.203.174.137:8180/rtp/225.1.8.158:8304
-#EXTINF:-1 tvg-name="河北卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B2%B3%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河北卫视
+#EXTINF:-1 tvg-name="河北卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B2%B3%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河北卫视
 https://event.pull.hebtv.com/live/live101.m3u8
-#EXTINF:-1 tvg-name="河北卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B2%B3%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河北卫视
+#EXTINF:-1 tvg-name="河北卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B2%B3%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河北卫视
+http://107.150.60.122/live/hewshd.m3u8
+#EXTINF:-1 tvg-name="河北卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B2%B3%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河北卫视
 http://event.pull.hebtv.com/jishi/weishi_tingyun.m3u8
-#EXTINF:-1 tvg-name="河北卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B2%B3%E5%8C%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河北卫视
-http://1.203.174.137:8180/udp/225.1.8.76:8002
-#EXTINF:-1 tvg-name="河南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B2%B3%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河南卫视
-http://183.236.43.98:4111/udp/239.77.1.229:5146
-#EXTINF:-1 tvg-name="河南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B2%B3%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河南卫视
+#EXTINF:-1 tvg-name="河南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B2%B3%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河南卫视
+http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_HENAN-HQ/G_HENAN-HQ.m3u8
+#EXTINF:-1 tvg-name="河南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B2%B3%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河南卫视
+http://satellitepull.cnr.cn/live/wxhnws/playlist.m3u8
+#EXTINF:-1 tvg-name="河南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B2%B3%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河南卫视
 http://1.203.174.137:8180/rtp/225.1.8.140:8128
-#EXTINF:-1 tvg-name="河南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B2%B3%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",河南卫视
-http://107.150.60.122/live/hawshd.m3u8
-#EXTINF:-1 tvg-name="山西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",山西卫视
+#EXTINF:-1 tvg-name="山西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B1%B1%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",山西卫视
 https://shangyan-livod-cdn.cmsrict.com/gitv_live/G_SHANXI-HQ/G_SHANXI-HQ.m3u8
-#EXTINF:-1 tvg-name="山西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",山西卫视
-https://a8.061899.xyz/mg/sxiws
-#EXTINF:-1 tvg-name="山西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",山西卫视
-http://1.203.174.137:8180/rtp/225.1.8.155:8172
-#EXTINF:-1 tvg-name="陕西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%99%95%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",陕西卫视
+#EXTINF:-1 tvg-name="山西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B1%B1%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",山西卫视
+http://119.39.9.8:9901/tsfile/live/0118_1.m3u8
+#EXTINF:-1 tvg-name="山西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B1%B1%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",山西卫视
+http://121.199.48.54/live1/jsbv2b.m3u8?id=sxwshd&usign=sChiQM_-p-L5ewrrorwElg
+#EXTINF:-1 tvg-name="陕西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%99%95%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",陕西卫视
 http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_SHANXI-HQ/G_SHANXI-HQ.m3u8
-#EXTINF:-1 tvg-name="陕西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%99%95%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",陕西卫视
+#EXTINF:-1 tvg-name="陕西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%99%95%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",陕西卫视
 http://106.57.0.82:55555/rtp/239.200.200.55:8288
-#EXTINF:-1 tvg-name="陕西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%99%95%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",陕西卫视
-http://1.203.174.137:8180/rtp/225.1.8.154:8140
-#EXTINF:-1 tvg-name="甘肃卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E7%94%98%E8%82%83%E5%8D%AB%E8%A7%86.png" group-title="卫视",甘肃卫视
+#EXTINF:-1 tvg-name="陕西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%99%95%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",陕西卫视
+http://121.199.48.54/live1/jsbv2b.m3u8?id=snwshd&usign=sChiQM_-p-L5ewrrorwElg
+#EXTINF:-1 tvg-name="甘肃卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E7%94%98%E8%82%83%E5%8D%AB%E8%A7%86.png" group-title="卫视",甘肃卫视
 http://live.zohi.tv/video/s10001-fztv-3/index.m3u8
-#EXTINF:-1 tvg-name="甘肃卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E7%94%98%E8%82%83%E5%8D%AB%E8%A7%86.png" group-title="卫视",甘肃卫视
-http://106.57.0.82:55555/udp/239.200.200.186:8356
-#EXTINF:-1 tvg-name="甘肃卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E7%94%98%E8%82%83%E5%8D%AB%E8%A7%86.png" group-title="卫视",甘肃卫视
-https://a8.061899.xyz/mg/gsws
-#EXTINF:-1 tvg-name="东南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%9C%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",东南卫视
-http://live.zohi.tv/video/s10001-fztv-3/index.m3u8
-#EXTINF:-1 tvg-name="东南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%9C%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",东南卫视
-https://a8.061899.xyz/mg/dnws
-#EXTINF:-1 tvg-name="东南卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%9C%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",东南卫视
+#EXTINF:-1 tvg-name="甘肃卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E7%94%98%E8%82%83%E5%8D%AB%E8%A7%86.png" group-title="卫视",甘肃卫视
+http://satellitepull.cnr.cn/live/wxgsws/playlist.m3u8
+#EXTINF:-1 tvg-name="甘肃卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E7%94%98%E8%82%83%E5%8D%AB%E8%A7%86.png" group-title="卫视",甘肃卫视
+http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_GANSU-HQ/G_GANSU-HQ.m3u8
+#EXTINF:-1 tvg-name="东南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%B8%9C%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",东南卫视
 http://iptv.acgomo.top//relay/fjtv-province-665248966136664064.m3u8
-#EXTINF:-1 tvg-name="江西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B1%9F%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",江西卫视
+#EXTINF:-1 tvg-name="东南卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%B8%9C%E5%8D%97%E5%8D%AB%E8%A7%86.png" group-title="卫视",东南卫视
+http://satellitepull.cnr.cn/live/wx32fjws/playlist.m3u8
+#EXTINF:-1 tvg-name="江西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B1%9F%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",江西卫视
 http://1.203.174.137:8180/udp/225.1.8.171:8166
-#EXTINF:-1 tvg-name="江西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B1%9F%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",江西卫视
-http://112.27.5.218:9901/tsfile/live/faacts/0138_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="江西卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B1%9F%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",江西卫视
+#EXTINF:-1 tvg-name="江西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B1%9F%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",江西卫视
 http://120.198.84.146:9901/tsfile/live/1048_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="凤凰卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%87%A4%E5%87%B0%E5%8D%AB%E8%A7%86.png" group-title="卫视",凤凰卫视
+#EXTINF:-1 tvg-name="江西卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B1%9F%E8%A5%BF%E5%8D%AB%E8%A7%86.png" group-title="卫视",江西卫视
+http://36.36.200.197:44330/tsfile/live/0138_1.m3u8?key=txiptv&playlive=0&authid=0
+#EXTINF:-1 tvg-name="凤凰卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%87%A4%E5%87%B0%E4%B8%AD%E6%96%87.png" group-title="卫视",凤凰卫视
 http://120.238.94.82:9901/tsfile/live/1062_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="星空卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%98%9F%E7%A9%BA%E5%8D%AB%E8%A7%86.png" group-title="卫视",星空卫视
+#EXTINF:-1 tvg-name="星空卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%98%9F%E7%A9%BA%E5%8D%AB%E8%A7%86.png" group-title="卫视",星空卫视
 http://36.36.200.197:44330/tsfile/live/1012_1.m3u8?key=txiptv&playlive=0&authid=0
-#EXTINF:-1 tvg-name="星空卫视" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%98%9F%E7%A9%BA%E5%8D%AB%E8%A7%86.png" group-title="卫视",星空卫视
+#EXTINF:-1 tvg-name="星空卫视" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%98%9F%E7%A9%BA%E5%8D%AB%E8%A7%86.png" group-title="卫视",星空卫视
 http://wouu.net:9977/udp/239.93.0.156:2193
-#EXTINF:-1 tvg-name="金鹰卡通" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%87%91%E9%B9%B0%E5%8D%A1%E9%80%9A.png" group-title="少儿",金鹰卡通
-http://120.198.84.146:9901/tsfile/live/1040_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="金鹰卡通" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%87%91%E9%B9%B0%E5%8D%A1%E9%80%9A.png" group-title="少儿",金鹰卡通
-http://112.99.193.34:9901/tsfile/live/1034_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="卡酷少儿" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8D%A1%E9%85%B7%E5%B0%91%E5%84%BF.png" group-title="少儿",卡酷少儿
-http://112.27.5.218:9901/tsfile/live/1002_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="卡酷少儿" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8D%A1%E9%85%B7%E5%B0%91%E5%84%BF.png" group-title="少儿",卡酷少儿
-http://38.75.136.137:98/gslb/dsdqpub/btvkk.m3u8?auth=testpub
-#EXTINF:-1 tvg-name="哈哈炫动" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%93%88%E5%93%88%E7%82%AB%E5%8A%A8.png" group-title="少儿",哈哈炫动
-http://121.199.48.54/live1/jsbv2b.m3u8?id=xdkthd&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="哈哈炫动" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%93%88%E5%93%88%E7%82%AB%E5%8A%A8.png" group-title="少儿",哈哈炫动
-http://8.138.7.223/so/tool/live/20261201111421_00029.m3u8
-#EXTINF:-1 tvg-name="优漫卡通" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%BC%98%E6%BC%AB%E5%8D%A1%E9%80%9A.png" group-title="少儿",优漫卡通
-http://1.83.122.62:8888/rtp/239.112.205.185:5140
-#EXTINF:-1 tvg-name="优漫卡通" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%BC%98%E6%BC%AB%E5%8D%A1%E9%80%9A.png" group-title="少儿",优漫卡通
-http://120.198.84.146:9901/tsfile/live/1067_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="嘉佳卡通" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%98%89%E4%BD%B3%E5%8D%A1%E9%80%9A.png" group-title="少儿",嘉佳卡通
-http://112.92.129.96:9898/hls/12/index.m3u8
-#EXTINF:-1 tvg-name="嘉佳卡通" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%98%89%E4%BD%B3%E5%8D%A1%E9%80%9A.png" group-title="少儿",嘉佳卡通
-http://1.83.122.62:8888/rtp/239.112.205.135:5140
-#EXTINF:-1 tvg-name="五星体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%BA%94%E6%98%9F%E4%BD%93%E8%82%B2.png" group-title="体育",五星体育
-http://38.75.136.137:98/gslb/dsdqpub/wxtyhd.m3u8?auth=testpub
-#EXTINF:-1 tvg-name="五星体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%BA%94%E6%98%9F%E4%BD%93%E8%82%B2.png" group-title="体育",五星体育
-http://121.199.48.54/live1/jsbv2b.m3u8?id=wxtyhd&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="广东体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E4%B8%9C%E4%BD%93%E8%82%B2.png" group-title="体育",广东体育
-http://113.101.245.197:9988/udp/239.77.0.112:5146
-#EXTINF:-1 tvg-name="广东体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E4%B8%9C%E4%BD%93%E8%82%B2.png" group-title="体育",广东体育
-http://121.199.48.54/live1/jsbv2b.m3u8?id=gdty&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="山东体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E4%B8%9C%E4%BD%93%E8%82%B2.png" group-title="体育",山东体育
-http://144.255.36.236:8288/udp/239.21.1.141:5002
-#EXTINF:-1 tvg-name="山东体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B1%B1%E4%B8%9C%E4%BD%93%E8%82%B2.png" group-title="体育",山东体育
-http://satellitepull.cnr.cn/live/wxsdtyxxgb/playlist.m3u8
-#EXTINF:-1 tvg-name="劲爆体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8A%B2%E7%88%86%E4%BD%93%E8%82%B2.png" group-title="体育",劲爆体育
-http://112.92.129.96:9898/hls/139/index.m3u8
-#EXTINF:-1 tvg-name="劲爆体育" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8A%B2%E7%88%86%E4%BD%93%E8%82%B2.png" group-title="体育",劲爆体育
-http://120.238.94.82:9901/tsfile/live/1086_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="天元围棋" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%A4%A9%E5%85%83%E5%9B%B4%E6%A3%8B.png" group-title="体育",天元围棋
-http://111.226.232.87:10010/rtp/239.254.201.156:6270
-#EXTINF:-1 tvg-name="天元围棋" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%A4%A9%E5%85%83%E5%9B%B4%E6%A3%8B.png" group-title="体育",天元围棋
-http://111.122.65.130:4000/rtp/238.255.2.7:5999
-#EXTINF:-1 tvg-name="CHC家庭影院" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CHC%E5%AE%B6%E5%BA%AD%E5%BD%B1%E9%99%A2.png" group-title="电影",CHC家庭影院
-http://121.199.48.54/live1/jsbv2b.m3u8?id=chcjt&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="CHC动作电影" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CHC%E5%8A%A8%E4%BD%9C%E7%94%B5%E5%BD%B1.png" group-title="电影",CHC动作电影
-http://120.198.84.146:9901/tsfile/live/1018_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CHC动作电影" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CHC%E5%8A%A8%E4%BD%9C%E7%94%B5%E5%BD%B1.png" group-title="电影",CHC动作电影
-http://118.248.155.235:8889/udp/239.76.252.243:9000
-#EXTINF:-1 tvg-name="CHC高清电影" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CHC%E9%AB%98%E6%B8%85%E7%94%B5%E5%BD%B1.png" group-title="电影",CHC高清电影
-http://118.79.113.114:6000/rtp/226.0.2.93:8004
-#EXTINF:-1 tvg-name="金鹰纪实" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%87%91%E9%B9%B0%E7%BA%AA%E5%AE%9E.png" group-title="纪实",金鹰纪实
-http://120.198.84.146:9901/tsfile/live/1065_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="金鹰纪实" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E9%87%91%E9%B9%B0%E7%BA%AA%E5%AE%9E.png" group-title="纪实",金鹰纪实
-http://121.199.48.54/live1/jsbv2b.m3u8?id=hnjyjs&usign=sChiQM_-p-L5ewrrorwElg
-#EXTINF:-1 tvg-name="北京纪实" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8C%97%E4%BA%AC%E7%BA%AA%E5%AE%9E.png" group-title="纪实",北京纪实
-http://111.196.133.116:20000/rtp/239.3.1.115:8000
-#EXTINF:-1 tvg-name="北京纪实科教" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8C%97%E4%BA%AC%E7%BA%AA%E5%AE%9E%E7%A7%91%E6%95%99.png" group-title="纪实",北京纪实科教
-http://1.203.174.137:8180/udp/225.1.8.105:8002
-#EXTINF:-1 tvg-name="北京纪实科教" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%8C%97%E4%BA%AC%E7%BA%AA%E5%AE%9E%E7%A7%91%E6%95%99.png" group-title="纪实",北京纪实科教
-http://106.57.0.82:55555/rtp/239.200.200.147:8728
-#EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%87%A4%E5%87%B0%E4%B8%AD%E6%96%87.png" group-title="凤凰",凤凰中文
-http://118.248.155.235:8889/udp/239.76.253.134:9000
-#EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%87%A4%E5%87%B0%E4%B8%AD%E6%96%87.png" group-title="凤凰",凤凰中文
-http://tv.cloudcdn.me:80/live.ts?channelId=133041&uid=10223&deviceMac=00:1A:79:F2:0F:96&deviceSn=84F4AB37DF6E6
-#EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%87%A4%E5%87%B0%E4%B8%AD%E6%96%87.png" group-title="凤凰",凤凰中文
-http://113.26.251.182:8009/hls/71/index.m3u8
-#EXTINF:-1 tvg-name="凤凰资讯" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%87%A4%E5%87%B0%E8%B5%84%E8%AE%AF.png" group-title="凤凰",凤凰资讯
-http://118.248.155.235:8889/udp/239.76.253.135:9000
-#EXTINF:-1 tvg-name="凤凰资讯" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%87%A4%E5%87%B0%E8%B5%84%E8%AE%AF.png" group-title="凤凰",凤凰资讯
-http://120.234.44.98:18180/TV00000000000000000009@HHZT
-#EXTINF:-1 tvg-name="广东新闻" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E4%B8%9C%E6%96%B0%E9%97%BB.png" group-title="新闻",广东新闻
-http://113.101.245.197:9988/udp/239.77.0.173:5146
-#EXTINF:-1 tvg-name="广东新闻" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%B9%BF%E4%B8%9C%E6%96%B0%E9%97%BB.png" group-title="新闻",广东新闻
-http://120.198.84.146:9901/tsfile/live/1013_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="四川新闻" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%9B%9B%E5%B7%9D%E6%96%B0%E9%97%BB.png" group-title="新闻",四川新闻
-http://171.213.181.190:4022/udp/239.94.0.72:5140
-#EXTINF:-1 tvg-name="四川新闻" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E5%9B%9B%E5%B7%9D%E6%96%B0%E9%97%BB.png" group-title="新闻",四川新闻
-http://wouu.net:9977/udp/239.93.0.47:5140
-#EXTINF:-1 tvg-name="深圳都市" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B7%B1%E5%9C%B3%E9%83%BD%E5%B8%82.png" group-title="新闻",深圳都市
-http://116.16.188.218:4022/udp/239.77.1.176:5146
-#EXTINF:-1 tvg-name="深圳都市" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B7%B1%E5%9C%B3%E9%83%BD%E5%B8%82.png" group-title="新闻",深圳都市
-http://113.101.245.197:9988/udp/239.77.1.176:5146
-#EXTINF:-1 tvg-name="上海都市" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%8A%E6%B5%B7%E9%83%BD%E5%B8%82.png" group-title="新闻",上海都市
-http://63.141.230.178:82/gslb/zbdq5.m3u8?id=shylhd
-#EXTINF:-1 tvg-name="上海都市" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E4%B8%8A%E6%B5%B7%E9%83%BD%E5%B8%82.png" group-title="新闻",上海都市
-http://bp-livetytv.bestv.cn/ch/bestvdspd.m3u8
-#EXTINF:-1 tvg-name="CETV1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CETV1.png" group-title="教育",CETV1
-http://106.57.0.82:55555/udp/239.200.201.49:8756
-#EXTINF:-1 tvg-name="CETV1" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CETV1.png" group-title="教育",CETV1
-http://120.198.84.146:9901/tsfile/live/1038_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="CETV4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CETV4.png" group-title="教育",CETV4
-http://106.57.0.82:55555/rtp/239.200.201.122:8784
-#EXTINF:-1 tvg-name="CETV4" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CETV4.png" group-title="教育",CETV4
-https://piccpndali.v.myalicdn.com/audio/cetv4_2.m3u8
-#EXTINF:-1 tvg-name="翡翠台" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E7%BF%A1%E7%BF%A0%E5%8F%B0.png" group-title="其他",翡翠台
-http://120.198.84.146:9901/tsfile/live/1020_1.m3u8?key=txiptv&playlive=1&authid=0
-#EXTINF:-1 tvg-name="明珠台" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%98%8E%E7%8F%A0%E5%8F%B0.png" group-title="其他",明珠台
+#EXTINF:-1 tvg-name="翡翠台" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E7%BF%A1%E7%BF%A0%E5%8F%B0.png" group-title="港澳",翡翠台
+http://120.238.84.45:9901/tsfile/live/1103_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="明珠台" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%98%8E%E7%8F%A0%E5%8F%B0.png" group-title="港澳",明珠台
 http://120.234.44.98:18180/TV00000000000000000035@HHZT
-#EXTINF:-1 tvg-name="明珠台" tvg-logo="https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%98%8E%E7%8F%A0%E5%8F%B0.png" group-title="其他",明珠台
-http://r.jdshipin.com/ZQ4kN
+#EXTINF:-1 tvg-name="金鹰卡通" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%87%91%E9%B9%B0%E5%8D%A1%E9%80%9A.png" group-title="少儿",金鹰卡通
+http://112.99.193.34:9901/tsfile/live/1034_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="金鹰卡通" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%87%91%E9%B9%B0%E5%8D%A1%E9%80%9A.png" group-title="少儿",金鹰卡通
+http://120.198.84.146:9901/tsfile/live/1040_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="卡酷少儿" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8D%A1%E9%85%B7%E5%B0%91%E5%84%BF.png" group-title="少儿",卡酷少儿
+http://38.75.136.137:98/gslb/dsdqpub/btvkk.m3u8?auth=testpub
+#EXTINF:-1 tvg-name="哈哈炫动" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%93%88%E5%93%88%E7%82%AB%E5%8A%A8.png" group-title="少儿",哈哈炫动
+http://8.138.7.223/so/tool/live/20261201111421_00029.m3u8
+#EXTINF:-1 tvg-name="哈哈炫动" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%93%88%E5%93%88%E7%82%AB%E5%8A%A8.png" group-title="少儿",哈哈炫动
+http://121.199.48.54/live1/jsbv2b.m3u8?id=xdkthd&usign=sChiQM_-p-L5ewrrorwElg
+#EXTINF:-1 tvg-name="优漫卡通" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%BC%98%E6%BC%AB%E5%8D%A1%E9%80%9A.png" group-title="少儿",优漫卡通
+http://120.198.84.146:9901/tsfile/live/1067_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="优漫卡通" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%BC%98%E6%BC%AB%E5%8D%A1%E9%80%9A.png" group-title="少儿",优漫卡通
+http://1.83.122.62:8888/rtp/239.112.205.185:5140
+#EXTINF:-1 tvg-name="嘉佳卡通" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%98%89%E4%BD%B3%E5%8D%A1%E9%80%9A.png" group-title="少儿",嘉佳卡通
+http://112.92.129.96:9898/hls/12/index.m3u8
+#EXTINF:-1 tvg-name="嘉佳卡通" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%98%89%E4%BD%B3%E5%8D%A1%E9%80%9A.png" group-title="少儿",嘉佳卡通
+http://120.238.94.82:9901/tsfile/live/1097_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="五星体育" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%BA%94%E6%98%9F%E4%BD%93%E8%82%B2.png" group-title="体育",五星体育
+http://bp-livetytv.bestv.cn/ch/bestvwxty.m3u8
+#EXTINF:-1 tvg-name="山东体育" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B1%B1%E4%B8%9C%E4%BD%93%E8%82%B2.png" group-title="体育",山东体育
+http://144.255.36.236:8288/udp/239.21.1.141:5002
+#EXTINF:-1 tvg-name="劲爆体育" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8A%B2%E7%88%86%E4%BD%93%E8%82%B2.png" group-title="体育",劲爆体育
+http://112.92.129.96:9898/hls/139/index.m3u8
+#EXTINF:-1 tvg-name="劲爆体育" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8A%B2%E7%88%86%E4%BD%93%E8%82%B2.png" group-title="体育",劲爆体育
+http://111.22.153.159:35455/itv/5000000002000029972.m3u8?cdn=bestzb
+#EXTINF:-1 tvg-name="天元围棋" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%A4%A9%E5%85%83%E5%9B%B4%E6%A3%8B.png" group-title="体育",天元围棋
+http://118.248.155.235:8889/udp/239.76.253.2:9000
+#EXTINF:-1 tvg-name="天元围棋" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%A4%A9%E5%85%83%E5%9B%B4%E6%A3%8B.png" group-title="体育",天元围棋
+http://111.122.65.130:4000/rtp/238.255.2.7:5999
+#EXTINF:-1 tvg-name="CHC动作电影" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CHC%E5%8A%A8%E4%BD%9C%E7%94%B5%E5%BD%B1.png" group-title="电影",CHC动作电影
+http://120.198.84.146:9901/tsfile/live/1018_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="CHC高清电影" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CHC%E9%AB%98%E6%B8%85%E7%94%B5%E5%BD%B1.png" group-title="电影",CHC高清电影
+http://118.79.113.114:6000/rtp/226.0.2.93:8004
+#EXTINF:-1 tvg-name="金鹰纪实" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E9%87%91%E9%B9%B0%E7%BA%AA%E5%AE%9E.png" group-title="纪实",金鹰纪实
+http://120.198.84.146:9901/tsfile/live/1065_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="北京纪实科教" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8C%97%E4%BA%AC%E7%BA%AA%E5%AE%9E%E7%A7%91%E6%95%99.png" group-title="纪实",北京纪实科教
+http://1.203.174.137:8180/udp/225.1.8.105:8002
+#EXTINF:-1 tvg-name="北京纪实科教" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%8C%97%E4%BA%AC%E7%BA%AA%E5%AE%9E%E7%A7%91%E6%95%99.png" group-title="纪实",北京纪实科教
+http://198.204.228.26/live/btv3.m3u8
+#EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%87%A4%E5%87%B0%E4%B8%AD%E6%96%87.png" group-title="凤凰",凤凰中文
+http://118.248.155.235:8889/udp/239.76.253.134:9000
+#EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%87%A4%E5%87%B0%E4%B8%AD%E6%96%87.png" group-title="凤凰",凤凰中文
+http://113.26.251.182:8009/hls/71/index.m3u8
+#EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%87%A4%E5%87%B0%E4%B8%AD%E6%96%87.png" group-title="凤凰",凤凰中文
+http://120.198.84.146:9901/tsfile/live/1053_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="凤凰资讯" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%87%A4%E5%87%B0%E8%B5%84%E8%AE%AF.png" group-title="凤凰",凤凰资讯
+http://118.248.155.235:8889/udp/239.76.253.135:9000
+#EXTINF:-1 tvg-name="凤凰资讯" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%87%A4%E5%87%B0%E8%B5%84%E8%AE%AF.png" group-title="凤凰",凤凰资讯
+http://120.234.44.98:18180/TV00000000000000000009@HHZT
+#EXTINF:-1 tvg-name="广东新闻" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B9%BF%E4%B8%9C%E6%96%B0%E9%97%BB.png" group-title="新闻",广东新闻
+http://113.101.245.197:9988/udp/239.77.0.173:5146
+#EXTINF:-1 tvg-name="广东新闻" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%B9%BF%E4%B8%9C%E6%96%B0%E9%97%BB.png" group-title="新闻",广东新闻
+http://120.198.84.146:9901/tsfile/live/1013_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="四川新闻" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%9B%9B%E5%B7%9D%E6%96%B0%E9%97%BB.png" group-title="新闻",四川新闻
+http://171.213.181.190:4022/udp/239.94.0.72:5140
+#EXTINF:-1 tvg-name="四川新闻" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E5%9B%9B%E5%B7%9D%E6%96%B0%E9%97%BB.png" group-title="新闻",四川新闻
+http://wouu.net:9977/udp/239.93.0.47:5140
+#EXTINF:-1 tvg-name="深圳都市" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B7%B1%E5%9C%B3%E9%83%BD%E5%B8%82.png" group-title="新闻",深圳都市
+http://116.16.188.218:4022/udp/239.77.1.176:5146
+#EXTINF:-1 tvg-name="深圳都市" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E6%B7%B1%E5%9C%B3%E9%83%BD%E5%B8%82.png" group-title="新闻",深圳都市
+http://183.10.180.218:202/tsfile/live/1043_1.m3u8?key=txiptv&playlive=1&down=1
+#EXTINF:-1 tvg-name="上海都市" tvg-logo="https://api.ponyo.fun/assets/tv-logos/%E4%B8%8A%E6%B5%B7%E9%83%BD%E5%B8%82.png" group-title="新闻",上海都市
+http://bp-livetytv.bestv.cn/ch/bestvdspd.m3u8
+#EXTINF:-1 tvg-name="CETV1" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CETV1.png" group-title="教育",CETV1
+http://106.57.0.82:55555/udp/239.200.201.49:8756
+#EXTINF:-1 tvg-name="CETV1" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CETV1.png" group-title="教育",CETV1
+http://120.198.84.146:9901/tsfile/live/1038_1.m3u8?key=txiptv&playlive=1&authid=0
+#EXTINF:-1 tvg-name="CETV4" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CETV4.png" group-title="教育",CETV4
+http://106.57.0.82:55555/rtp/239.200.201.122:8784
+#EXTINF:-1 tvg-name="CETV4" tvg-logo="https://api.ponyo.fun/assets/tv-logos/CETV4.png" group-title="教育",CETV4
+http://116.52.173.154:1234/923287339
