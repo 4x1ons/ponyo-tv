@@ -123,6 +123,36 @@ def count_approved_vod() -> int:
     return count
 
 
+def validate_adult_compliance(data: dict) -> None:
+    """Layer 5 publish compliance hard gate: block any adult source or wild category."""
+    from ponyo_source_manager.core.source_filters import (
+        ALLOWED_OUTPUT_CATEGORIES,
+        MUSIC_ALLOWED_CATEGORIES,
+        is_adult_category_list,
+        is_adult_source,
+        is_music_exempt_site,
+    )
+
+    for s in data.get("sites", []):
+        name = str(s.get("name") or s.get("key") or "")
+        key = str(s.get("key") or "")
+        api = str(s.get("api") or "")
+        site_type = s.get("type")
+        if is_adult_source(name, api, key=key):
+            raise RuntimeError(f"发布合规门禁拦截成人源: {name} ({api})")
+        cats = s.get("categories")
+        if isinstance(cats, list) and cats:
+            is_music = is_music_exempt_site(name=name, key=key, api=api, categories=cats)
+            bad, reason = is_adult_category_list(cats, is_music_exempt=is_music)
+            if bad:
+                raise RuntimeError(f"发布合规门禁拦截异常/成人分类源: {name} ({reason}) cats={cats[:6]}")
+            if site_type in (0, 1) and not is_music and key not in ("drpy_js_豆瓣", "Ponyo_Children"):
+                for c in cats:
+                    cs = str(c).strip()
+                    if cs and cs not in ALLOWED_OUTPUT_CATEGORIES:
+                        raise RuntimeError(f"发布合规门禁拦截非白名单分类: {name} -> {cs}")
+
+
 def validate(data: dict) -> str:
     sites = data.get("sites", [])
     if not sites:
@@ -138,6 +168,7 @@ def validate(data: dict) -> str:
             raise RuntimeError(f"订阅含本机不可达 api: {name} ({api})")
         if not isinstance(s.get("type"), int) or isinstance(s.get("type"), bool):
             raise RuntimeError(f"订阅含非法 type 字段: {name} ({s.get('type')!r})")
+    validate_adult_compliance(data)
     tool = sum(1 for s in sites if s.get("key") in ("drpy_js_豆瓣", "配置中心", "本地"))
     vod = len(sites) - tool
     return f"总源 {len(sites)}（工具 {tool} + 点播 {vod}）"

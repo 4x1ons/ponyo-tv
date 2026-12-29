@@ -290,22 +290,21 @@ PURE_ADULT_APIS: set[str] = set()
 
 
 def _is_pure_adult_categories(
-    raw_names: list[str], deny_tokens: list[str], threshold: float = 0.5
+    raw_names: list[str], deny_tokens: list[str], threshold: float = 0.25
 ) -> bool:
-    """判断一组"原始分类名"是否整站为成人内容（命中成人词占比 ≥ threshold）。
+    """判断一组"原始分类名"是否整站为成人内容（硬特征一票否决或成人词占比 ≥ threshold / 命中 ≥ 2）。"""
+    from ponyo_source_manager.core.source_filters import HARD_ADULT_CATEGORY_TOKENS
 
-    用于整源剔除名字干净的纯色情站(如"森林" slapibf.com)：这类站的分类几乎
-    全是成人词；而主流采集站(天堂/爱奇艺)即便夹带个别"伦理片"，干净分类仍占
-    多数，占比远低于阈值，不会被误杀。
-    """
     if not raw_names:
         return False
     hits = 0
     for n in raw_names:
         low = n.lower()
+        if any(tok.lower() in low for tok in HARD_ADULT_CATEGORY_TOKENS):
+            return True
         if any(t.lower() in low for t in deny_tokens):
             hits += 1
-    return (hits / len(raw_names)) >= threshold
+    return hits >= 2 or (hits / len(raw_names)) >= threshold
 
 
 def _is_sub_name(name: str, tx: dict[str, Any]) -> bool:
@@ -339,14 +338,28 @@ def _detect_top_categories(api: str) -> list[str] | None:
     if not classes:
         return None
 
-    # ---- 纯色情源整源剔除：按原始分类命中成人词占比判定 ----
-    # 用 adult_deny 词表逐个比对"原始分类名"（未归一化前，含"巨乳美乳"等）。
-    # 主流源即便夹带个别成人分类，干净分类仍占多数，占比远低于阈值，不会误杀。
-    deny_tokens = [str(k) for k in tx.get("adult_deny", [])]
+    # ---- Layer 1: 分类白名单准入制 + 硬特征一票否决 ----
+    from ponyo_source_manager.core.source_filters import (
+        MUSIC_ALLOWED_CATEGORIES,
+        is_adult_category_list,
+        is_adult_vod_sample,
+        is_music_exempt_site,
+    )
     raw_names = [str(c["type_name"]).strip() for c in classes if str(c["type_name"]).strip()]
-    if raw_names and _is_pure_adult_categories(raw_names, deny_tokens):
-        PURE_ADULT_APIS.add(api)  # 标记为纯色情剔除（区别于接口故障的 None）
+    is_music_exempt = is_music_exempt_site(api=api, categories=raw_names)
+    is_bad_cat, _bad_reason = is_adult_category_list(raw_names, tx, is_music_exempt=is_music_exempt)
+    if is_bad_cat:
+        PURE_ADULT_APIS.add(api)
         return None
+
+    # ---- Layer 2: 首页真实片名抽检（防“视频一区/电影”挂羊头成人站） ----
+    sampled_list = data.get("list") or []
+    has_sampled_list = bool(sampled_list)
+    if has_sampled_list:
+        is_bad_vod, _vod_reason = is_adult_vod_sample(sampled_list)
+        if is_bad_vod:
+            PURE_ADULT_APIS.add(api)
+            return None
 
     has_pid = any(c.get("type_pid") is not None for c in classes)
     tops: list[dict[str, Any]] = []
@@ -387,17 +400,32 @@ def _detect_top_categories(api: str) -> list[str] | None:
                 parents_with_sub.add(p)
 
     def has_content(c: dict[str, Any]) -> bool:
+        nonlocal has_sampled_list
         page = _fetch_json(base + f"ac=detail&t={c['type_id']}&pg=1", timeout=4)
         if page is None:
             time.sleep(0.3)
             page = _fetch_json(base + f"ac=detail&t={c['type_id']}&pg=1", timeout=6)
-        return bool(page and (page.get("list") or []))
+        items = (page.get("list") or []) if isinstance(page, dict) else []
+        if items and not has_sampled_list:
+            has_sampled_list = True
+            bad_page, _ = is_adult_vod_sample(items)
+            if bad_page:
+                PURE_ADULT_APIS.add(api)
+                return False
+        return bool(items)
 
     result: list[str] = []
     for c in tops:
         raw_name = str(c["type_name"]).strip()
-        canonical = normalize_category_name(raw_name, tx) or raw_name
+        canonical = normalize_category_name(raw_name, tx)
+        if not canonical:
+            if is_music_exempt and raw_name in MUSIC_ALLOWED_CATEGORIES:
+                canonical = raw_name
+            else:
+                continue  # 严禁透传未映射野生分类名
         if canonical in parents_with_sub or has_content(c):
+            if api in PURE_ADULT_APIS:
+                return None
             if canonical not in result:
                 result.append(canonical)
     return result or None
@@ -548,25 +576,9 @@ def _host_of(api: str) -> str | None:
 _WEBDAV_HINT = re.compile(r"web\s*dav|webdav|dav\.|davcom|网盘|云盘|云盤|\[盘\]|\[盤\]", re.I)
 
 
-ADULT_HOSTS: set[str] = {
-    "fqzy.me",
-    "hsckzy.vip",
-    "hsckzy888.com",
-    "bhziyuan.com",
-    "jingpinx.com",
-    "jipinvip1.com",
-    "api.xjzyapi.com",
-    "xjzyapi.com",
-    "api.xjzyapi.xyz",
-    "xjzyapi.xyz",
-    "thzy1.me",
-    "api.heiapi.cc",
-    "heiapi.cc",
-    "slapibf.com",
-    "api.ddapi.cc",
-    "ddapi.cc",
-    "didizy.com",
-}
+from ponyo_source_manager.core.source_filters import ADULT_HOSTS as _SHARED_ADULT_HOSTS
+
+ADULT_HOSTS: set[str] = set(_SHARED_ADULT_HOSTS)
 
 
 def _is_adult_host(api: str) -> bool:
