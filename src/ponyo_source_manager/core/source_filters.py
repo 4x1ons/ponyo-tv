@@ -165,3 +165,40 @@ def is_adult_source(
     if not non_av and (_WEBDAV_HINT.search(text) or _WEBDAV_HINT.search(api or "")):
         return False
     return True
+
+
+DEAD_OR_BLOCKED_HOSTS = frozenset({
+    "agentos-app.run",
+    "hongniuzy2.com",
+    "p2100.net",
+    "subocaiji.com",
+    "suboziyuan.net",
+    "wyvod.com",
+    "cj.jusj.top",
+    "cmsyun2.qijiyun.vip",
+    "apibdzy.com",
+    "dd.jzcbed.xyz",
+    "gnpt.net",
+    "collect.wolongzyw.com",
+    "api.000zy.com",
+    "api.dbyunzy.com",
+    "ukuzy.com",
+    "8day.icu",
+    "haowywz.com",
+    "pz.v88.qzz.io",
+    "rise.eu.org",
+})
+
+
+def is_blocked_or_dead_api(api: str = "") -> bool:
+    """Return True when an API URL matches a known dead or blocked host."""
+    raw = str(api or "").strip().lower()
+    if not raw.startswith(("http://", "https://")):
+        return False
+    try:
+        host = (urlsplit(raw).hostname or "").lower().removeprefix("www.")
+    except ValueError:
+        return False
+    if not host:
+        return False
+    return any(host == d or host.endswith("." + d) for d in DEAD_OR_BLOCKED_HOSTS)

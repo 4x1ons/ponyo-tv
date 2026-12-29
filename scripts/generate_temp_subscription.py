@@ -160,6 +160,8 @@ BLOCKED_KEYS = {
     "永乐",
     "小鸭",
     "淘剧",
+    "gao_drpy_js_B站影视",
+    "gao_drpy_js_落攻阁影视",
 }
 
 # 官源（VIP 解析源）：腾讯/芒果/爱奇艺/优酷 官方源。它们 play 返回 VIP 页面地址 + jx 标记，
@@ -773,6 +775,7 @@ DEAD_MACCMS_HOSTS = {
     "8day.icu",
     "haowywz.com",
     "pz.v88.qzz.io",
+    "rise.eu.org",
 }
 
 # 已确认失效的解析域名
