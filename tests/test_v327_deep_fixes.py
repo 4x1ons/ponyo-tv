@@ -158,7 +158,7 @@ def test_polyglot_jar_classification_and_cooldown_force_block():
     audit_type3_sources = _load_script("audit_type3_sources")
     site = {"key": "s1", "type": 3, "api": "csp_Foo", "jar": "http://example.com/a.jpg;md5;1234"}
     assets = path_resolver.collect_dependency_assets("https://example.com/sub.json", site)
-    assert any(a["asset_type"] == "jar" and a["field"] == "site.jar" for a in assets)
+    assert any(a["asset_type"] == "jar" and a["source_field"] == "site.jar" for a in assets)
 
     blocked, _ = audit_type3_sources.merge_blocked_with_cooldown(
         ["快映"], {}, force_block_keys={"快映"}

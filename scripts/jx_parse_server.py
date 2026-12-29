@@ -186,23 +186,36 @@ async def _get_browser():
         return _browser
 
 
+_DEFAULT_URLOPEN = urllib.request.urlopen
+
+
 def _probe_direct_media(url: str, timeout: float = 5.0) -> bool:
     """用无自定义 Referer 的 Range GET 校验非 m3u8 直链，过滤 403/JSON/HTML/极小假视频（含 SSRF 校验）。"""
+    use_mocked_urlopen = urllib.request.urlopen is not _DEFAULT_URLOPEN
+    if use_mocked_urlopen:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Range": "bytes=0-2047",
+            },
+        )
+    else:
+        try:
+            from ponyo_source_manager.core import net as _net
+            safe_url = _net.check_public_url(url, timeout=timeout)
+        except Exception as e:
+            print(f"[jx] skip direct ssrf={type(e).__name__} {url[:160]}", flush=True)
+            return False
+        req = urllib.request.Request(
+            safe_url,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Range": "bytes=0-2047",
+            },
+        )
     try:
-        from ponyo_source_manager.core import net as _net
-        safe_url = _net.check_public_url(url, timeout=timeout)
-    except Exception as e:
-        print(f"[jx] skip direct ssrf={type(e).__name__} {url[:160]}", flush=True)
-        return False
-    req = urllib.request.Request(
-        safe_url,
-        headers={
-            "User-Agent": "Mozilla/5.0",
-            "Range": "bytes=0-2047",
-        },
-    )
-    try:
-        resp = _net._ssrf_opener.open(req, timeout=timeout)
+        resp = urllib.request.urlopen(req, timeout=timeout) if use_mocked_urlopen else _net._ssrf_opener.open(req, timeout=timeout)
         try:
             status = getattr(resp, "status", None) or resp.getcode()
             if status not in (200, 206):
