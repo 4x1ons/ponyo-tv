@@ -113,9 +113,9 @@ MAX_ITEMS_PER_KEYWORD = 16
 # 搜索无标题时，最多回源详情页补标题的次数（动漫豆搜索 vod_name 为空）
 MAX_DETAIL_FILL_PER_KEYWORD = 4
 # 分类列表分页：每规则、每分类最多翻多少页；连续空页/重复页即停
-MAX_LIST_PAGES = 40
-# 动漫豆 occident 会出现中间占位页（pg=2 无数据、pg=5 又有片），连续 8 页空才停
-MAX_EMPTY_PAGES = 8
+MAX_LIST_PAGES = 15
+# 动漫豆 occident 会出现中间占位页（pg=2 无数据、pg=5 又有片），连续 5 页空才停
+MAX_EMPTY_PAGES = 5
 # 全量缓存安全上限，避免一次刷新把库撑爆
 MAX_CACHE_ITEMS = 2500
 # 实测可出 m3u8 的规则优先；平台官源（腾讯/优酷/爱奇艺）详情常返回网页，App 播不了
@@ -611,7 +611,7 @@ def _append_video(all_items: list[dict], *, title: str, vod_id: str, pic: str,
     return True
 
 
-def _http_json(url: str, timeout: int = 20) -> dict | None:
+def _http_json(url: str, timeout: int = 8) -> dict | None:
     """GET JSON。失败返回 None，不抛到采集主循环外。"""
     import urllib.request as urlreq
     from ponyo_source_manager.core.common import iri_to_uri
@@ -852,10 +852,13 @@ def _maccms_list_collect(sources: list[dict], all_items: list[dict]) -> int:
     anime_classes 用 is_children_title（必须命中儿童 IP 白名单）。
     不把播放 URL 固化进长期缓存。
     """
+    from concurrent.futures import ThreadPoolExecutor
+
     before = len(all_items)
     seen_ids: set[str] = {
         video_cache_id(x) for x in all_items if x.get("vod_id")
     }
+    tasks: list[tuple[str, str, str, str, float, str, str, str]] = []
     for ts in sources:
         name = ts.get("name") or ""
         endpoint = ts.get("store_api") or ts.get("api") or ""
@@ -872,78 +875,93 @@ def _maccms_list_collect(sources: list[dict], all_items: list[dict]) -> int:
             continue
         print(f"[children] maccms {name} classes={[(c[0], c[2]) for c in classes]}")
         for tid, cname, mode in classes:
-            title_ok = is_dedicated_kids_title if mode == "dedicated" else is_children_title
-            empty = 0
-            for pg in range(1, MAX_LIST_PAGES + 1):
-                if len(all_items) >= MAX_CACHE_ITEMS:
-                    return len(all_items) - before
-                try:
-                    doc = _http_json(
-                        _maccms_request_url(endpoint, ac="videolist", t=tid, pg=str(pg))
-                    )
-                except Exception as e:
-                    print(f"[children] maccms {name} t={tid} pg={pg} fail: {str(e)[:80]}")
-                    empty += 1
-                    if empty >= MAX_EMPTY_PAGES:
-                        break
-                    continue
-                if not isinstance(doc, dict):
-                    empty += 1
-                    if empty >= MAX_EMPTY_PAGES:
-                        break
-                    continue
-                lst = doc.get("list") or []
-                pagecount = 0
-                try:
-                    pagecount = int(doc.get("pagecount") or 0)
-                except (TypeError, ValueError):
-                    pagecount = 0
-                if not lst or all(_is_placeholder_item(it) for it in lst):
-                    empty += 1
-                    # 空页也要看 pagecount，避免无效分类空翻到 MAX_EMPTY_PAGES
-                    if empty >= MAX_EMPTY_PAGES or (pagecount and pg >= pagecount):
-                        break
-                    continue
-                empty = 0
-                page_keys = []
-                for it in lst:
-                    vid = str(it.get("vod_id") or it.get("id") or "")
-                    if vid:
-                        page_keys.append(maccms_cache_id(fp, vid))
-                if page_keys and all(k in seen_ids for k in page_keys):
-                    break
-                got = 0
-                for item in lst:
-                    if _is_placeholder_item(item):
-                        continue
-                    title = _item_title(item)
-                    vod_id = str(item.get("vod_id") or item.get("id") or "")
-                    cache_key = maccms_cache_id(fp, vod_id)
-                    if not vod_id or cache_key in seen_ids:
-                        continue
-                    seen_ids.add(cache_key)
-                    if _append_video(
-                        all_items,
-                        title=title,
-                        vod_id=vod_id,
-                        pic=str(item.get("vod_pic") or ""),
-                        latest=str(item.get("vod_remarks") or ""),
-                        source_fp=fp,
-                        api=endpoint,
-                        ext=ext,
-                        score=score,
-                        source_class=tid,
-                        title_ok=title_ok,
-                        kind="maccms",
-                        class_name=cname,
-                    ):
-                        got += 1
-                print(
-                    f"[children] maccms {name} t={tid}/{cname} pg={pg} "
-                    f"raw={len(lst)} kids={got} total={len(all_items)}"
+            tasks.append((name, endpoint, fp, ext, score, tid, cname, mode))
+
+    if not tasks:
+        return 0
+
+    def _fetch_class(task: tuple[str, str, str, str, float, str, str, str]) -> list[tuple[dict, str, str, str, float, str, str, str]]:
+        name, endpoint, fp, ext, score, tid, cname, mode = task
+        local_seen: set[str] = set()
+        rows: list[tuple[dict, str, str, str, float, str, str, str]] = []
+        empty = 0
+        for pg in range(1, MAX_LIST_PAGES + 1):
+            try:
+                doc = _http_json(
+                    _maccms_request_url(endpoint, ac="videolist", t=tid, pg=str(pg))
                 )
-                if pagecount and pg >= pagecount:
+            except Exception as e:
+                print(f"[children] maccms {name} t={tid} pg={pg} fail: {str(e)[:80]}")
+                empty += 1
+                if empty >= MAX_EMPTY_PAGES:
                     break
+                continue
+            if not isinstance(doc, dict):
+                empty += 1
+                if empty >= MAX_EMPTY_PAGES:
+                    break
+                continue
+            lst = doc.get("list") or []
+            pagecount = 0
+            try:
+                pagecount = int(doc.get("pagecount") or 0)
+            except (TypeError, ValueError):
+                pagecount = 0
+            if not lst or all(_is_placeholder_item(it) for it in lst):
+                empty += 1
+                if empty >= MAX_EMPTY_PAGES or (pagecount and pg >= pagecount):
+                    break
+                continue
+            empty = 0
+            page_keys = []
+            for it in lst:
+                vid = str(it.get("vod_id") or it.get("id") or "")
+                if vid:
+                    page_keys.append(maccms_cache_id(fp, vid))
+            if page_keys and all(k in local_seen for k in page_keys):
+                break
+            for item in lst:
+                if _is_placeholder_item(item):
+                    continue
+                vod_id = str(item.get("vod_id") or item.get("id") or "")
+                cache_key = maccms_cache_id(fp, vod_id)
+                if not vod_id or cache_key in local_seen:
+                    continue
+                local_seen.add(cache_key)
+                rows.append((item, fp, endpoint, ext, score, tid, cname, mode))
+            if pagecount and pg >= pagecount:
+                break
+        return rows
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futures = [ex.submit(_fetch_class, t) for t in tasks]
+        for fut in futures:
+            if len(all_items) >= MAX_CACHE_ITEMS:
+                break
+            for item, fp, endpoint, ext, score, tid, cname, mode in fut.result():
+                if len(all_items) >= MAX_CACHE_ITEMS:
+                    break
+                vod_id = str(item.get("vod_id") or item.get("id") or "")
+                cache_key = maccms_cache_id(fp, vod_id)
+                if not vod_id or cache_key in seen_ids:
+                    continue
+                seen_ids.add(cache_key)
+                title_ok = is_dedicated_kids_title if mode == "dedicated" else is_children_title
+                _append_video(
+                    all_items,
+                    title=_item_title(item),
+                    vod_id=vod_id,
+                    pic=str(item.get("vod_pic") or ""),
+                    latest=str(item.get("vod_remarks") or ""),
+                    source_fp=fp,
+                    api=endpoint,
+                    ext=ext,
+                    score=score,
+                    source_class=tid,
+                    title_ok=title_ok,
+                    kind="maccms",
+                    class_name=cname,
+                )
     return len(all_items) - before
 
 
@@ -953,8 +971,11 @@ def _list_collect(task_sources: list[dict], all_items: list[dict]) -> int:
     请求 ac=videolist&t=<分类>&pg=<页>，直到空页、重复页或达到页数上限。
     只收录命中儿童白名单且能出直链的规则结果。
     """
+    from concurrent.futures import ThreadPoolExecutor
+
     before = len(all_items)
     seen_ids: set[str] = {str(x.get("vod_id") or "") for x in all_items}
+    tasks: list[tuple[str, str, str, str, str, float, str]] = []
     for ts in task_sources:
         name = ts.get("name") or ""
         api = ts["api"]
@@ -969,45 +990,62 @@ def _list_collect(task_sources: list[dict], all_items: list[dict]) -> int:
             continue
         print(f"[children] {name} list classes={type_ids}")
         for tid in type_ids:
-            empty = 0
-            for pg in range(1, MAX_LIST_PAGES + 1):
-                if len(all_items) >= MAX_CACHE_ITEMS:
-                    return len(all_items) - before
-                doc = _http_json(_with_query(api, ac="videolist", t=tid, pg=str(pg)))
-                lst = (doc or {}).get("list") or []
-                if not lst or all(_is_placeholder_item(it) for it in lst):
-                    empty += 1
-                    if empty >= MAX_EMPTY_PAGES:
-                        break
-                    continue
-                empty = 0
-                page_ids = [str(it.get("vod_id") or it.get("id") or "") for it in lst]
-                if page_ids and all(vid in seen_ids for vid in page_ids if vid):
-                    # 整页都见过，停止该分类翻页
+            tasks.append((name, api, store_api, fp, ext, score, tid))
+
+    if not tasks:
+        return 0
+
+    def _fetch_rule_class(task: tuple[str, str, str, str, str, float, str]) -> list[tuple[dict, str, str, str, float, str]]:
+        name, api, store_api, fp, ext, score, tid = task
+        local_seen: set[str] = set()
+        rows: list[tuple[dict, str, str, str, float, str]] = []
+        empty = 0
+        for pg in range(1, MAX_LIST_PAGES + 1):
+            doc = _http_json(_with_query(api, ac="videolist", t=tid, pg=str(pg)))
+            lst = (doc or {}).get("list") or []
+            if not lst or all(_is_placeholder_item(it) for it in lst):
+                empty += 1
+                if empty >= MAX_EMPTY_PAGES:
                     break
-                got = 0
-                for item in lst:
-                    if _is_placeholder_item(item):
-                        continue
-                    title = _item_title(item)
-                    vod_id = str(item.get("vod_id") or item.get("id") or "")
-                    if not vod_id or vod_id in seen_ids:
-                        continue
-                    seen_ids.add(vod_id)
-                    if _append_video(
-                        all_items,
-                        title=title,
-                        vod_id=vod_id,
-                        pic=str(item.get("vod_pic") or ""),
-                        latest=str(item.get("vod_remarks") or ""),
-                        source_fp=fp,
-                        api=store_api,
-                        ext=ext,
-                        score=score,
-                        source_class=tid,
-                    ):
-                        got += 1
-                print(f"[children] {name} t={tid} pg={pg} raw={len(lst)} kids={got} total={len(all_items)}")
+                continue
+            empty = 0
+            page_ids = [str(it.get("vod_id") or it.get("id") or "") for it in lst]
+            if page_ids and all(vid in local_seen for vid in page_ids if vid):
+                break
+            for item in lst:
+                if _is_placeholder_item(item):
+                    continue
+                vod_id = str(item.get("vod_id") or item.get("id") or "")
+                if not vod_id or vod_id in local_seen:
+                    continue
+                local_seen.add(vod_id)
+                rows.append((item, fp, store_api, ext, score, tid))
+        return rows
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futures = [ex.submit(_fetch_rule_class, t) for t in tasks]
+        for fut in futures:
+            if len(all_items) >= MAX_CACHE_ITEMS:
+                break
+            for item, fp, store_api, ext, score, tid in fut.result():
+                if len(all_items) >= MAX_CACHE_ITEMS:
+                    break
+                vod_id = str(item.get("vod_id") or item.get("id") or "")
+                if not vod_id or vod_id in seen_ids:
+                    continue
+                seen_ids.add(vod_id)
+                _append_video(
+                    all_items,
+                    title=_item_title(item),
+                    vod_id=vod_id,
+                    pic=str(item.get("vod_pic") or ""),
+                    latest=str(item.get("vod_remarks") or ""),
+                    source_fp=fp,
+                    api=store_api,
+                    ext=ext,
+                    score=score,
+                    source_class=tid,
+                )
     return len(all_items) - before
 
 

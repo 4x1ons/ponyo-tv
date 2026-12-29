@@ -172,3 +172,28 @@ def test_dead_maccms_hosts_include_six_confirmed_failures():
     assert not gen._is_dead_maccms_api("https://bfzyapi.com/api.php/provide/vod/")
     assert "JD" in gen.BLOCKED_KEYS
     assert "韩圈" in gen.BLOCKED_KEYS
+
+
+def test_deep_probed_dead_type3_keys_and_duplicate_blocked():
+    gen = _load_script("generate_temp_subscription")
+    expected_blocked = (
+        "gao_七夜",
+        "drpy_js_飞兔影视",
+        "csp_酒吧影视",
+        "xhz_短视频",
+        "XBPQ_星辰",
+        "gao_drpy_js_蛋蛋剧",
+        "csp_红狐狸影视",
+        "永乐",
+        "小鸭",
+        "淘剧",
+    )
+    for k in expected_blocked:
+        assert k in gen.BLOCKED_KEYS, f"expected blocked key: {k}"
+    sites = [
+        {"key": k, "name": k, "type": 3, "api": "csp_XBPQ"}
+        for k in expected_blocked
+    ] + [{"key": "小镇", "name": "小镇-BPQ", "type": 3, "api": "csp_XBPQ"}]
+    kept, _, dropped = gen._sanitize_and_filter_sites(sites, {"XBPQ"})
+    assert [s["key"] for s in kept] == ["小镇"]
+    assert len(dropped) == len(expected_blocked)
