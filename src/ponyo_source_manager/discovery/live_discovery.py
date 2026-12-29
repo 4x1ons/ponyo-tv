@@ -99,7 +99,10 @@ def analyze_live_content(content: str, name: str) -> dict:
 
 def evaluate_candidate(candidate: LiveCandidate, test_channels: list[str]) -> dict:
     """评估单个候选源。"""
-    content = fetch_live_list(*candidate.key.split("|"))
+    parts = candidate.key.split("|")
+    if len(parts) != 3:
+        return None
+    content = fetch_live_list(parts[0], parts[1], parts[2])
     if not content:
         return {
             "key": candidate.key,

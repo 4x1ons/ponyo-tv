@@ -402,6 +402,17 @@ def sync_spider_jar(
         versioned = target_dir / f"spider.{md5}.jar"
         _atomic_write(versioned, jar_bytes)
         _atomic_write(current_jar, jar_bytes)
+        # 仅保留最近 3 个历史版本 JAR，防止磁盘堆积
+        try:
+            old_jars = sorted(
+                (p for p in target_dir.glob("spider.*.jar") if p.name != "spider.jar"),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            for stale in old_jars[3:]:
+                stale.unlink(missing_ok=True)
+        except Exception:
+            pass
         report["staged"] = True
         report["staged_path"] = str(current_jar)
         report["versioned_path"] = str(versioned)

@@ -59,13 +59,25 @@ def _encode_url(u: str) -> str:
     ))
 
 
-def _fetch(url: str, timeout: int = 8) -> tuple[int, str, bytes]:
+MAX_JAR_BYTES = 16 * 1024 * 1024
+
+
+def _fetch(url: str, timeout: int = 8, max_bytes: int = MAX_JAR_BYTES) -> tuple[int, str, bytes]:
+    from ponyo_source_manager.core import net as _net
+    safe_url = _encode_url(url)
+    _net.check_public_url(safe_url, timeout=timeout)
     req = urllib.request.Request(
-        _encode_url(url),
+        safe_url,
         headers={"User-Agent": "Mozilla/5.0 (Linux; Android 11) Chrome/120.0"},
     )
-    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx()) as r:
-        return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read(2_000_000)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read(max_bytes)
+    except urllib.error.HTTPError:
+        raise
+    except ssl.SSLError:
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx()) as r:
+            return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read(max_bytes)
 
 
 _PROCESS_EXIT_METHODS = frozenset({
@@ -254,6 +266,8 @@ def audit_subscription(
                 jst, jb = jar_cache.get(jar, ("MISSING", b""))
                 if jst != "OK":
                     reasons.append(f"jar_fetch:{jst}")
+                elif len(jb) >= MAX_JAR_BYTES:
+                    reasons.append("jar_truncated")
                 else:
                     has_init, has_kill, has_pkg = is_dangerous_jar_bytes(jb)
                     if has_init and (has_kill or has_pkg):
@@ -320,7 +334,10 @@ def audit_subscription(
     blocked_keys = sorted({
         item["key"]
         for item in issues
-        if item["key"] and item["key"] not in RESCUED_KEYS
+        if item["key"] and (
+            item["key"] not in RESCUED_KEYS
+            or "dangerous_jar" in (item.get("reasons") or [])
+        )
     })
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -350,9 +367,11 @@ def apply_consecutive_block_policy(
     new_streaks: dict[str, int] = {}
     for item in issues:
         key = str(item.get("key") or "").strip()
-        if not key or key in RESCUED_KEYS:
-            continue
         reasons = [str(x) for x in (item.get("reasons") or [])]
+        if not key:
+            continue
+        if key in RESCUED_KEYS and "dangerous_jar" not in reasons:
+            continue
         if any(is_hard_failure_reason(r) for r in reasons):
             blocked.add(key)
             new_streaks[key] = max(transient_threshold, int(prev_streaks.get(key, 0)) + 1)

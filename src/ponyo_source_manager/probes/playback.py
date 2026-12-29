@@ -600,13 +600,25 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
                         ff_res = check_media_with_ffprobe(data)
                         if ff_res.get("valid"):
                             result["ffprobe_valid"] = 1
-                            info = ff_res.get("info") or {}
-                            if info.get("width"):
-                                result["video_width"] = info["width"]
-                            if info.get("height"):
-                                result["video_height"] = info["height"]
-                            if info.get("codec"):
-                                result["video_codec"] = info["codec"]
+                            raw_info = ff_res.get("info")
+                            stream_info: dict = {}
+                            if isinstance(raw_info, list) and raw_info:
+                                video_streams = [
+                                    s for s in raw_info
+                                    if isinstance(s, dict) and s.get("codec_type") == "video"
+                                ]
+                                stream_info = video_streams[0] if video_streams else (
+                                    raw_info[0] if isinstance(raw_info[0], dict) else {}
+                                )
+                            elif isinstance(raw_info, dict):
+                                stream_info = raw_info
+                            if stream_info.get("width"):
+                                result["video_width"] = stream_info["width"]
+                            if stream_info.get("height"):
+                                result["video_height"] = stream_info["height"]
+                            codec = stream_info.get("codec_name") or stream_info.get("codec")
+                            if codec:
+                                result["video_codec"] = codec
         except Exception as e:
             error_type = type(e).__name__
             if isinstance(e, HTTPError):

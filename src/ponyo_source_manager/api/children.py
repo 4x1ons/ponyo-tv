@@ -80,6 +80,14 @@ async def lifespan(app: FastAPI):
         if _HTTP_CLIENT is not None:
             await _HTTP_CLIENT.aclose()
             _HTTP_CLIENT = None
+        if _EPG_HTTP_CLIENT is not None and not _EPG_HTTP_CLIENT.is_closed:
+            await _EPG_HTTP_CLIENT.aclose()
+        try:
+            from ponyo_source_manager.api import direct_parse as _dp
+            if _dp._DIRECT_HTTP_CLIENT is not None and not _dp._DIRECT_HTTP_CLIENT.is_closed:
+                await _dp._DIRECT_HTTP_CLIENT.aclose()
+        except Exception:
+            pass
 
 app = FastAPI(lifespan=lifespan, title="Ponyo Children API")
 
@@ -363,6 +371,27 @@ _EPG_UPSTREAMS = (
     "https://epg.112114.xyz/",
 )
 _EPG_HTTP_CLIENT: httpx.AsyncClient | None = None
+_EPG_PLACEHOLDER_MARKERS = (
+    "暂未提供节目预告",
+    "精彩节目-暂未提供",
+    "暂无节目预告",
+    "暂无节目单",
+    "暂无节目",
+)
+_EPG_UPSTREAM_FAILS: dict[str, int] = {}
+_EPG_UPSTREAM_SKIP_UNTIL: dict[str, float] = {}
+_EPG_CB_THRESHOLD = 3
+_EPG_CB_COOLDOWN_S = 120.0
+_EPG_CHANNEL_ALIASES: dict[str, tuple[str, ...]] = {
+    "凤凰卫视": ("凤凰卫视", "凤凰卫视中文台", "凤凰中文"),
+    "凤凰中文": ("凤凰中文", "凤凰卫视中文台", "凤凰卫视"),
+    "北京纪实": ("北京纪实科教", "BRTV纪实科教", "北京纪实"),
+    "北京纪实科教": ("北京纪实科教", "BRTV纪实科教", "北京纪实"),
+    "CETV1": ("CETV1", "CETV-1"),
+    "CETV2": ("CETV2", "CETV-2"),
+    "CETV3": ("CETV3", "CETV-3"),
+    "CETV4": ("CETV4", "CETV-4"),
+}
 
 
 def _get_epg_http_client() -> httpx.AsyncClient:
@@ -376,16 +405,42 @@ def normalize_epg_channel_name(ch: str) -> str:
     raw = (ch or "").strip()
     if not raw:
         return ""
-    head = raw.split()[0].strip()
-    upper = head.upper()
+    compact = re.sub(r"\s+", "", raw)
+    upper = compact.upper()
     if upper in ("CCTV5P", "CCTV-5P", "CCTV5+", "CCTV-5+"):
         return "CCTV5+"
     if upper in ("CCTV4K", "CCTV-4K"):
         return "CCTV4K"
     if upper.startswith("CCTV-"):
-        head = "CCTV" + upper[5:]
-    head = re.sub(r"(?i)(高清|超清|HD|FHD)$", "", head).strip()
-    return head or raw
+        compact = "CCTV" + upper[5:]
+    compact = re.sub(r"(?i)(高清|超清|HD|FHD)$", "", compact).strip()
+    return compact or raw
+
+
+def _epg_query_candidates(ch: str) -> list[str]:
+    norm = normalize_epg_channel_name(ch)
+    if not norm:
+        return []
+    aliases = _EPG_CHANNEL_ALIASES.get(norm)
+    if aliases:
+        return list(dict.fromkeys(aliases))
+    return [norm]
+
+
+def _is_placeholder_epg_items(items: list[dict[str, Any]]) -> bool:
+    if not items:
+        return True
+    meaningful = 0
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        title = clean_epg_program_title(str(item.get("title") or ""))
+        if not title:
+            continue
+        if any(m in title for m in _EPG_PLACEHOLDER_MARKERS):
+            continue
+        meaningful += 1
+    return meaningful == 0
 
 
 def clean_epg_program_title(title: str) -> str:
@@ -409,19 +464,46 @@ def _sanitize_epg_payload(data: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _fetch_epg_upstream(ch: str, date_str: str) -> dict[str, Any] | None:
-    """按顺序查询上游 DIYP EPG 接口，命中非空 epg_data 即清洗水印后返回。"""
-    params = {"ch": ch, "date": date_str}
+    """按顺序查询上游 DIYP EPG 接口，过滤假占位节目单并支持别名回退与熔断。"""
+    import time as _time
     client = _get_epg_http_client()
+    candidates = _epg_query_candidates(ch)
     for base in _EPG_UPSTREAMS:
-        try:
-            resp = await client.get(base, params=params, headers={"User-Agent": "PonyoTV/3.2"})
-            if resp.status_code != 200:
-                continue
-            data = resp.json()
-            if isinstance(data, dict) and isinstance(data.get("epg_data"), list) and data["epg_data"]:
-                return _sanitize_epg_payload(data)
-        except Exception:
+        now = _time.monotonic()
+        if _EPG_UPSTREAM_SKIP_UNTIL.get(base, 0.0) > now:
             continue
+        upstream_network_failed = False
+        upstream_had_response = False
+        for query_ch in candidates:
+            params = {"ch": query_ch, "date": date_str}
+            try:
+                resp = await client.get(base, params=params, headers={"User-Agent": "PonyoTV/3.2"})
+                if resp.status_code >= 500:
+                    upstream_network_failed = True
+                    continue
+                if resp.status_code != 200:
+                    upstream_had_response = True
+                    continue
+                upstream_had_response = True
+                data = resp.json()
+                if (
+                    isinstance(data, dict)
+                    and isinstance(data.get("epg_data"), list)
+                    and data["epg_data"]
+                    and not _is_placeholder_epg_items(data["epg_data"])
+                ):
+                    _EPG_UPSTREAM_FAILS[base] = 0
+                    return _sanitize_epg_payload(data)
+            except Exception:
+                upstream_network_failed = True
+                continue
+        if upstream_had_response:
+            _EPG_UPSTREAM_FAILS[base] = 0
+        elif upstream_network_failed:
+            fails = _EPG_UPSTREAM_FAILS.get(base, 0) + 1
+            _EPG_UPSTREAM_FAILS[base] = fails
+            if fails >= _EPG_CB_THRESHOLD:
+                _EPG_UPSTREAM_SKIP_UNTIL[base] = _time.monotonic() + _EPG_CB_COOLDOWN_S
     return None
 
 
@@ -475,11 +557,15 @@ async def epg_diyp_proxy(ch: str = "", date: str = ""):
             expired = [k for k, v in _EPG_CACHE.items() if v[0] <= now]
             for k in expired:
                 _EPG_CACHE.pop(k, None)
-                _EPG_LOCKS.pop(k, None)
+                lk = _EPG_LOCKS.get(k)
+                if lk is not None and not lk.locked():
+                    _EPG_LOCKS.pop(k, None)
             if len(_EPG_CACHE) >= _EPG_CACHE_MAX:
                 evict = next(iter(_EPG_CACHE))
                 _EPG_CACHE.pop(evict, None)
-                _EPG_LOCKS.pop(evict, None)
+                lk = _EPG_LOCKS.get(evict)
+                if lk is not None and not lk.locked():
+                    _EPG_LOCKS.pop(evict, None)
         _EPG_CACHE[cache_key] = (now + ttl, ttl, payload)
     return JSONResponse(
         payload,
@@ -563,6 +649,7 @@ async def jx_parse_proxy(
     ep: str = Query(None, max_length=100, description="集名 vs.name，如 第01集"),
     ep_index: int = Query(None, ge=0, le=9999, description="集序号，从 1 开始"),
     lang: str = Query(None, max_length=20, description="语言标记（App 端从片名提取，如 普通话/英文/粤语）"),
+    flag: str = Query(None, max_length=40, description="平台标识（如 qq/iqiyi/youku/mgtv）"),
 ):
     """VIP 解析入口（双模式）：
     1. 带 title -> 无损云直连：搜采集站拿 m3u8（主力，稳定）
@@ -580,12 +667,15 @@ async def jx_parse_proxy(
     if not await asyncio.to_thread(_is_allowed_jx_url, url):
         raise HTTPException(status_code=400, detail="unsupported or disallowed url")
     req_headers = {"X-Ponyo-Internal-Token": JX_PARSE_TOKEN} if JX_PARSE_TOKEN else {}
+    jx_params: dict[str, str] = {"url": url}
+    if flag:
+        jx_params["flag"] = flag
     try:
         client = _HTTP_CLIENT
         if client is not None:
             r = await client.get(
                 f"{JX_PARSE_UPSTREAM}/jx/parse",
-                params={"url": url},
+                params=jx_params,
                 headers=req_headers,
                 timeout=60.0,
             )
@@ -593,7 +683,7 @@ async def jx_parse_proxy(
             async with httpx.AsyncClient(timeout=60.0, trust_env=False) as tmp_client:
                 r = await tmp_client.get(
                     f"{JX_PARSE_UPSTREAM}/jx/parse",
-                    params={"url": url},
+                    params=jx_params,
                     headers=req_headers,
                 )
         return JSONResponse(r.json(), headers={"Cache-Control": "no-store"})

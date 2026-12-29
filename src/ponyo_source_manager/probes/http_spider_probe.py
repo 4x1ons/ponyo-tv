@@ -246,11 +246,22 @@ def probe_xbpq(
         }
 
     media_hits = MEDIA_URL_RE.findall(body or "")
+    low_body = (body or "").lower()
+    bad_markers = (
+        "just a moment",
+        "verify you are human",
+        "attention required",
+        "access denied",
+        "403 forbidden",
+        "404 not found",
+        "人机验证",
+    )
+    is_blocked_page = any(m in low_body[:4000] for m in bad_markers)
     has_content = len(body or "") >= 200
-    ok = int(has_content and ("<html" in body.lower() or "list" in body.lower() or bool(media_hits)))
+    ok = int(has_content and not is_blocked_page and ("<html" in low_body or "list" in low_body or bool(media_hits)))
     return {
         "success": ok,
-        "stage": None if ok else "empty_response",
+        "stage": None if ok else ("blocked_page" if is_blocked_page else "empty_response"),
         "target_url": target_url,
         "media_hint_count": len(media_hits),
         "body_bytes": len(body or ""),

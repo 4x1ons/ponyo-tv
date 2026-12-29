@@ -91,12 +91,36 @@ def ensure_repo() -> None:
 def count_approved_vod() -> int:
     con = sqlite3.connect(DB)
     try:
-        n = con.execute(
-            "SELECT COUNT(*) FROM list_state WHERE state IN ('allow','hard_pass')"
-        ).fetchone()[0]
-    finally:
+        rows = con.execute(
+            """
+            SELECT r.raw_json
+            FROM list_state ls
+            JOIN dedup_group dg ON ls.fingerprint = dg.fingerprint
+            JOIN raw_source r ON dg.primary_raw_id = r.id
+            WHERE ls.state IN ('allow', 'hard_pass')
+            """
+        ).fetchall()
+    except Exception:
+        try:
+            n = con.execute(
+                "SELECT COUNT(*) FROM list_state WHERE state IN ('allow','hard_pass')"
+            ).fetchone()[0]
+            return n
+        finally:
+            con.close()
+    else:
         con.close()
-    return n
+    count = 0
+    for (raw_json,) in rows:
+        try:
+            obj = json.loads(raw_json)
+        except Exception:
+            continue
+        key = str(obj.get("key") or "")
+        if key in ("drpy_js_豆瓣", "Ponyo_Children", "配置中心", "本地", "LiveAiDouYu"):
+            continue
+        count += 1
+    return count
 
 
 def validate(data: dict) -> str:
@@ -109,7 +133,8 @@ def validate(data: dict) -> str:
         if "127.0.0.1" in jar or "localhost" in jar:
             raise RuntimeError(f"订阅含本机 jar: {name}")
         api = str(s.get("api", "") or "").lower()
-        if "127.0.0.1" in api or "localhost" in api or "[::1]" in api:
+        is_local_drpys = s.get("type") == 4 and "127.0.0.1:5757/api/" in api
+        if not is_local_drpys and ("127.0.0.1" in api or "localhost" in api or "[::1]" in api):
             raise RuntimeError(f"订阅含本机不可达 api: {name} ({api})")
         if not isinstance(s.get("type"), int) or isinstance(s.get("type"), bool):
             raise RuntimeError(f"订阅含非法 type 字段: {name} ({s.get('type')!r})")
@@ -202,21 +227,29 @@ def validate_publish_safety(
     *,
     min_vod: int = 40,
     max_drop_ratio: float = 0.45,
+    expected_limit: int | None = None,
     force: bool = False,
 ) -> None:
-    """发布熔断校验：防止异常运行把健康订阅骤降覆盖上线。"""
+    """发布熔断校验：防止异常运行把健康订阅骤降覆盖上线；允许正式配额切换。"""
     if force:
         return
+    effective_min = min(min_vod, max(10, int(expected_limit * 0.8))) if expected_limit else min_vod
     vod_count = _count_vod_sites(data)
-    if vod_count < min_vod:
-        raise RuntimeError(f"发布熔断: 点播源数量过少 ({vod_count} < {min_vod})，拒绝覆盖线上订阅")
+    if vod_count < effective_min:
+        raise RuntimeError(f"发布熔断: 点播源数量过少 ({vod_count} < {effective_min})，拒绝覆盖线上订阅")
     if prev_path is not None and prev_path.is_file():
         try:
             prev_data = json.loads(prev_path.read_text(encoding="utf-8"))
             prev_vod = _count_vod_sites(prev_data)
         except Exception:
             prev_vod = 0
-        if prev_vod >= min_vod:
+        # 正式模式切换（如 TEMP_LIMIT=95 -> TARGET_VOD=29）且已达到目标配额 80% 以上时放行
+        is_formal_switch = (
+            expected_limit is not None
+            and expected_limit < prev_vod
+            and vod_count >= int(expected_limit * 0.8)
+        )
+        if not is_formal_switch and prev_vod >= effective_min:
             drop_ratio = (prev_vod - vod_count) / float(prev_vod)
             if drop_ratio > max_drop_ratio:
                 raise RuntimeError(
@@ -256,7 +289,12 @@ def main() -> None:
     )
     data = json.loads(REMOTE_OUT.read_text(encoding="utf-8"))
     desc = validate(data)
-    validate_publish_safety(data, SERVE_TARGET, force=force_publish)
+    validate_publish_safety(
+        data,
+        SERVE_TARGET,
+        expected_limit=limit,
+        force=force_publish,
+    )
 
     # 先在 staging 文件上执行相对路径资产固化与失效站点剔除，通过二次熔断校验后再原子替换线上文件
     staged_sub = REMOTE_OUT.with_suffix(".staged.json")

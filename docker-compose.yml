@@ -34,6 +34,7 @@ services:
         condition: service_healthy
     volumes:
       - ./data:/app/data
+      - ./logs:/app/logs
       - ./reports:/app/reports
       - ./subscription:/app/subscription
     restart: "no"

@@ -124,7 +124,11 @@ def _detect_cms_site(api: str, cache_entry: Any = None, max_cache_age_s: float =
                 if dt.tzinfo is None:
                     dt = dt.replace(tzinfo=timezone.utc)
                 if (datetime.now(timezone.utc) - dt).total_seconds() < max_cache_age_s:
-                    return list(cached_cats), False, False, None
+                    cached_is_json = cache_entry.get("is_json")
+                    if cached_is_json is None:
+                        low_api = str(api or "").lower()
+                        cached_is_json = ("/provide/vod" in low_api and "xml" not in low_api)
+                    return list(cached_cats), False, bool(cached_is_json), None
             except Exception:
                 pass
     is_dead, is_json, err = _probe_cms_status_and_format(api)
@@ -547,9 +551,26 @@ _LATENCY_SUFFIX_RE = re.compile(r"[·•\s]*\d+\s*ms\b", re.I)
 _COUNT_SUFFIX_RE = re.compile(r"[（(]\s*\d+\s*万\+?\s*[)）]")
 
 
+def _is_allowed_local_drpys(site: dict[str, Any], drpys_dir: Path | None = None) -> bool:
+    """允许通过客户端本地 DrpySServer (127.0.0.1:5757/api/<mod>) 加载的官方 type=4 源。"""
+    if not isinstance(site, dict) or site.get("type") != 4:
+        return False
+    api = str(site.get("api", "") or "")
+    if "127.0.0.1:5757/api/" not in api:
+        return False
+    if drpys_dir is None or not drpys_dir.is_dir():
+        return True
+    path = urlsplit(api).path
+    if "/api/" not in path:
+        return False
+    mod = unquote(path.split("/api/", 1)[1]).strip()
+    return bool(mod and (drpys_dir / f"{mod}.js").is_file())
+
+
 def clean_name(name: str) -> str:
-    """基础清洗：去 emoji/变体选择符、去 (vpn) 等前缀注释、去延迟/数量尾巴、去 <= 尾部注释、┃→-、折叠空格。"""
-    n = _EMOJI_RE.sub("", name)
+    """基础清洗：去零宽字符/emoji/变体选择符、去 (vpn) 等前缀注释、去延迟/数量尾巴、去 <= 尾部注释、┃→-、折叠空格。"""
+    n = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", str(name or ""))
+    n = _EMOJI_RE.sub("", n)
     n = re.sub(r"[\ufe0e\ufe0f]", "", n)
     n = n.replace("(vpn)", "")
     n = _TRAIL_NOTE_RE.sub("", n)
@@ -919,6 +940,7 @@ DANGEROUS_EXTERNAL_JAR_PATTERNS = (
     "maoystv/6/",
     "fxz250711.jar",
     "gaotianliuyun/gao/master/jar/pg.jar",
+    "hackyjso/tvbox/main/jar/pg.jar",
 )
 
 # 已知被劫持/返回广告跳转页的 ext 域名
@@ -987,6 +1009,14 @@ def _sanitize_and_filter_sites(
         if low_api.endswith(".py") or key.lower().startswith("py_"):
             dropped_notes.append(f"{label}(python_spider)")
             continue
+        if key in ("LiveAiDouYu",) or "斗鱼-直播" in name:
+            dropped_notes.append(f"{label}(non_vod_live)")
+            continue
+        if site_type in (0, 1) and jar:
+            s.pop("jar", None)
+        if site_type in (0, 1, 2):
+            for dirty_key in ("isActive", "tags", "group"):
+                s.pop(dirty_key, None)
         if api.startswith("./") or (isinstance(ext, str) and ext.strip().startswith("./")):
             dropped_notes.append(f"{label}(relative_path)")
             continue
@@ -1093,7 +1123,7 @@ def _load_sites(con, limit: int) -> list[dict[str, Any]]:
         if (
             _is_dead_maccms_api(raw_api)
             or _is_blocked_host(raw_api)
-            or _is_loopback_api(raw_api)
+            or (_is_loopback_api(raw_api) and not _is_allowed_local_drpys(obj))
             or _is_blocked_api(raw_api)
         ):
             continue
@@ -1177,28 +1207,32 @@ def main() -> None:
     vod_sites = [
         s for s in _load_sites(con, max(args.limit * 12, 1200)) if _jar_usable(s)
     ]
-    # 清洗 platform_video 源的 API（剥离 ?ac=list 并跳过死站/黑名单/本机回环地址）
+    sm_root = Path(os.environ.get("PONYO_ROOT", str(Path(__file__).resolve().parent.parent)))
+    spider_classes = _load_spider_jar_classes(sm_root)
+    drpys_dir = sm_root / "drpys" / "js"
+    # 清洗 platform_video 源的 API（剥离 ?ac=list 并跳过死站/黑名单/非 drpyS 本机回环地址）
     platform_sites = []
     for _ps in _load_platform_video(con):
         _ps_api = str(_ps.get("api", "") or "")
-        if _is_dead_maccms_api(_ps_api) or _is_blocked_host(_ps_api) or _is_loopback_api(_ps_api):
+        if (
+            _is_dead_maccms_api(_ps_api)
+            or _is_blocked_host(_ps_api)
+            or (_is_loopback_api(_ps_api) and not _is_allowed_local_drpys(_ps, drpys_dir))
+        ):
             continue
         _ps["api"] = _clean_maccms_api_url(_ps_api)
         platform_sites.append(_ps)
-    # 发布层规则：4 平台视频源(官源优先/采集兜底) 置顶 → 过滤黑名单/本机回环 → 按 key 去重 → 同站点去重 → 命名规范化 → 类别配额 → 取前 limit
+    # 发布层规则：4 平台视频源(官源优先/采集兜底) 置顶 → 过滤黑名单/非 drpyS 本机回环 → 按 key 去重 → 同站点去重 → 命名规范化 → 类别配额 → 取前 limit
     vod_sites = [
         _s for _s in (platform_sites + PINNED_SITES + vod_sites)
         if not _is_blocked_host(str(_s.get("api", "") or ""))
-        and not _is_loopback_api(str(_s.get("api", "") or ""))
+        and (not _is_loopback_api(str(_s.get("api", "") or "")) or _is_allowed_local_drpys(_s, drpys_dir))
     ]
     tool_sites = [
         _s for _s in tool_sites
         if not _is_blocked_host(str(_s.get("api", "") or ""))
-        and not _is_loopback_api(str(_s.get("api", "") or ""))
+        and (not _is_loopback_api(str(_s.get("api", "") or "")) or _is_allowed_local_drpys(_s, drpys_dir))
     ]
-    sm_root = Path(os.environ.get("PONYO_ROOT", str(Path(__file__).resolve().parent.parent)))
-    spider_classes = _load_spider_jar_classes(sm_root)
-    drpys_dir = sm_root / "drpys" / "js"
     auto_blocked = _load_auto_blocked_keys(sm_root)
     if auto_blocked:
         print(f"[type3-auto-block] 加载自动黑名单 {len(auto_blocked)} 个: {sorted(auto_blocked)}")
@@ -1274,7 +1308,7 @@ def main() -> None:
             if cats:
                 s["categories"] = cats
                 s["category_provenance"] = "detected"
-                cache[api] = {"sig": "", "at": _now_iso, "cats": cats}
+                cache[api] = {"sig": "", "at": _now_iso, "cats": cats, "is_json": bool(is_json)}
                 continue
             # cats 为 None：区分「纯色情整源剔除」与「接口故障/无分类」。
             # _detect_top_categories 命中纯色情占比时会把 api 记入 PURE_ADULT_APIS；
@@ -1339,7 +1373,11 @@ def main() -> None:
     final_sites = []
     for _s in tool_sites + vod_sites:
         _api = str(_s.get("api", "") or "")
-        if _is_blocked_host(_api) or _is_loopback_api(_api) or _is_blocked_api(_api):
+        if (
+            _is_blocked_host(_api)
+            or (_is_loopback_api(_api) and not _is_allowed_local_drpys(_s, drpys_dir))
+            or _is_blocked_api(_api)
+        ):
             continue
         _normalize_site_type(_s)
         if _s.get("type") in (0, 1) and _s.get("searchable") is None:

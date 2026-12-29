@@ -287,7 +287,8 @@ def pw_m3u8_test(parsers: list[dict], vips: list[str]) -> dict[str, list[str]] |
                                 pass
                         page.on("response", on_resp)
                         try:
-                            await page.goto(p["url"] + vip, timeout=35000, wait_until="domcontentloaded")
+                            vip_quoted = urllib.parse.quote(vip, safe="") if ("&" in vip or "#" in vip) else vip
+                            await page.goto(p["url"] + vip_quoted, timeout=35000, wait_until="domcontentloaded")
                             for _ in range(25):
                                 if found:
                                     break
@@ -321,7 +322,7 @@ def main() -> None:
 
     print("[2] 取真实 VIP 地址 ...")
     vips = fetch_vip_urls()
-    print(f"    VIP 地址 {len(vips)} 个: {[v[:40] for v in vips]}")
+    print(f"    VIP 地址 {len(vips)} 个: {[(v[1] if isinstance(v, (tuple, list)) and len(v) > 1 else str(v))[:40] for v in vips]}")
     out_path = Path(args.out)
     prev_had_working = False
     if out_path.is_file():
