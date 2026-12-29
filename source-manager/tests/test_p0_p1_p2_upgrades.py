@@ -196,3 +196,24 @@ def test_promote_demote_blocks_dead_hosts_and_consecutive_type3_policy(tmp_path:
 
     jx_text = (SCRIPTS_DIR / "jx_parse_server.py").read_text(encoding="utf-8")
     assert '@app.get("/health")' in jx_text
+
+
+def test_generate_temp_subscription_dedups_before_truncating_pool():
+    gts_text = (SCRIPTS_DIR / "generate_temp_subscription.py").read_text(encoding="utf-8")
+    assert "_load_sites(con, max(args.limit * 12, 1200))" in gts_text
+    dedup_pos = gts_text.index("vod_sites = _apply_site_dedup(vod_sites)")
+    pre_adult_pos = gts_text.index("vod_sites, _pre_adult_dropped = _gs._filter_adult_sites(")
+    slice_pos = gts_text.index("vod_sites = vod_sites[: args.limit * 2]")
+    assert dedup_pos < pre_adult_pos < slice_pos
+
+    gts = _load_script("generate_temp_subscription")
+    dup_sites = [
+        {"key": f"dup_{i}", "name": f"重复{i}", "type": 1, "api": "https://mirror.example.com/api.php/provide/vod/"}
+        for i in range(30)
+    ]
+    unique_sites = [
+        {"key": f"uniq_{i}", "name": f"唯一{i}", "type": 1, "api": f"https://site{i}.example.com/api.php/provide/vod/"}
+        for i in range(5)
+    ]
+    deduped = gts._apply_site_dedup(dup_sites + unique_sites)
+    assert len(deduped) == 6
