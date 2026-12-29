@@ -366,6 +366,7 @@ public class JsSpider extends Spider {
     }
 
     private void createCtx() {
+        com.github.tvbox.osc.base.App.awaitQuickJsReady();
         ctx = QuickJSContext.create();
         emptyModuleBytecode = ctx.compileModule(EMPTY_MODULE_CODE, "empty.js");
         ctx.setModuleLoader(new QuickJSContext.BytecodeModuleLoader() {

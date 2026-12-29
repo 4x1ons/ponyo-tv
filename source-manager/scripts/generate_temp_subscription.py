@@ -843,6 +843,164 @@ BLOCKED_LIVE_PATTERNS = (
 )
 
 
+def _extract_valid_jar_bytes(raw: bytes) -> bytes | None:
+    """Return clean ZIP/JAR bytes containing classes.dex (supports image/txt polyglots)."""
+    import io
+    if not raw:
+        return None
+    buf = raw
+    if not zipfile.is_zipfile(io.BytesIO(buf)):
+        pk = buf.find(b"PK\x03\x04")
+        if pk <= 0:
+            return None
+        buf = buf[pk:]
+    try:
+        with zipfile.ZipFile(io.BytesIO(buf)) as zf:
+            names = zf.namelist()
+            if not any(n.endswith(".dex") for n in names):
+                return None
+    except Exception:
+        return None
+    return buf
+
+
+def _upsert_approved_jar_row(con: sqlite3.Connection | None, sha256: str, origin_url: str, now_iso: str, expires_iso: str) -> None:
+    if con is None:
+        return
+    try:
+        has_tbl = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dependency_asset_approval'"
+        ).fetchone()
+        if not has_tbl:
+            return
+        con.execute(
+            "INSERT INTO dependency_asset_approval"
+            "(content_sha256,asset_type,upstream_repo,upstream_commit,status,"
+            "review_reason,approved_by,approved_at,expires_at,revoked_at,"
+            "created_at,updated_at,upstream_path,git_blob_sha,provenance_verified_at) "
+            "VALUES(?, 'jar', ?, 'self-hosted', 'approved', ?, 'generate_temp_subscription', ?, ?, NULL, ?, ?, '', '', ?) "
+            "ON CONFLICT(content_sha256) DO UPDATE SET "
+            "status='approved',expires_at=excluded.expires_at,revoked_at=NULL,updated_at=excluded.updated_at",
+            (sha256, origin_url[:240], "auto self-hosted safe custom jar", now_iso, expires_iso, now_iso, now_iso, now_iso),
+        )
+        con.commit()
+    except Exception:
+        pass
+
+
+def _self_host_custom_jars(
+    sites: list[dict[str, Any]],
+    sm_root: Path,
+    con: sqlite3.Connection | None = None,
+    *,
+    base_url: str = "https://api.ponyo.fun",
+    fetch_fn=None,
+    danger_fn=None,
+) -> dict[str, int]:
+    """Mirror safe external site JARs under data/approved-assets/jar/{sha256}.jar and rewrite URLs."""
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    stats = {"rewritten": 0, "cached": 0, "skipped_danger": 0, "failed": 0}
+    jar_dir = sm_root / "data" / "approved-assets" / "jar"
+    jar_dir.mkdir(parents=True, exist_ok=True)
+    map_path = jar_dir / "custom_jar_map.json"
+    url_map: dict[str, dict[str, str]] = {}
+    if map_path.is_file():
+        try:
+            url_map = json.loads(map_path.read_text(encoding="utf-8"))
+            if not isinstance(url_map, dict):
+                url_map = {}
+        except Exception:
+            url_map = {}
+
+    if fetch_fn is None:
+        try:
+            import audit_type3_sources as _a3
+            fetch_fn = lambda u: _a3._fetch(u, timeout=10, max_bytes=16 * 1024 * 1024)[2]
+        except Exception:
+            return stats
+    if danger_fn is None:
+        try:
+            import audit_type3_sources as _a3
+            danger_fn = _a3.is_dangerous_jar_bytes
+        except Exception:
+            danger_fn = lambda _b: (False, False, False)
+
+    now = _dt.now(_tz.utc)
+    now_iso = now.isoformat()
+    expires_iso = (now + _td(days=90)).isoformat()
+    dirty_map = False
+    session_cache: dict[str, tuple[str, str] | None] = {}
+
+    for s in sites:
+        raw_jar = str(s.get("jar") or "").strip()
+        if not raw_jar:
+            continue
+        clean_url = raw_jar.split(";md5;", 1)[0].strip()
+        if clean_url.startswith("img+"):
+            clean_url = clean_url[4:].strip()
+        low = clean_url.lower()
+        if not clean_url.startswith(("http://", "https://")):
+            continue
+        if "api.ponyo.fun/assets/jar/" in low:
+            continue
+        if any(pat in low for pat in DANGEROUS_EXTERNAL_JAR_PATTERNS):
+            stats["skipped_danger"] += 1
+            continue
+
+        if clean_url not in session_cache:
+            mapped = url_map.get(clean_url)
+            reused = False
+            if isinstance(mapped, dict) and mapped.get("sha256") and mapped.get("md5"):
+                local_file = jar_dir / f"{mapped['sha256']}.jar"
+                if local_file.is_file() and local_file.stat().st_size > 0:
+                    _upsert_approved_jar_row(con, mapped["sha256"], clean_url, now_iso, expires_iso)
+                    session_cache[clean_url] = (mapped["sha256"], mapped["md5"])
+                    stats["cached"] += 1
+                    reused = True
+            if not reused:
+                try:
+                    raw_bytes = fetch_fn(clean_url)
+                    jar_bytes = _extract_valid_jar_bytes(raw_bytes)
+                    if not jar_bytes:
+                        stats["failed"] += 1
+                        session_cache[clean_url] = None
+                    else:
+                        has_init, has_kill, has_pkg = danger_fn(jar_bytes)
+                        if has_init and (has_kill or has_pkg):
+                            stats["skipped_danger"] += 1
+                            session_cache[clean_url] = None
+                        else:
+                            sha256 = hashlib.sha256(jar_bytes).hexdigest()
+                            md5 = hashlib.md5(jar_bytes).hexdigest()
+                            dest = jar_dir / f"{sha256}.jar"
+                            if not dest.is_file():
+                                tmp = dest.with_suffix(".jar.tmp")
+                                tmp.write_bytes(jar_bytes)
+                                os.replace(tmp, dest)
+                            _upsert_approved_jar_row(con, sha256, clean_url, now_iso, expires_iso)
+                            url_map[clean_url] = {"sha256": sha256, "md5": md5, "updated_at": now_iso}
+                            dirty_map = True
+                            session_cache[clean_url] = (sha256, md5)
+                except Exception:
+                    stats["failed"] += 1
+                    session_cache[clean_url] = None
+
+        entry = session_cache.get(clean_url)
+        if entry:
+            sha256, md5 = entry
+            s["jar"] = f"{base_url}/assets/jar/{sha256}.jar;md5;{md5}"
+            stats["rewritten"] += 1
+
+    if dirty_map:
+        try:
+            tmp_m = map_path.with_suffix(".json.tmp")
+            tmp_m.write_text(json.dumps(url_map, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            os.replace(tmp_m, map_path)
+        except Exception:
+            pass
+    return stats
+
+
 def _sync_spider_jar_md5(result: dict[str, Any], sm_root: Path) -> str | None:
     """用线上实际 approved spider.jar 的真实 MD5 覆盖 result['spider']，杜绝模板漂移。"""
     jar_path = sm_root / "data" / "approved-assets" / "jar" / "spider.jar"
@@ -1193,6 +1351,7 @@ def main() -> None:
     )
     p.add_argument("--output", required=True)
     p.add_argument("--limit", type=int, default=100, help="点播源数量上限")
+    p.add_argument("--no-self-host-jars", action="store_true", help="跳过外链自定义 JAR 自托管改写")
     args = p.parse_args()
 
     template = json.loads(Path(args.template).read_text(encoding="utf-8"))
@@ -1387,6 +1546,9 @@ def main() -> None:
     synced_md5 = _sync_spider_jar_md5(result, sm_root)
     if synced_md5:
         print(f"[spider-md5] 同步真实 MD5: {synced_md5}")
+    if not args.no_self_host_jars:
+        jar_stats = _self_host_custom_jars(final_sites, sm_root, con)
+        print(f"[self-host-jars] {jar_stats}")
     result["sites"] = final_sites
     result["parses"] = _clean_parses(list(template.get("parses", [])))
     result["lives"] = _filter_lives(list(template.get("lives", [])))

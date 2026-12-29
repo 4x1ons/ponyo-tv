@@ -668,7 +668,7 @@ public class UserFragment extends BaseLazyFragment {
             if (TextUtils.isEmpty(pic)) {
                 ivHeroPoster.setImageDrawable(null);
             } else {
-                ImgUtil.loadHeroTopCrop(pic, ivHeroPoster, w, h);
+                ImgUtil.loadHeroTopCrop(pic, ivHeroPoster, w, h, vod.name, heroPosterAura);
             }
         }
         updateFeaturedIndex(currentIndexOfVod(vod));

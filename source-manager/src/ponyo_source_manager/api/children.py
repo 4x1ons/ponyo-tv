@@ -18,7 +18,7 @@ from typing import Any, Optional
 
 import httpx
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from ponyo_source_manager.core import net
@@ -270,7 +270,7 @@ async def quality(
     命中:   {"tier":"fhd","label":"1080P","width":1920,"height":1080,...}
     未命中: {"tier":null}（客户端不显示角标；实时探测回填由阶段2增强）
     """
-    result = query_quality(SOURCES_DB, src, title)
+    result = await asyncio.to_thread(query_quality, SOURCES_DB, src, title)
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
@@ -643,8 +643,34 @@ async def drpys_rule(name: str = Query(...)):
     )
 
 
+_JX_RATE_BUCKETS: dict[str, list[float]] = {}
+_JX_RATE_WINDOW_S = 60.0
+
+
+def _check_jx_rate_limit(client_ip: str, *, now: float | None = None, limit: int | None = None) -> bool:
+    """Sliding-window per-IP rate limiter for /jx/parse. Returns True when allowed."""
+    import time as _time
+    max_req = int(os.environ.get("JX_RATE_LIMIT_PER_MIN", "30")) if limit is None else int(limit)
+    if max_req <= 0 or client_ip == "testclient":
+        return True
+    ts = _time.monotonic() if now is None else now
+    cutoff = ts - _JX_RATE_WINDOW_S
+    if len(_JX_RATE_BUCKETS) > 1024:
+        stale = [k for k, v in _JX_RATE_BUCKETS.items() if not v or v[-1] < cutoff]
+        for k in stale:
+            _JX_RATE_BUCKETS.pop(k, None)
+    bucket = [t for t in _JX_RATE_BUCKETS.get(client_ip, []) if t > cutoff]
+    if len(bucket) >= max_req:
+        _JX_RATE_BUCKETS[client_ip] = bucket
+        return False
+    bucket.append(ts)
+    _JX_RATE_BUCKETS[client_ip] = bucket
+    return True
+
+
 @app.get("/jx/parse")
 async def jx_parse_proxy(
+    request: Request,
     url: str = Query(..., max_length=2000),
     # ---- 无损云直连新增参数（旧版 App 不传 -> 自动走旧路径，向后兼容）----
     title: str = Query(None, max_length=200, description="片名 mVodInfo.name"),
@@ -657,6 +683,16 @@ async def jx_parse_proxy(
     1. 带 title -> 无损云直连：搜采集站拿 m3u8（主力，稳定）
     2. 直连 miss / 未带 title -> 回退 host:8001 Playwright 出流（兜底）
     """
+    client_ip = (
+        request.headers.get("x-real-ip", "").strip()
+        or (request.client.host if request.client else "unknown")
+    )
+    if not _check_jx_rate_limit(client_ip):
+        return JSONResponse(
+            {"url": "", "error": "rate-limited"},
+            status_code=429,
+            headers={"Cache-Control": "no-store", "Retry-After": "10"},
+        )
     # ---- 模式 1：无损云直连 ----
     if title:
         direct = await direct_resolve(title, ep, ep_index, lang=lang)

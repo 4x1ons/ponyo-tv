@@ -419,14 +419,20 @@ public class ApiConfig {
         });
     }
 
+    private final Object dataLock = new Object();
+
     private boolean hasLiveConfigResult() {
-        return liveChannelGroupList != null && !liveChannelGroupList.isEmpty();
+        synchronized (dataLock) {
+            return liveChannelGroupList != null && !liveChannelGroupList.isEmpty();
+        }
     }
 
     public boolean shouldReloadLiveConfig() {
         String apiUrl = Hawk.get(HawkConfig.LIVE_API_URL, "");
         if (apiUrl.isEmpty()) apiUrl = Hawk.get(HawkConfig.API_URL, "");
-        return liveChannelGroupList == null || liveChannelGroupList.isEmpty() || !apiUrl.equals(loadedLiveConfigUrl);
+        synchronized (dataLock) {
+            return liveChannelGroupList == null || liveChannelGroupList.isEmpty() || !apiUrl.equals(loadedLiveConfigUrl);
+        }
     }
 
     public static String getLiveGroupIndexKey() {
@@ -870,12 +876,14 @@ public class ApiConfig {
         if (clearJarLoader) {
             clearSpiderCache();
         }
-        mDefaultParse = null;
-        currentPlaySourceKey = "";
-        sourceBeanList.clear();
-        liveChannelGroupList.clear();
-        parseBeanList.clear();
-        searchSourceBeanList = new ArrayList<>();
+        synchronized (dataLock) {
+            mDefaultParse = null;
+            currentPlaySourceKey = "";
+            sourceBeanList.clear();
+            liveChannelGroupList.clear();
+            parseBeanList.clear();
+            searchSourceBeanList = new ArrayList<>();
+        }
         Hawk.put(HawkConfig.LIVE_GROUP_LIST,new JsonArray());
     }
 
@@ -1023,20 +1031,22 @@ public class ApiConfig {
             }
         }
 
-        // 2. 验证通过后，再清空并替换；静默刷新时若主 spider 未变化则保留已加载的 jarLoader
+        // 2. 验证通过后，再原子替换；静默刷新时若主 spider 未变化则保留已加载的 jarLoader
         boolean spiderChanged = !TextUtils.equals(spider, newSpider);
         resetConfigData(spiderChanged);
-        spider = newSpider;
-        jarCache = newJarCache;
-        danmaku = newDanmaku;
-        wallpaper = newWallpaper;
-        sourceBeanList.putAll(newSourceMap);
-        vipParseFlags = newVipParseFlags;
-        parseBeanList.addAll(newParseList);
-        myHosts = newMyHosts;
+        synchronized (dataLock) {
+            spider = newSpider;
+            jarCache = newJarCache;
+            danmaku = newDanmaku;
+            wallpaper = newWallpaper;
+            sourceBeanList.putAll(newSourceMap);
+            vipParseFlags = newVipParseFlags;
+            parseBeanList.addAll(newParseList);
+            myHosts = newMyHosts;
+        }
 
         // 设置首页源
-        if (!sourceBeanList.isEmpty()) {
+        if (!newSourceMap.isEmpty()) {
             String home = Hawk.get(HawkConfig.HOME_API, "");
             SourceBean sh = getSource(home);
             if (sh == null) {
@@ -1047,17 +1057,17 @@ public class ApiConfig {
         }
 
         // 设置默认解析
-        if (!parseBeanList.isEmpty()) {
+        if (!newParseList.isEmpty()) {
             String defaultParse = Hawk.get(HawkConfig.DEFAULT_PARSE, "");
             if (!TextUtils.isEmpty(defaultParse)) {
-                for (ParseBean pb : parseBeanList) {
+                for (ParseBean pb : newParseList) {
                     if (pb.getName().equals(defaultParse)) {
                         setDefaultParse(pb);
                     }
                 }
             }
             if (mDefaultParse == null) {
-                setDefaultParse(parseBeanList.get(0));
+                setDefaultParse(newParseList.get(0));
             }
         }
 
@@ -1267,7 +1277,9 @@ public class ApiConfig {
     }
 
     private void parseLiveText(String apiUrl, String content) {
-        liveChannelGroupList.clear();
+        synchronized (dataLock) {
+            liveChannelGroupList.clear();
+        }
         liveSpider = "";
         currentLiveSpider = "";
         currentLivePyKey = "";
@@ -1311,7 +1323,9 @@ public class ApiConfig {
 
     private String liveSpider="";
     private void parseLiveJson(String apiUrl, String jsonStr) {
-        liveChannelGroupList.clear();
+        synchronized (dataLock) {
+            liveChannelGroupList.clear();
+        }
         JsonObject infoJson = gson.fromJson(jsonStr, JsonObject.class);
         // spider
         liveSpider = DefaultConfig.safeJsonString(infoJson, "spider", "");
@@ -1419,7 +1433,7 @@ public class ApiConfig {
     }
 
     public void loadLives(JsonArray livesArray) {
-        liveChannelGroupList.clear();
+        ArrayList<LiveChannelGroup> builtGroups = new ArrayList<>();
         int groupIndex = 0;
         int channelIndex = 0;
         int channelNum = 0;
@@ -1493,7 +1507,11 @@ public class ApiConfig {
                     liveChannelItem.setChannelNum(++channelNum);
                 }
             }
-            liveChannelGroupList.add(liveChannelGroup);
+            builtGroups.add(liveChannelGroup);
+        }
+        synchronized (dataLock) {
+            liveChannelGroupList.clear();
+            liveChannelGroupList.addAll(builtGroups);
         }
     }
 
@@ -1548,7 +1566,9 @@ public class ApiConfig {
     public void loadLiveApi(JsonObject livesOBJ) {
         try {
             LOG.i("echo-loadLiveApi");
-            liveChannelGroupList.clear();
+            synchronized (dataLock) {
+                liveChannelGroupList.clear();
+            }
             currentLiveSpider = "";
             currentLivePyKey = "";
             String lives = livesOBJ.toString();
@@ -1621,7 +1641,9 @@ public class ApiConfig {
                         }
                     }
                 }else {
-                    liveChannelGroupList.clear();
+                    synchronized (dataLock) {
+                        liveChannelGroupList.clear();
+                    }
                     return;
                 }
             }
@@ -1664,8 +1686,10 @@ public class ApiConfig {
             }
             LiveChannelGroup liveChannelGroup = new LiveChannelGroup();
             liveChannelGroup.setGroupName(url);
-            liveChannelGroupList.clear();
-            liveChannelGroupList.add(liveChannelGroup);
+            synchronized (dataLock) {
+                liveChannelGroupList.clear();
+                liveChannelGroupList.add(liveChannelGroup);
+            }
         } catch (Throwable th) {
             th.printStackTrace();
         }
@@ -1926,17 +1950,19 @@ public class ApiConfig {
     }
 
     public SourceBean getSource(String key) {
-        if (!sourceBeanList.containsKey(key)) {
-            if ("push_agent".equals(key)) {
-                SourceBean sourceBean = new SourceBean();
-                sourceBean.setKey("push_agent");
-                sourceBean.setName("推送");
-                sourceBean.setType(-1);
-                return sourceBean;
+        synchronized (dataLock) {
+            if (!sourceBeanList.containsKey(key)) {
+                if ("push_agent".equals(key)) {
+                    SourceBean sourceBean = new SourceBean();
+                    sourceBean.setKey("push_agent");
+                    sourceBean.setName("推送");
+                    sourceBean.setType(-1);
+                    return sourceBean;
+                }
+                return null;
             }
-            return null;
+            return sourceBeanList.get(key);
         }
-        return sourceBeanList.get(key);
     }
 
     public void setSourceBean(SourceBean sourceBean) {
@@ -1957,32 +1983,36 @@ public class ApiConfig {
     }
 
     public List<SourceBean> getSourceBeanList() {
-        return new ArrayList<>(sourceBeanList.values());
+        synchronized (dataLock) {
+            return new ArrayList<>(sourceBeanList.values());
+        }
     }
     public List<SourceBean> getSwitchSourceBeanList() {
-        List<SourceBean> filteredList = new ArrayList<>();
-        for (SourceBean bean : sourceBeanList.values()) {
-            filteredList.add(bean);
+        synchronized (dataLock) {
+            return new ArrayList<>(sourceBeanList.values());
         }
-        return filteredList;
     }
 
     private List<SourceBean> searchSourceBeanList;
     public List<SourceBean> getSearchSourceBeanList() {
-        if(searchSourceBeanList.isEmpty()){
-            LOG.i("echo-第一次getSearchSourceBeanList");
-            searchSourceBeanList = new ArrayList<>();
-            for (SourceBean bean : sourceBeanList.values()) {
-                if (bean.isSearchable()) {
-                    searchSourceBeanList.add(bean);
+        synchronized (dataLock) {
+            if (searchSourceBeanList == null || searchSourceBeanList.isEmpty()) {
+                LOG.i("echo-第一次getSearchSourceBeanList");
+                searchSourceBeanList = new ArrayList<>();
+                for (SourceBean bean : sourceBeanList.values()) {
+                    if (bean.isSearchable()) {
+                        searchSourceBeanList.add(bean);
+                    }
                 }
             }
+            return new ArrayList<>(searchSourceBeanList);
         }
-        return searchSourceBeanList;
     }
 
     public List<ParseBean> getParseBeanList() {
-        return parseBeanList;
+        synchronized (dataLock) {
+            return new ArrayList<>(parseBeanList);
+        }
     }
 
     /**
@@ -1991,10 +2021,11 @@ public class ApiConfig {
      * - 用户未在设置里勾选的解析器排除（Ponyo解析 type=1 永远可用，它是 App 唯一的解析入口）。
      */
     public List<ParseBean> getParseBeanListForFlag(String flag) {
+        List<ParseBean> snapshot = getParseBeanList();
         List<ParseBean> out = new ArrayList<>();
         java.util.Set<String> enabled = getEnabledParserSet();
         boolean hasEnabled = !enabled.isEmpty();
-        for (ParseBean pb : parseBeanList) {
+        for (ParseBean pb : snapshot) {
             if (!pb.usableFor(flag)) continue;
             if (pb.getType() == 1) {
                 out.add(pb);
@@ -2021,10 +2052,11 @@ public class ApiConfig {
 
     /** 传给服务器的解析器 name 列表（逗号分隔，已按当前平台过滤），Ponyo解析 自身不包含。 */
     public String getEnabledParserNamesForFlag(String flag) {
+        List<ParseBean> snapshot = getParseBeanList();
         StringBuilder sb = new StringBuilder();
         java.util.Set<String> enabled = getEnabledParserSet();
         boolean hasEnabled = !enabled.isEmpty();
-        for (ParseBean pb : parseBeanList) {
+        for (ParseBean pb : snapshot) {
             if (pb.getType() == 1) continue;
             if (!pb.usableFor(flag)) continue;
             if (hasEnabled && !enabled.contains(pb.getName())) continue;
@@ -2035,7 +2067,9 @@ public class ApiConfig {
     }
 
     public List<String> getVipParseFlags() {
-        return vipParseFlags;
+        synchronized (dataLock) {
+            return vipParseFlags == null ? new ArrayList<>() : new ArrayList<>(vipParseFlags);
+        }
     }
 
     public SourceBean getHomeSourceBean() {
@@ -2043,7 +2077,9 @@ public class ApiConfig {
     }
 
     public List<LiveChannelGroup> getChannelGroupList() {
-        return liveChannelGroupList;
+        synchronized (dataLock) {
+            return new ArrayList<>(liveChannelGroupList);
+        }
     }
 
     /**
@@ -2052,10 +2088,12 @@ public class ApiConfig {
      * 使 shouldReloadLiveConfig() 返回 true，进直播页时强制重新拉取 m3u。
      */
     public void invalidateLiveConfig() {
-        if (liveChannelGroupList != null) {
-            liveChannelGroupList.clear();
+        synchronized (dataLock) {
+            if (liveChannelGroupList != null) {
+                liveChannelGroupList.clear();
+            }
+            loadedLiveConfigUrl = "";
         }
-        loadedLiveConfigUrl = "";
     }
 
     public List<IJKCode> getIjkCodes() {

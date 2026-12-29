@@ -62,7 +62,19 @@ public class HlsCacheProxy {
     private static final long CACHE_MAX_BYTES = 512L * 1024 * 1024;
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36";
 
-    private static final ExecutorService prefetchPool = Executors.newFixedThreadPool(3);
+    private static final int MAX_PLAYLIST_ENTRIES = 64;
+    private static final int MAX_SEG_INDEX_ENTRIES = 4096;
+
+    private static final ExecutorService prefetchPool = new java.util.concurrent.ThreadPoolExecutor(
+            0, 3, 30L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.LinkedBlockingQueue<>(32),
+            r -> {
+                Thread t = new Thread(r, "hls-prefetch");
+                t.setDaemon(true);
+                return t;
+            },
+            new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()
+    );
     // 独立直播轮询线程池，防止 160s 阻塞轮询占满 prefetchPool 导致预取饿死（有界上限防线程泄漏）
     private static final ExecutorService livePollPool = new java.util.concurrent.ThreadPoolExecutor(
             0, 4, 30L, java.util.concurrent.TimeUnit.SECONDS,
@@ -308,6 +320,7 @@ public class HlsCacheProxy {
                 if (!hdrs.isEmpty()) playlistHeaders.put(baseUrl, hdrs);
             }
             // 本播放列表的分片顺序记录下来，供后续分片请求触发预取
+            trimInMemoryMapsIfNeeded(baseUrl);
             playlists.put(baseUrl, segs);
             for (int i = 0; i < segs.size(); i++) {
                 segIndex.put(segs.get(i), new SegRef(baseUrl, i));
@@ -696,6 +709,7 @@ public class HlsCacheProxy {
                                     if (!abs.toLowerCase().contains(".m3u8")) segs.add(abs);
                                 }
                                 if (segs.isEmpty()) continue;
+                                trimInMemoryMapsIfNeeded(playlistUrl);
                                 playlists.put(playlistUrl, segs);
                                 for (int s = 0; s < segs.size(); s++) {
                                     segIndex.put(segs.get(s), new SegRef(playlistUrl, s));
@@ -1038,6 +1052,20 @@ public class HlsCacheProxy {
         java.util.Iterator<java.util.Map.Entry<String, File>> it = cacheIndex.entrySet().iterator();
         while (it.hasNext()) {
             if (!it.next().getValue().exists()) it.remove();
+        }
+    }
+
+    static void trimInMemoryMapsIfNeeded(String keepPlaylistUrl) {
+        if (playlists.size() > MAX_PLAYLIST_ENTRIES) {
+            playlists.entrySet().removeIf(e -> !e.getKey().equals(keepPlaylistUrl));
+            playlistHeaders.entrySet().removeIf(e -> !e.getKey().equals(keepPlaylistUrl));
+            liveRawPlaylists.entrySet().removeIf(e -> !e.getKey().equals(keepPlaylistUrl));
+            liveHistory.entrySet().removeIf(e -> !e.getKey().equals(keepPlaylistUrl));
+            livePins.entrySet().removeIf(e -> !e.getKey().equals(keepPlaylistUrl));
+            livePinSeq.entrySet().removeIf(e -> !e.getKey().equals(keepPlaylistUrl));
+        }
+        if (segIndex.size() > MAX_SEG_INDEX_ENTRIES) {
+            segIndex.entrySet().removeIf(e -> !e.getValue().playlist.equals(keepPlaylistUrl));
         }
     }
 

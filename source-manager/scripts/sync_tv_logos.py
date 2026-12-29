@@ -15,7 +15,10 @@ from pathlib import Path
 ROOT = Path(os.environ.get("PONYO_ROOT", str(Path(__file__).resolve().parent.parent)))
 ALIASES = {
     "凤凰卫视": ["凤凰中文", "凤凰卫视中文台", "凤凰卫视"],
+    "凤凰香港": ["凤凰香港", "凤凰卫视香港台", "凤凰香港台", "凤凰中文"],
     "北京纪实": ["北京纪实科教", "BRTV纪实科教", "北京纪实"],
+    "上海纪实人文": ["上海纪实人文", "纪实人文", "上海纪实", "东方纪实"],
+    "重庆纪实": ["重庆纪实", "重庆科教", "CQTV科教", "重庆卫视"],
 }
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -64,6 +67,7 @@ def _sync_one(channel: str, out_dir: Path, force: bool = False) -> tuple[str, st
     for c in candidates:
         q = urllib.parse.quote(c, safe="")
         urls.append(f"https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/{q}.png")
+        urls.append(f"https://cdn.jsdelivr.net/gh/fanmingming/live@main/tv/{q}.png")
         urls.append(f"https://epg.112114.xyz/logo/{q}.png")
         urls.append(f"https://raw.githubusercontent.com/fanmingming/live/main/tv/{q}.png")
     for u in urls:

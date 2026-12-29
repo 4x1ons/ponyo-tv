@@ -159,6 +159,7 @@ public class DrpySRuntime {
 
     private void ensureCtx() {
         if (ctx != null) return;
+        com.github.tvbox.osc.base.App.awaitQuickJsReady();
         ctx = QuickJSContext.create();
         ctx.setConsole(new QuickJSContext.Console() {
             @Override public void log(String s) { LOG.i("echo-drpys " + s); }

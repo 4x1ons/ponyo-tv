@@ -80,9 +80,15 @@ public class App extends MultiDexApplication {
                 .setSupportDP(false)
                 .setSupportSP(false)
                 .setSupportSubunits(Subunits.MM);
-        QuickJSLoader.init();
-        // 非首屏必需的重型初始化（105KB EPG 字典 / 12MB IJK native .so / 缓存清理）后台预热，消除冷启动主线程卡顿
+        // 非首屏必需的重型初始化（QuickJS / 105KB EPG 字典 / 12MB IJK native .so / 缓存清理）后台预热，消除冷启动主线程卡顿
         new Thread(() -> {
+            try {
+                QuickJSLoader.init();
+                quickJsReady = true;
+            } catch (Throwable ignored) {
+            } finally {
+                quickJsLatch.countDown();
+            }
             try {
                 EpgUtil.init();
             } catch (Throwable ignored) {
@@ -96,6 +102,25 @@ public class App extends MultiDexApplication {
             } catch (Throwable ignored) {
             }
         }, "ponyo-bg-warmup").start();
+    }
+
+    private static final java.util.concurrent.CountDownLatch quickJsLatch = new java.util.concurrent.CountDownLatch(1);
+    private static volatile boolean quickJsReady = false;
+
+    public static void awaitQuickJsReady() {
+        if (quickJsReady) return;
+        try {
+            quickJsLatch.await(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+        if (!quickJsReady) {
+            try {
+                QuickJSLoader.init();
+                quickJsReady = true;
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private void initParams() {
