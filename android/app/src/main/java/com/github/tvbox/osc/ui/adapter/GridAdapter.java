@@ -70,14 +70,9 @@ public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
     }
 
     private void bindImage(ImageView imageView, String rawPic, int width, int height, String label) {
-        int radius = AutoSizeUtils.dp2px(mContext, POSTER_RADIUS_DP);
         String pic = rawPic == null ? "" : rawPic.trim();
-        if (TextUtils.isEmpty(pic)) {
-            imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, radius));
-            return;
-        }
         // 与首页推荐对齐：超采样 1.5x 解码 + roundingRadius=0（外层 mItemFrame 已硬件 clipToOutline），
-        // 避免软件 RoundedCorners 二次重采样导致非豆瓣源海报发糊。
+        // 避免软件 RoundedCorners 二次重采样导致非豆瓣源海报发糊；空图也交由 ImgUtil 触发 /poster 高清补全。
         int decodeW = Math.min(720, Math.round(width * 1.5f));
         int decodeH = Math.min(1080, Math.round(height * 1.5f));
         ImgUtil.load(pic, imageView, 0, decodeW, decodeH, label);

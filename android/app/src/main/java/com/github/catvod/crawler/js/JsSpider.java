@@ -75,7 +75,17 @@ public class JsSpider extends Spider {
         this.executor = Executors.newSingleThreadExecutor();
         this.api = api;
         this.dex = cls;
-        initializeJS();
+        try {
+            initializeJS();
+        } catch (Throwable th) {
+            destroyed.set(true);
+            try {
+                executor.shutdownNow();
+            } catch (Throwable ignored) {
+            }
+            if (th instanceof Exception) throw (Exception) th;
+            throw new RuntimeException(th);
+        }
     }
     public void cancelByTag() {
         Connect.cancelByTag("js_okhttp_tag");
@@ -146,13 +156,23 @@ public class JsSpider extends Spider {
 
     private static final long JS_CALL_TIMEOUT_SECONDS = 15;
 
+    private <T> T submitAndGet(Callable<T> callable, long timeoutSeconds) throws Exception {
+        if (destroyed.get()) return null;
+        Future<T> future = executor.submit(callable);
+        try {
+            return future.get(timeoutSeconds, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            future.cancel(true);
+            throw e;
+        }
+    }
+
     private Object call(String func, Object... args) {
-//        return executor.submit((FunCall.call(jsObject, func, args))).get();
         if (destroyed.get() || jsObject == null) return null;
         try {
             // 限时等待 JS 调用，避免死循环/慢请求的 JS 源永久占用搜索线程
-            return submit(() -> Async.run(jsObject, func, args).get()).get(JS_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            return submitAndGet(() -> Async.run(jsObject, func, args).get(), JS_CALL_TIMEOUT_SECONDS);
+        } catch (Exception e) {
             LOG.i("Executor 提交或等待失败" + e);
             return null;
         }
@@ -170,12 +190,15 @@ public class JsSpider extends Spider {
     @Override
     public void init(Context context, String extend) {
         try {
-            if (cat) call("init", submit(() -> cfg(extend)).get());
-            else {
-                Object parsedExtend = Json.valid(extend) ? submit(() -> ctx.parse(extend)).get() : extend;
+            if (destroyed.get()) return;
+            if (cat) {
+                JSObject cfgObj = submitAndGet(() -> cfg(extend), JS_CALL_TIMEOUT_SECONDS);
+                if (cfgObj != null) call("init", cfgObj);
+            } else {
+                Object parsedExtend = Json.valid(extend) ? submitAndGet(() -> ctx.parse(extend), JS_CALL_TIMEOUT_SECONDS) : extend;
                 call("init", parsedExtend);
             }
-        }catch (Exception e){
+        } catch (Exception e) {
 
         }
     }
@@ -201,8 +224,8 @@ public class JsSpider extends Spider {
     @Override
     public String categoryContent(String tid, String pg, boolean filter, HashMap<String, String> extend)  {
         try {
-            JSObject obj = submit(() -> new JSUtils<String>().toObj(ctx, extend)).get();
-            return (String) call("category", tid, pg, filter, obj);
+            JSObject obj = submitAndGet(() -> new JSUtils<String>().toObj(ctx, extend), JS_CALL_TIMEOUT_SECONDS);
+            return obj == null ? null : (String) call("category", tid, pg, filter, obj);
         }catch (Exception e){
             return null;
         }
@@ -230,8 +253,8 @@ public class JsSpider extends Spider {
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) {
         try {
-            JSArray array = submit(() -> new JSUtils<String>().toArray(ctx, vipFlags)).get();
-            return (String) call("play", flag, id, array);
+            JSArray array = submitAndGet(() -> new JSUtils<String>().toArray(ctx, vipFlags), JS_CALL_TIMEOUT_SECONDS);
+            return array == null ? null : (String) call("play", flag, id, array);
         }catch (Exception e){
             return null;
         }
@@ -268,8 +291,10 @@ public class JsSpider extends Spider {
     public Object[] proxyLocal(Map<String, String> params)  {
         try {
             if ("catvod".equals(params.get("from"))) return proxy2(params);
-            else return submit(() -> proxy1(params)).get();
-
+            else {
+                Object[] res = submitAndGet(() -> proxy1(params), JS_CALL_TIMEOUT_SECONDS);
+                return res != null ? res : new Object[0];
+            }
         }catch (Exception E){
             return new Object[0];
         }
@@ -599,8 +624,9 @@ public class JsSpider extends Spider {
     private Object[] proxy2(Map<String, String> params) throws Exception {
         String url = params.get("url");
         String header = params.get("header");
-        JSArray array = submit(() -> new JSUtils<String>().toArray(ctx, Arrays.asList(url.split("/")))).get();
-        Object object = submit(() -> ctx.parse(header)).get();
+        JSArray array = submitAndGet(() -> new JSUtils<String>().toArray(ctx, Arrays.asList(url.split("/"))), JS_CALL_TIMEOUT_SECONDS);
+        Object object = submitAndGet(() -> ctx.parse(header), JS_CALL_TIMEOUT_SECONDS);
+        if (array == null) return new Object[0];
         String json = (String) call("proxy", array, object);
         Res res = Res.objectFrom(json);
         String contentType = res.getContentType();

@@ -93,17 +93,12 @@ public class HomeHotVodAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
     }
 
     private void bindImage(ImageView imageView, String rawPic, int width, int height, String label) {
-        int radius = AutoSizeUtils.dp2px(mContext, POSTER_RADIUS_DP);
         String pic = rawPic == null ? "" : rawPic.trim();
-        if (TextUtils.isEmpty(pic)) {
-            imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, radius));
-        } else {
-            // 超采样 1.5x 解码保证 1080p 电视聚焦 1.06x 仍锐利；外层 FrameLayout 已开启硬件 clipToOutline 圆角，
-            // 传 roundingRadius=0 避免软件 RoundedCorners 二次重采样发糊。
-            int decodeW = Math.min(720, Math.round(width * 1.5f));
-            int decodeH = Math.min(1080, Math.round(height * 1.5f));
-            ImgUtil.load(pic, imageView, 0, decodeW, decodeH, label);
-        }
+        // 超采样 1.5x 解码保证 1080p 电视聚焦 1.06x 仍锐利；外层 FrameLayout 已开启硬件 clipToOutline 圆角，
+        // 传 roundingRadius=0 避免软件 RoundedCorners 二次重采样发糊；空图也交由 ImgUtil 触发 /poster 高清补全。
+        int decodeW = Math.min(720, Math.round(width * 1.5f));
+        int decodeH = Math.min(1080, Math.round(height * 1.5f));
+        ImgUtil.load(pic, imageView, 0, decodeW, decodeH, label);
     }
 
     public static void bindBelowPosterMeta(TextView noteView, String subtitle, String rawBadge, int goldColor) {

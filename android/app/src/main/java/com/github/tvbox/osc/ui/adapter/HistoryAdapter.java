@@ -161,8 +161,7 @@ public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
         int decodeWidth = Math.max(1, Math.round(width * 1.5f));
         int decodeHeight = Math.max(1, Math.round(height * 1.5f));
         String pic = rawPic == null ? "" : rawPic.trim();
-        imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, 0));
-        if (!TextUtils.isEmpty(pic)) ImgUtil.load(pic, imageView, 0, decodeWidth, decodeHeight, label);
+        ImgUtil.load(pic, imageView, 0, decodeWidth, decodeHeight, label);
     }
 
     private static void setOptional(TextView view, String value) {

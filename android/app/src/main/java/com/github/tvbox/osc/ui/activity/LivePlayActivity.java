@@ -1912,6 +1912,7 @@ public class LivePlayActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        Hawk.put(HawkConfig.PLAYER_IS_LIVE, true);
         exitingLivePlay = false;
         ensureAudioFocusHelper().requestFocus();
         if (mVideoView != null && !mUserPaused) {

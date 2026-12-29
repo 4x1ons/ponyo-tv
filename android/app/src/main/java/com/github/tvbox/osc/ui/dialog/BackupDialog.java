@@ -37,7 +37,14 @@ import java.util.List;
 import com.github.tvbox.osc.util.ToastUtil;
 
 public class BackupDialog extends BaseDialog {
+    private static final java.util.concurrent.ExecutorService IO_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "ponyo-backup-io");
+                t.setDaemon(true);
+                return t;
+            });
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private volatile boolean dismissed = false;
 
     public BackupDialog(@NonNull @NotNull Context context) {
         super(context);
@@ -50,19 +57,31 @@ public class BackupDialog extends BaseDialog {
             @Override
             public void onItemChildClick(BaseQuickAdapter adapter, View view, int position) {
                 if (view.getId() == R.id.tvName) {
-                    restore((String) adapter.getItem(position));
+                    final String item = (String) adapter.getItem(position);
+                    IO_EXECUTOR.execute(() -> restore(item));
                 }
                 else if (view.getId() == R.id.tvDel) {
-                    delete((String) adapter.getItem(position));
-                    adapter.setNewData(allBackup());
+                    final String item = (String) adapter.getItem(position);
+                    IO_EXECUTOR.execute(() -> {
+                        delete(item);
+                        List<String> updated = allBackup();
+                        uiHandler.post(() -> {
+                            if (!dismissed) adapter.setNewData(updated);
+                        });
+                    });
                 }
             }
         });
         findViewById(R.id.backupNow).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                backup();
-                adapter.setNewData(allBackup());
+                IO_EXECUTOR.execute(() -> {
+                    backup();
+                    List<String> updated = allBackup();
+                    uiHandler.post(() -> {
+                        if (!dismissed) adapter.setNewData(updated);
+                    });
+                });
             }
         });
         findViewById(R.id.storagePermission).setOnClickListener(new View.OnClickListener() {
@@ -159,38 +178,52 @@ public class BackupDialog extends BaseDialog {
                         String hawkJson = new String(data, "UTF-8");
                         JSONObject jsonObject = new JSONObject(hawkJson);
                         Iterator<String> it = jsonObject.keys();
-                        SharedPreferences sharedPreferences = App.getInstance().getSharedPreferences("Hawk2", Context.MODE_PRIVATE);
+                        SharedPreferences.Editor hawkEditor = App.getInstance().getSharedPreferences("Hawk2", Context.MODE_PRIVATE).edit();
+                        SharedPreferences.Editor cipherEditor = App.getInstance().getSharedPreferences("crypto.KEY_256", Context.MODE_PRIVATE).edit();
                         while (it.hasNext()) {
                             String key = it.next();
                             String value = jsonObject.getString(key);
                             if (key.equals("cipher_key")) {
-                                App.getInstance().getSharedPreferences("crypto.KEY_256", Context.MODE_PRIVATE).edit().putString(key, value).commit();
+                                cipherEditor.putString(key, value);
                             } else {
-                                sharedPreferences.edit().putString(key, value).commit();
+                                hawkEditor.putString(key, value);
                             }
                         }
-                        ToastUtil.info(getContext(), "恢复成功,即将自动重启应用!");
-                        uiHandler.postDelayed(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (isShowing()) {
-                                    restartApp();
+                        cipherEditor.commit();
+                        hawkEditor.commit();
+                        uiHandler.post(() -> {
+                            if (dismissed) return;
+                            ToastUtil.info(getContext(), "恢复成功,即将自动重启应用!");
+                            uiHandler.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (!dismissed && isShowing()) {
+                                        restartApp();
+                                    }
                                 }
-                            }
-                        }, 3000);
+                            }, 3000);
+                        });
                     } else {
-                        ToastUtil.error(getContext(), "Hawk恢复失败!");
+                        uiHandler.post(() -> {
+                            if (!dismissed) ToastUtil.error(getContext(), "Hawk恢复失败!");
+                        });
                     }
                 } else {
-                    ToastUtil.error(getContext(), "DB文件恢复失败!");
+                    uiHandler.post(() -> {
+                        if (!dismissed) ToastUtil.error(getContext(), "DB文件恢复失败!");
+                    });
                 }
             }
         } catch (Throwable e) {
             e.printStackTrace();
+            uiHandler.post(() -> {
+                if (!dismissed) ToastUtil.error(getContext(), "恢复失败!");
+            });
         }
     }
     @Override
     public void dismiss() {
+        dismissed = true;
         uiHandler.removeCallbacksAndMessages(null);
         super.dismiss();
     }
@@ -228,17 +261,25 @@ public class BackupDialog extends BaseDialog {
                 }
                 if (!FileUtils.writeSimple(jsonObject.toString().getBytes("UTF-8"), new File(backup, "hawk"))) {
                     backup.delete();
-                    ToastUtil.error(getContext(), "备份Hawk失败!");
+                    uiHandler.post(() -> {
+                        if (!dismissed) ToastUtil.error(getContext(), "备份Hawk失败!");
+                    });
                 } else {
-                    ToastUtil.info(getContext(), "备份成功!");
+                    uiHandler.post(() -> {
+                        if (!dismissed) ToastUtil.info(getContext(), "备份成功!");
+                    });
                 }
             } else {
-                ToastUtil.error(getContext(), "DB文件不存在!");
                 backup.delete();
+                uiHandler.post(() -> {
+                    if (!dismissed) ToastUtil.error(getContext(), "DB文件不存在!");
+                });
             }
         } catch (Throwable e) {
             e.printStackTrace();
-            ToastUtil.error(getContext(), "备份失败!");
+            uiHandler.post(() -> {
+                if (!dismissed) ToastUtil.error(getContext(), "备份失败!");
+            });
         }
     }
 
@@ -246,7 +287,9 @@ public class BackupDialog extends BaseDialog {
         try {
             File backup = new File(getBackupRootDir(), dir);
             FileUtils.recursiveDelete(backup);
-            ToastUtil.info(getContext(), "删除成功!");
+            uiHandler.post(() -> {
+                if (!dismissed) ToastUtil.info(getContext(), "删除成功!");
+            });
         } catch (Throwable e) {
             e.printStackTrace();
         }

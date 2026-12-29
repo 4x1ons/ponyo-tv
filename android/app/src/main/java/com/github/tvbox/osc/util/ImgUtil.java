@@ -45,7 +45,7 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
 public class ImgUtil {
     private static final android.util.LruCache<String, Drawable> drawableCache = new android.util.LruCache<>(64);
     private static final android.util.LruCache<String, String> HD_POSTER_CACHE = new android.util.LruCache<>(512);
-    private static final java.util.Set<String> HD_POSTER_INFLIGHT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Map<String, java.util.List<HdPosterWaiter>> HD_POSTER_WAITERS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.ExecutorService HD_POSTER_POOL =
             new java.util.concurrent.ThreadPoolExecutor(
                     0, 2, 30L, java.util.concurrent.TimeUnit.SECONDS,
@@ -55,15 +55,130 @@ public class ImgUtil {
                         t.setDaemon(true);
                         return t;
                     },
-                    new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()
+                    (r, executor) -> {
+                        if (!executor.isShutdown()) {
+                            Runnable dropped = executor.getQueue().poll();
+                            if (dropped instanceof HdPosterTask) {
+                                synchronized (HD_POSTER_WAITERS) {
+                                    HD_POSTER_WAITERS.remove(((HdPosterTask) dropped).cacheKey);
+                                }
+                            }
+                            if (!executor.getQueue().offer(r) && r instanceof HdPosterTask) {
+                                synchronized (HD_POSTER_WAITERS) {
+                                    HD_POSTER_WAITERS.remove(((HdPosterTask) r).cacheKey);
+                                }
+                            }
+                        } else if (r instanceof HdPosterTask) {
+                            synchronized (HD_POSTER_WAITERS) {
+                                HD_POSTER_WAITERS.remove(((HdPosterTask) r).cacheKey);
+                            }
+                        }
+                    }
             );
     private static final String HD_POSTER_API = "https://api.ponyo.fun/poster?title=";
 
+    private static final class HdPosterWaiter {
+        final java.lang.ref.WeakReference<ImageView> viewRef;
+        final java.lang.ref.WeakReference<android.view.View> auraRef;
+        final String originalUrl;
+        final String reqKey;
+        final boolean isHero;
+        final int roundingRadius;
+        final int newWidth;
+        final int newHeight;
+        final ImageView.ScaleType scaleType;
+        final Drawable placeholder;
+        final Drawable fallback;
+
+        HdPosterWaiter(ImageView view, String originalUrl, String reqKey, boolean isHero,
+                       int roundingRadius, int newWidth, int newHeight,
+                       ImageView.ScaleType scaleType, Drawable placeholder, Drawable fallback,
+                       @Nullable android.view.View auraTarget) {
+            this.viewRef = new java.lang.ref.WeakReference<>(view);
+            this.auraRef = auraTarget != null ? new java.lang.ref.WeakReference<>(auraTarget) : null;
+            this.originalUrl = originalUrl;
+            this.reqKey = reqKey;
+            this.isHero = isHero;
+            this.roundingRadius = roundingRadius;
+            this.newWidth = newWidth;
+            this.newHeight = newHeight;
+            this.scaleType = scaleType;
+            this.placeholder = placeholder;
+            this.fallback = fallback;
+        }
+    }
+
+    private static final class HdPosterTask implements Runnable {
+        final String cacheKey;
+        final String queryTitle;
+
+        HdPosterTask(String cacheKey, String queryTitle) {
+            this.cacheKey = cacheKey;
+            this.queryTitle = queryTitle;
+        }
+
+        @Override
+        public void run() {
+            String hdUrl = "";
+            try {
+                String apiUrl = HD_POSTER_API + java.net.URLEncoder.encode(queryTitle, "UTF-8");
+                okhttp3.Request req = new okhttp3.Request.Builder().url(apiUrl).build();
+                try (okhttp3.Response resp = com.github.catvod.net.OkHttp.client(3000L).newCall(req).execute()) {
+                    if (resp.isSuccessful() && resp.body() != null) {
+                        JSONObject obj = new JSONObject(resp.body().string());
+                        String candidate = obj.optString("poster", "").trim();
+                        if (candidate.startsWith("https://") && candidate.toLowerCase(java.util.Locale.US).contains("doubanio.com")) {
+                            hdUrl = candidate;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            HD_POSTER_CACHE.put(cacheKey, hdUrl);
+            java.util.List<HdPosterWaiter> waiters;
+            synchronized (HD_POSTER_WAITERS) {
+                waiters = HD_POSTER_WAITERS.remove(cacheKey);
+            }
+            if (waiters == null || waiters.isEmpty()) return;
+            final String resolved = hdUrl;
+            for (HdPosterWaiter waiter : waiters) {
+                ImageView v = waiter.viewRef.get();
+                if (v == null) continue;
+                v.post(() -> {
+                    if (!v.isAttachedToWindow()) return;
+                    if (!waiter.reqKey.equals(v.getTag(com.github.tvbox.osc.R.id.tag_hd_poster_req))) return;
+                    android.view.View aura = waiter.auraRef != null ? waiter.auraRef.get() : null;
+                    if (!resolved.isEmpty()) {
+                        loadPosterBitmapDirect(resolved, waiter.originalUrl, v, waiter.isHero,
+                                waiter.roundingRadius, waiter.newWidth, waiter.newHeight,
+                                waiter.scaleType, waiter.placeholder, waiter.fallback);
+                        if (aura != null) {
+                            AmbientBackdropHelper.loadBackdropAndAura(v.getContext(), resolved, null, aura);
+                        }
+                    } else if (aura != null) {
+                        AmbientBackdropHelper.loadBackdropAndAura(v.getContext(), waiter.originalUrl, null, aura);
+                    }
+                });
+            }
+        }
+    }
+
+    public static String normalizePosterTitle(@Nullable String title) {
+        if (title == null) return "";
+        String s = title.trim();
+        if (s.isEmpty()) return "";
+        s = s.replaceAll("\\[[^\\]]*\\]|【[^】]*】|\\([^)]*\\)|（[^）]*）", " ");
+        s = s.replaceAll("(?i)(?<![A-Za-z0-9])(4k|8k|1080p|720p|2160p|hd|fhd|uhd|bd|tc|ts|cam|web-?dl|hdtv|remux|bluray)(?![A-Za-z0-9])", " ");
+        s = s.replaceAll("(蓝光|超清|高清|标清|国语版|粤语版|国语|粤语|中字|双语|完整版|未删减|抢先版|预告片)", " ");
+        s = s.replaceAll("\\s+", " ").trim();
+        return s.length() >= 2 ? s : title.trim();
+    }
+
     public static boolean shouldLookupHdPoster(@Nullable String url, @Nullable String title) {
-        if (url == null || title == null) return false;
+        String cleanTitle = normalizePosterTitle(title);
+        if (cleanTitle.length() < 2) return false;
+        if (url == null || url.trim().isEmpty()) return true;
         String cleanUrl = url.trim();
-        String cleanTitle = title.trim();
-        if (cleanUrl.isEmpty() || cleanTitle.length() < 2) return false;
         String lower = cleanUrl.toLowerCase(java.util.Locale.US);
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) return false;
         return !lower.contains("doubanio.com") && !lower.contains("api.ponyo.fun");
@@ -145,40 +260,29 @@ public class ImgUtil {
             view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, null);
             return;
         }
-        final String cleanTitle = title.trim();
-        final String reqKey = originalUrl + "|" + cleanTitle;
+        final String cleanTitle = normalizePosterTitle(title);
+        final String cacheKey = cleanTitle.toLowerCase(java.util.Locale.US);
+        final String reqKey = (originalUrl == null ? "" : originalUrl) + "|" + cacheKey;
         view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, reqKey);
-        if (!HD_POSTER_INFLIGHT.add(cleanTitle)) return;
-        HD_POSTER_POOL.execute(() -> {
-            String hdUrl = "";
-            try {
-                String apiUrl = HD_POSTER_API + java.net.URLEncoder.encode(cleanTitle, "UTF-8");
-                okhttp3.Request req = new okhttp3.Request.Builder().url(apiUrl).build();
-                try (okhttp3.Response resp = com.github.catvod.net.OkHttp.client(3000L).newCall(req).execute()) {
-                    if (resp.isSuccessful() && resp.body() != null) {
-                        JSONObject obj = new JSONObject(resp.body().string());
-                        String candidate = obj.optString("poster", "").trim();
-                        if (candidate.startsWith("https://") && candidate.toLowerCase(java.util.Locale.US).contains("doubanio.com")) {
-                            hdUrl = candidate;
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            } finally {
-                HD_POSTER_INFLIGHT.remove(cleanTitle);
+        HdPosterWaiter waiter = new HdPosterWaiter(view, originalUrl, reqKey, isHero,
+                roundingRadius, newWidth, newHeight, scaleType, placeholder, fallback, auraTarget);
+        boolean startFetch = false;
+        synchronized (HD_POSTER_WAITERS) {
+            java.util.List<HdPosterWaiter> list = HD_POSTER_WAITERS.get(cacheKey);
+            if (list == null) {
+                list = new java.util.ArrayList<>();
+                HD_POSTER_WAITERS.put(cacheKey, list);
+                startFetch = true;
             }
-            HD_POSTER_CACHE.put(cleanTitle, hdUrl);
-            if (hdUrl.isEmpty()) return;
-            final String resolved = hdUrl;
-            view.post(() -> {
-                if (!view.isAttachedToWindow()) return;
-                if (!reqKey.equals(view.getTag(com.github.tvbox.osc.R.id.tag_hd_poster_req))) return;
-                loadPosterBitmapDirect(resolved, originalUrl, view, isHero, roundingRadius, newWidth, newHeight, scaleType, placeholder, fallback);
-                if (auraTarget != null) {
-                    AmbientBackdropHelper.loadBackdropAndAura(view.getContext(), resolved, null, auraTarget);
-                }
-            });
-        });
+            list.add(waiter);
+        }
+        if (startFetch) {
+            try {
+                HD_POSTER_POOL.execute(new HdPosterTask(cacheKey, cleanTitle));
+            } catch (Throwable ignored) {
+                HD_POSTER_WAITERS.remove(cacheKey);
+            }
+        }
     }
 
     // ===== 域名级自动请求头规则 =====
@@ -318,25 +422,37 @@ public class ImgUtil {
         view.setScaleType(scaleType);
         Drawable placeholder = createImagePlaceholderDrawable(newWidth, newHeight, Math.max(0, roundingRadius));
         Drawable fallback = placeholder;
-        if (isInvalidImageUrl(url)) {
+        String cleanLabel = normalizePosterTitle(label);
+        String cacheKey = cleanLabel.toLowerCase(java.util.Locale.US);
+        boolean invalidUrl = isInvalidImageUrl(url);
+        if (invalidUrl && !shouldLookupHdPoster(url, label)) {
+            view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, null);
             safeGlide(view).clear(view);
             view.setImageDrawable(fallback);
             return;
         }
-        String effectiveUrl = upgradeHighResImageUrl(url);
-        String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
-        RequestOptions options = buildBitmapOptions(scaleType, roundingRadius, newWidth, newHeight);
-        com.bumptech.glide.RequestBuilder<Bitmap> builder = safeGlide(view)
-                .asBitmap()
-                .load(getUrl(effectiveUrl))
-                .placeholder(placeholder)
-                .error(fallback)
-                .listener(getListener(view, scaleType, fallback, effectiveUrl, fallbackOriginalUrl, roundingRadius, newWidth, newHeight, false))
-                .apply(options);
-        if (!MotionHelper.isReduceMotion()) {
-            builder = builder.transition(com.bumptech.glide.load.resource.bitmap.BitmapTransitionOptions.withCrossFade(120));
+        String effectiveUrl = invalidUrl ? "" : upgradeHighResImageUrl(url);
+        String fallbackOriginalUrl = (!invalidUrl && effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
+        if (shouldLookupHdPoster(effectiveUrl, label)) {
+            String cached = HD_POSTER_CACHE.get(cacheKey);
+            if (cached != null && !cached.isEmpty()) {
+                view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, (url == null ? "" : url) + "|" + cacheKey);
+                loadPosterBitmapDirect(cached, invalidUrl ? null : url, view, false, roundingRadius, newWidth, newHeight, scaleType, placeholder, fallback);
+                return;
+            }
+            if (invalidUrl) {
+                safeGlide(view).clear(view);
+                view.setImageDrawable(fallback);
+            } else {
+                loadPosterBitmapDirect(effectiveUrl, fallbackOriginalUrl, view, false, roundingRadius, newWidth, newHeight, scaleType, placeholder, fallback);
+            }
+            if (cached == null) {
+                maybeUpgradePosterFromServer(view, invalidUrl ? "" : url, label, false, roundingRadius, newWidth, newHeight, scaleType, placeholder, fallback, null);
+            }
+            return;
         }
-        builder.into(view);
+        view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, null);
+        loadPosterBitmapDirect(effectiveUrl, fallbackOriginalUrl, view, false, roundingRadius, newWidth, newHeight, scaleType, placeholder, fallback);
     }
 
     /**
@@ -403,61 +519,52 @@ public class ImgUtil {
                                        @Nullable String title, @Nullable android.view.View auraTarget) {
         if (view == null) return;
         view.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        if (isInvalidImageUrl(url)) {
+        boolean invalidUrl = isInvalidImageUrl(url);
+        if (invalidUrl && !shouldLookupHdPoster(url, title)) {
             view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, null);
             safeGlide(view).clear(view);
             view.setImageDrawable(null);
+            if (auraTarget != null) {
+                AmbientBackdropHelper.loadBackdropAndAura(view.getContext(), "", null, auraTarget);
+            }
             return;
         }
-        String effectiveUrl = upgradeHighResImageUrl(url);
-        String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
+        String cleanTitle = normalizePosterTitle(title);
+        String cacheKey = cleanTitle.toLowerCase(java.util.Locale.US);
+        String effectiveUrl = invalidUrl ? "" : upgradeHighResImageUrl(url);
+        String fallbackOriginalUrl = (!invalidUrl && effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
         if (shouldLookupHdPoster(effectiveUrl, title)) {
-            String cached = HD_POSTER_CACHE.get(title.trim());
+            String cached = HD_POSTER_CACHE.get(cacheKey);
             if (cached != null && !cached.isEmpty()) {
-                view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, url + "|" + title.trim());
-                loadPosterBitmapDirect(cached, url, view, true, 0, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, null, null);
+                view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, (url == null ? "" : url) + "|" + cacheKey);
+                loadPosterBitmapDirect(cached, invalidUrl ? null : url, view, true, 0, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, null, null);
                 if (auraTarget != null) {
                     AmbientBackdropHelper.loadBackdropAndAura(view.getContext(), cached, null, auraTarget);
                 }
                 return;
             }
-            loadPosterBitmapDirect(effectiveUrl, fallbackOriginalUrl, view, true, 0, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, null, null);
+            if (invalidUrl) {
+                safeGlide(view).clear(view);
+                view.setImageDrawable(null);
+            } else {
+                loadPosterBitmapDirect(effectiveUrl, fallbackOriginalUrl, view, true, 0, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, null, null);
+            }
             if (cached == null) {
-                maybeUpgradePosterFromServer(view, url, title, true, 0, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, null, null, auraTarget);
+                maybeUpgradePosterFromServer(view, invalidUrl ? "" : url, title, true, 0, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, null, null, auraTarget);
+            } else if (auraTarget != null) {
+                AmbientBackdropHelper.loadBackdropAndAura(view.getContext(), invalidUrl ? "" : effectiveUrl, null, auraTarget);
             }
             return;
         }
         view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, null);
         loadPosterBitmapDirect(effectiveUrl, fallbackOriginalUrl, view, true, 0, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, null, null);
+        if (auraTarget != null) {
+            AmbientBackdropHelper.loadBackdropAndAura(view.getContext(), effectiveUrl, null, auraTarget);
+        }
     }
 
     public static void load(String url, ImageView view, int roundingRadius, int newWidth, int newHeight, String label) {
-        view.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Drawable fallback = createImagePlaceholderDrawable(newWidth, newHeight, Math.max(0, roundingRadius));
-        Drawable placeholder = createImagePlaceholderDrawable(newWidth, newHeight, Math.max(0, roundingRadius));
-        if (isInvalidImageUrl(url)) {
-            view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, null);
-            safeGlide(view).clear(view);
-            view.setImageDrawable(fallback);
-            return;
-        }
-        String effectiveUrl = upgradeHighResImageUrl(url);
-        String fallbackOriginalUrl = (effectiveUrl != null && !effectiveUrl.equals(url)) ? url : null;
-        if (shouldLookupHdPoster(effectiveUrl, label)) {
-            String cached = HD_POSTER_CACHE.get(label.trim());
-            if (cached != null && !cached.isEmpty()) {
-                view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, url + "|" + label.trim());
-                loadPosterBitmapDirect(cached, url, view, false, roundingRadius, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, placeholder, fallback);
-                return;
-            }
-            loadPosterBitmapDirect(effectiveUrl, fallbackOriginalUrl, view, false, roundingRadius, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, placeholder, fallback);
-            if (cached == null) {
-                maybeUpgradePosterFromServer(view, url, label, false, roundingRadius, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, placeholder, fallback, null);
-            }
-            return;
-        }
-        view.setTag(com.github.tvbox.osc.R.id.tag_hd_poster_req, null);
-        loadPosterBitmapDirect(effectiveUrl, fallbackOriginalUrl, view, false, roundingRadius, newWidth, newHeight, ImageView.ScaleType.CENTER_CROP, placeholder, fallback);
+        load(url, view, roundingRadius, newWidth, newHeight, label, ImageView.ScaleType.CENTER_CROP);
     }
 
     public static void loadUrl(String url, ImageView view) {

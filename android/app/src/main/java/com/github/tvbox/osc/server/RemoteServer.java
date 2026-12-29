@@ -145,6 +145,11 @@ public class RemoteServer extends NanoHTTPD {
         isStarted = false;
     }
 
+    private static Response.Status resolveStatus(int code) {
+        Response.Status status = Response.Status.lookup(code);
+        return status != null ? status : Response.Status.INTERNAL_ERROR;
+    }
+
     private Response getProxy(Object[] rs){
         try {
             if (rs == null || rs.length < 3) {
@@ -156,7 +161,7 @@ public class RemoteServer extends NanoHTTPD {
             String mime = (String) rs[1];
             InputStream stream = rs[2] != null ? (InputStream) rs[2] : null;
             Response response = NanoHTTPD.newChunkedResponse(
-                    Response.Status.lookup(code),
+                    resolveStatus(code),
                     mime,
                     stream
             );
@@ -184,7 +189,7 @@ public class RemoteServer extends NanoHTTPD {
         int code = (int) rs[0];
         String mime = (String) rs[1];
         InputStream stream = rs[2] != null ? (InputStream) rs[2] : new ByteArrayInputStream(new byte[0]);
-        Response.Status status = Response.Status.lookup(code);
+        Response.Status status = resolveStatus(code);
         long contentLength = (rs.length >= 4 && rs[3] instanceof Number) ? ((Number) rs[3]).longValue() : -1L;
         if (contentLength >= 0) {
             return NanoHTTPD.newFixedLengthResponse(status, mime, stream, contentLength);

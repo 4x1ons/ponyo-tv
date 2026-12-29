@@ -222,11 +222,11 @@ class LiveRegistry:
             con.execute(
                 """
                 UPDATE live_upstream_sources
-                SET consec_fetch_fails = ?, last_target_routes = ?,
-                    status = ?, cooldown_until = ?, updated_at = ?
+                SET consec_fetch_fails = ?, consec_zero_yield = CASE WHEN ? THEN 0 ELSE consec_zero_yield END,
+                    last_target_routes = ?, status = ?, cooldown_until = ?, updated_at = ?
                 WHERE canonical_url = ?
                 """,
-                (fails, int(target_routes_found), status, cooldown_until, _iso(now), canonical_url),
+                (fails, 1 if healthy else 0, int(target_routes_found), status, cooldown_until, _iso(now), canonical_url),
             )
             con.commit()
             return status

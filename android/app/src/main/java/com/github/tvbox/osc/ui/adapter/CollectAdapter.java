@@ -109,9 +109,8 @@ public class CollectAdapter extends BaseQuickAdapter<VodCollect, BaseViewHolder>
         int height = AutoSizeUtils.mm2px(mContext, POSTER_HEIGHT);
         int decodeWidth = Math.max(1, Math.round(width * 1.5f));
         int decodeHeight = Math.max(1, Math.round(height * 1.5f));
-        imageView.setImageDrawable(ImgUtil.createImagePlaceholderDrawable(width, height, 0));
         String pic = item == null || item.pic == null ? "" : item.pic.trim();
-        if (!TextUtils.isEmpty(pic)) ImgUtil.load(pic, imageView, 0, decodeWidth, decodeHeight, meta.title);
+        ImgUtil.load(pic, imageView, 0, decodeWidth, decodeHeight, meta.title);
     }
 
     private static void setOptional(TextView view, String value) {

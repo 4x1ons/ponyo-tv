@@ -453,13 +453,23 @@ public class IjkMediaPlayer extends IjkPlayer {
     public void loadDefaultTrack(TrackInfo trackInfo,String playKey) {
         if(trackInfo!=null && trackInfo.getAudio().size()>1){
             Integer trackIndex = memory.ijkLoad(playKey);
-            if (trackIndex == -1) {
+            if (trackIndex == -1 || !hasAudioTrack(trackInfo, trackIndex)) {
                 int firsIndex=trackInfo.getAudio().get(0).index;
                 setTrack(firsIndex);
                 return;
-            };
+            }
             setTrack(trackIndex);
         }
+    }
+
+    public static boolean hasAudioTrack(TrackInfo trackInfo, int trackIndex) {
+        if (trackInfo == null || trackInfo.getAudio() == null) return false;
+        for (TrackInfoBean bean : trackInfo.getAudio()) {
+            if (bean != null && bean.index == trackIndex) {
+                return true;
+            }
+        }
+        return false;
     }
 }
 

@@ -668,6 +668,22 @@ def _check_jx_rate_limit(client_ip: str, *, now: float | None = None, limit: int
     return True
 
 
+_TRUSTED_PROXY_NETS = ("127.0.0.1", "::1", "172.", "10.", "192.168.")
+
+
+def _extract_client_ip(request: Request) -> str:
+    peer = (request.client.host if request.client else "").strip()
+    is_trusted_proxy = any(peer == p or peer.startswith(p) for p in _TRUSTED_PROXY_NETS)
+    if is_trusted_proxy:
+        real_ip = request.headers.get("x-real-ip", "").strip()
+        if real_ip:
+            return real_ip
+        xff = request.headers.get("x-forwarded-for", "").strip()
+        if xff:
+            return xff.split(",", 1)[0].strip()
+    return peer or "unknown"
+
+
 @app.get("/jx/parse")
 async def jx_parse_proxy(
     request: Request,
@@ -683,10 +699,7 @@ async def jx_parse_proxy(
     1. 带 title -> 无损云直连：搜采集站拿 m3u8（主力，稳定）
     2. 直连 miss / 未带 title -> 回退 host:8001 Playwright 出流（兜底）
     """
-    client_ip = (
-        request.headers.get("x-real-ip", "").strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    client_ip = _extract_client_ip(request)
     if not _check_jx_rate_limit(client_ip):
         return JSONResponse(
             {"url": "", "error": "rate-limited"},
@@ -764,27 +777,37 @@ def resolve_approved_jar(
 
 
 _POSTER_CACHE: dict[str, tuple[float, str]] = {}
+_POSTER_INFLIGHT: dict[str, asyncio.Task] = {}
 _POSTER_CACHE_TTL_OK = 7 * 86400.0
 _POSTER_CACHE_TTL_MISS = 3600.0
+_POSTER_NOISE_TAIL_RE = re.compile(
+    r"[\s·\-_/]+(?:4k|2k|1080p|720p|uhd|fhd|hd中字|bd中字|hd|bd|ts|tc|cam|"
+    r"中字|国语版?|粤语版?|普通话版?|英文版?|英语版?|原声版?|无删减|未删减|修复版|重映版|加长版)\s*$",
+    re.I,
+)
+_POSTER_BRACKET_RE = re.compile(r"[\[【（(][^\]】）)]*[\]】）)]")
 
 
-@app.get("/poster")
-async def hd_poster_lookup(
-    title: str = Query(..., max_length=120),
-    fallback: str = Query("", max_length=1000),
-):
-    """查询豆瓣高清竖版海报 URL（带 7 天内存缓存），缺失时返回 fallback。"""
+def _clean_poster_title(raw: str) -> str:
+    """Clean CMS noise (brackets, year, quality/language suffixes) before Douban lookup."""
+    s = str(raw or "").strip()
+    if not s or s == "未命名内容":
+        return ""
+    s = _POSTER_BRACKET_RE.sub(" ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    for _ in range(3):
+        nxt = _POSTER_NOISE_TAIL_RE.sub("", s).strip()
+        if nxt == s:
+            break
+        s = nxt
+    s = re.sub(r"\s+(?:19|20)\d{2}\s*$", "", s).strip()
+    return s if len(s) >= 2 else ""
+
+
+async def _fetch_douban_poster(clean_title: str) -> str:
     import time as _time
-    clean_title = (title or "").strip()
-    if not clean_title:
-        return JSONResponse({"poster": fallback, "source": "fallback"})
-    now = _time.monotonic()
-    hit = _POSTER_CACHE.get(clean_title)
-    if hit is not None and hit[0] > now:
-        return JSONResponse(
-            {"poster": hit[1] or fallback, "source": "cache" if hit[1] else "fallback"},
-            headers={"Cache-Control": "public, max-age=86400"},
-        )
+    from urllib.parse import urlsplit as _urlsplit
+
     poster_url = ""
     try:
         client = _get_epg_http_client()
@@ -801,14 +824,53 @@ async def hd_poster_lookup(
             items = resp.json()
             if isinstance(items, list) and items:
                 raw_img = str((items[0] or {}).get("img") or "").strip()
-                if raw_img.startswith("https://") and "doubanio.com" in raw_img:
+                host = (_urlsplit(raw_img).hostname or "").lower()
+                if raw_img.startswith("https://") and (host == "doubanio.com" or host.endswith(".doubanio.com")):
                     poster_url = raw_img.replace("/s_ratio_poster/", "/l_ratio_poster/")
     except Exception:
         poster_url = ""
+    now = _time.monotonic()
     if len(_POSTER_CACHE) > 2048:
-        _POSTER_CACHE.clear()
+        expired = [k for k, (exp, _) in _POSTER_CACHE.items() if exp <= now]
+        for k in expired:
+            _POSTER_CACHE.pop(k, None)
+        while len(_POSTER_CACHE) > 1800:
+            oldest_k = min(_POSTER_CACHE, key=lambda k: _POSTER_CACHE[k][0])
+            _POSTER_CACHE.pop(oldest_k, None)
     ttl = _POSTER_CACHE_TTL_OK if poster_url else _POSTER_CACHE_TTL_MISS
     _POSTER_CACHE[clean_title] = (now + ttl, poster_url)
+    return poster_url
+
+
+@app.get("/poster")
+async def hd_poster_lookup(
+    title: str = Query(..., max_length=120),
+    fallback: str = Query("", max_length=1000),
+):
+    """查询豆瓣高清竖版海报 URL（标题清洗 + singleflight + 7 天内存缓存），缺失时返回 fallback。"""
+    import time as _time
+
+    clean_title = _clean_poster_title(title)
+    if not clean_title:
+        return JSONResponse({"poster": fallback, "source": "fallback"})
+    now = _time.monotonic()
+    hit = _POSTER_CACHE.get(clean_title)
+    if hit is not None and hit[0] > now:
+        return JSONResponse(
+            {"poster": hit[1] or fallback, "source": "cache" if hit[1] else "fallback"},
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    task = _POSTER_INFLIGHT.get(clean_title)
+    is_owner = False
+    if task is None or task.done():
+        task = asyncio.create_task(_fetch_douban_poster(clean_title))
+        _POSTER_INFLIGHT[clean_title] = task
+        is_owner = True
+    try:
+        poster_url = await asyncio.shield(task)
+    finally:
+        if is_owner and _POSTER_INFLIGHT.get(clean_title) is task:
+            _POSTER_INFLIGHT.pop(clean_title, None)
     return JSONResponse(
         {"poster": poster_url or fallback, "source": "douban" if poster_url else "fallback"},
         headers={"Cache-Control": f"public, max-age={86400 if poster_url else 600}"},
@@ -1153,23 +1215,19 @@ async def provide_vod(
                     })
                     continue
 
-                # 阻塞的 drpy 子进程调用移入线程池，避免卡死 event loop
-                detail_res, ep_res = await asyncio.gather(
-                    loop.run_in_executor(
-                        _DRPY_EXECUTOR, run_drpy_detail, rule_path, r["source_id"]
-                    ),
-                    loop.run_in_executor(
-                        _DRPY_EXECUTOR, run_drpy_episode, rule_path, r["source_id"]
-                    ),
+                # 阻塞的 drpy 子进程调用移入线程池；优先从 detail 结果解析选集，避免重复拉详情
+                detail_res = await loop.run_in_executor(
+                    _DRPY_EXECUTOR, run_drpy_detail, rule_path, r["source_id"]
                 )
-
-                episodes = []
-                if ep_res.get("success") and ep_res.get("episodes"):
-                    episodes = ep_res["episodes"]
+                episodes = _episodes_from_detail(
+                    detail_res.get("detail") if isinstance(detail_res, dict) else None
+                )
                 if not episodes:
-                    episodes = _episodes_from_detail(
-                        (detail_res or {}).get("detail") or {}
+                    ep_res = await loop.run_in_executor(
+                        _DRPY_EXECUTOR, run_drpy_episode, rule_path, r["source_id"]
                     )
+                    if ep_res.get("success") and ep_res.get("episodes"):
+                        episodes = ep_res["episodes"]
 
                 vod_play_from, picked = _pick_line_episodes(episodes)
                 vod_play_url = ""

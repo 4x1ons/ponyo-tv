@@ -762,7 +762,7 @@ public class PlayFragment extends BaseLazyFragment {
                             mHandler.postDelayed(new Runnable() {
                                 @Override
                                 public void run() {
-                                    if (!isAdded() || mVideoView == null) return;
+                                    if (!isAdded() || mVideoView == null || mVideoView.getMediaPlayer() != mediaPlayer) return;
                                     mediaPlayer.seekTo(progress);
                                     mediaPlayer.start();
                                 }
@@ -3342,7 +3342,8 @@ public class PlayFragment extends BaseLazyFragment {
 
         @Override
         public void onReceivedSslError(XWalkView view, ValueCallback<Boolean> callback, SslError error) {
-            callback.onReceiveValue(true);
+            boolean allowInvalidSsl = Hawk.get(HawkConfig.DEBUG_OPEN, false);
+            callback.onReceiveValue(allowInvalidSsl);
         }
     }
 

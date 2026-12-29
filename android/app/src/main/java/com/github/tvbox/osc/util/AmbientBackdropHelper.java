@@ -150,6 +150,11 @@ public final class AmbientBackdropHelper {
             return;
         }
 
+        final java.lang.ref.WeakReference<ImageView> backdropRef = backdropView != null
+                ? new java.lang.ref.WeakReference<>(backdropView) : null;
+        final java.lang.ref.WeakReference<View> auraRef = auraView != null
+                ? new java.lang.ref.WeakReference<>(auraView) : null;
+        final boolean needBackdrop = backdropView != null;
         Object model = buildGlideModel(key);
         try {
             Glide.with(context.getApplicationContext())
@@ -160,19 +165,39 @@ public final class AmbientBackdropHelper {
                     .into(new CustomTarget<Bitmap>(SAMPLE_W, SAMPLE_H) {
                         @Override
                         public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
-                            final boolean needBackdrop = backdropView != null;
+                            if (resource.isRecycled()) {
+                                View av = auraRef != null ? auraRef.get() : null;
+                                if (av != null && key.equals(av.getTag())) {
+                                    applyAura(av, 0xFF000000 | DEFAULT_AURA_RGB);
+                                }
+                                return;
+                            }
+                            final Bitmap copy;
+                            try {
+                                copy = resource.copy(Bitmap.Config.ARGB_8888, false);
+                            } catch (Throwable ignored) {
+                                return;
+                            }
+                            if (copy == null) return;
                             AMBIENT_EXECUTOR.execute(() -> {
-                                final int auraRgb = extractAmbientColor(resource);
-                                final Bitmap blurred = needBackdrop ? blurBitmap(resource, BLUR_RADIUS) : null;
+                                final int auraRgb = extractAmbientColor(copy);
+                                final Bitmap blurred = needBackdrop ? blurBitmap(copy, BLUR_RADIUS) : null;
+                                if (blurred != copy) {
+                                    try { copy.recycle(); } catch (Throwable ignored) {}
+                                }
                                 if (needBackdrop && blurred != null) {
                                     CACHE.put(key, new CachedAmbient(blurred, auraRgb));
                                 }
                                 MAIN_HANDLER.post(() -> {
-                                    if (backdropView != null && key.equals(backdropView.getTag())) {
-                                        applyBackdrop(backdropView, blurred);
-                                        applyAura(auraView, auraRgb);
-                                    } else if (backdropView == null && auraView != null && key.equals(auraView.getTag())) {
-                                        applyAura(auraView, auraRgb);
+                                    ImageView bv = backdropRef != null ? backdropRef.get() : null;
+                                    View av = auraRef != null ? auraRef.get() : null;
+                                    if (needBackdrop) {
+                                        if (bv != null && key.equals(bv.getTag())) {
+                                            applyBackdrop(bv, blurred);
+                                            applyAura(av, auraRgb);
+                                        }
+                                    } else if (av != null && key.equals(av.getTag())) {
+                                        applyAura(av, auraRgb);
                                     }
                                 });
                             });
@@ -184,8 +209,14 @@ public final class AmbientBackdropHelper {
 
                         @Override
                         public void onLoadFailed(@Nullable Drawable errorDrawable) {
-                            if (backdropView != null && key.equals(backdropView.getTag())) {
-                                applyAura(auraView, 0xFF000000 | DEFAULT_AURA_RGB);
+                            ImageView bv = backdropRef != null ? backdropRef.get() : null;
+                            View av = auraRef != null ? auraRef.get() : null;
+                            if (needBackdrop) {
+                                if (bv != null && key.equals(bv.getTag())) {
+                                    applyAura(av, 0xFF000000 | DEFAULT_AURA_RGB);
+                                }
+                            } else if (av != null && key.equals(av.getTag())) {
+                                applyAura(av, 0xFF000000 | DEFAULT_AURA_RGB);
                             }
                         }
                     });

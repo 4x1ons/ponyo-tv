@@ -448,14 +448,21 @@ def main() -> None:
     parser.add_argument("--sync-assets", default=None)
     args = parser.parse_args()
 
-    report = sync_spider_jar(
-        local_file=args.local_file,
-        asset_dir=args.asset_dir,
-        report_path=args.report,
-        update_subscription=args.update_subscription,
-        subscription_path=args.subscription,
-        sync_assets_path=args.sync_assets,
-    )
+    try:
+        report = sync_spider_jar(
+            local_file=args.local_file,
+            asset_dir=args.asset_dir,
+            report_path=args.report,
+            update_subscription=args.update_subscription,
+            subscription_path=args.subscription,
+            sync_assets_path=args.sync_assets,
+        )
+    except Exception as exc:
+        try:
+            send_webhook_alert("Ponyo spider.jar 同步异常", str(exc)[:600], level="error")
+        except Exception:
+            pass
+        raise
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if not report["approved"]:
         findings = ", ".join(

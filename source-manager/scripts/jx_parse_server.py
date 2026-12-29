@@ -161,9 +161,9 @@ async def _close_browser() -> None:
         _browser_parse_count = 0
 
 
-async def _get_browser():
-    """懒加载共享 Chromium 浏览器实例，并按解析次数周期性回收防止内存膨胀。"""
-    global _browser, _browser_pw, _browser_parse_count
+async def _acquire_browser():
+    """Lock-safe browser acquire that increments _active_pages atomically before returning."""
+    global _browser, _browser_pw, _browser_parse_count, _active_pages
     async with _browser_lock:
         if _browser is not None and _browser_parse_count >= _BROWSER_RECYCLE_EVERY and _active_pages == 0:
             try:
@@ -183,7 +183,14 @@ async def _get_browser():
             )
             _browser_parse_count = 0
         _browser_parse_count += 1
+        _active_pages += 1
         return _browser
+
+
+async def _release_active_page() -> None:
+    global _active_pages
+    async with _browser_lock:
+        _active_pages = max(0, _active_pages - 1)
 
 
 _DEFAULT_URLOPEN = urllib.request.urlopen
@@ -293,7 +300,7 @@ async def _first_usable(found: list[str], checked: set[str]) -> str | None:
 async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
     """单个解析器：加载 parser+vip，拦截 m3u8 响应，返回首个可用命中。"""
     try:
-        browser = await _get_browser()
+        browser = await _acquire_browser()
     except Exception:
         return None
     context = None
@@ -309,9 +316,7 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
         except Exception:
             pass
 
-    global _active_pages
     deadline = time.monotonic() + timeout
-    _active_pages += 1
     try:
         context = await browser.new_context()
         page = await context.new_page()
@@ -345,7 +350,7 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
                 await context.close()
             except Exception:
                 pass
-        _active_pages = max(0, _active_pages - 1)
+        await _release_active_page()
 
 
 async def _parse(vip_url: str, timeout: float = 12.0,
@@ -354,13 +359,14 @@ async def _parse(vip_url: str, timeout: float = 12.0,
     parsers = _filter_parsers(_load_parsers(), names, flag)
     if not parsers:
         return None
+    capped_timeout = min(float(timeout), 25.0)
     # 使用全局信号量限制整个服务的 Chromium 并发页数，防止 tab 爆炸 OOM
     async def run(p: dict) -> str | None:
         async with _GLOBAL_PAGE_SEM:
-            return await _probe(p["url"], vip_url, timeout)
+            return await _probe(p["url"], vip_url, capped_timeout)
 
-    # FIRST_COMPLETED：共享总 deadline（<=22s，留余量给 Caddy 30s 读超时）
-    total_deadline = time.monotonic() + min(float(timeout), 22.0)
+    # FIRST_COMPLETED：共享总 deadline（<=25s，留余量给 Caddy 30s 读超时）
+    total_deadline = time.monotonic() + capped_timeout
     tasks = [asyncio.create_task(run(p)) for p in parsers]
     try:
         pending = set(tasks)
@@ -445,10 +451,16 @@ async def jx_parse(
             async with _inflight_lock:
                 if _inflight.get(cache_key) is task:
                     _inflight.pop(cache_key, None)
-    # 缓存
+    # 缓存（使用 await 结束后的时间戳，避免慢解析吞掉 TTL；按过期/最旧淘汰而非全清）
+    done_ts = time.time()
     if len(_cache) > 500:
-        _cache.clear()
-    _cache[cache_key] = (m3u8, now)
+        stale = [k for k, (val, ts) in _cache.items() if done_ts - ts >= (CACHE_TTL_OK if val else CACHE_TTL_FAIL)]
+        for k in stale:
+            _cache.pop(k, None)
+        while len(_cache) > 450:
+            oldest_k = min(_cache, key=lambda k: _cache[k][1])
+            _cache.pop(oldest_k, None)
+    _cache[cache_key] = (m3u8, done_ts)
 
     if m3u8:
         return JSONResponse({"url": m3u8}, headers={"Cache-Control": "no-store"})

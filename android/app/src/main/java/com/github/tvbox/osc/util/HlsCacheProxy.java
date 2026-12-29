@@ -65,6 +65,20 @@ public class HlsCacheProxy {
     private static final int MAX_PLAYLIST_ENTRIES = 64;
     private static final int MAX_SEG_INDEX_ENTRIES = 4096;
 
+    // 正在下载的分片（去重：同一分片不重复提交下载），置于 prefetchPool 之前避免前向引用
+    private static final Set<String> downloading = ConcurrentHashMap.newKeySet();
+
+    private static final class PrefetchTask implements Runnable {
+        final String segUrl;
+        PrefetchTask(String segUrl) {
+            this.segUrl = segUrl;
+        }
+        @Override
+        public void run() {
+            fetchAndCache(segUrl);
+        }
+    }
+
     private static final ExecutorService prefetchPool = new java.util.concurrent.ThreadPoolExecutor(
             0, 3, 30L, java.util.concurrent.TimeUnit.SECONDS,
             new java.util.concurrent.LinkedBlockingQueue<>(32),
@@ -73,7 +87,19 @@ public class HlsCacheProxy {
                 t.setDaemon(true);
                 return t;
             },
-            new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()
+            (r, executor) -> {
+                if (!executor.isShutdown()) {
+                    Runnable dropped = executor.getQueue().poll();
+                    if (dropped instanceof PrefetchTask) {
+                        downloading.remove(((PrefetchTask) dropped).segUrl);
+                    }
+                    if (!executor.getQueue().offer(r) && r instanceof PrefetchTask) {
+                        downloading.remove(((PrefetchTask) r).segUrl);
+                    }
+                } else if (r instanceof PrefetchTask) {
+                    downloading.remove(((PrefetchTask) r).segUrl);
+                }
+            }
     );
     // 独立直播轮询线程池，防止 160s 阻塞轮询占满 prefetchPool 导致预取饿死（有界上限防线程泄漏）
     private static final ExecutorService livePollPool = new java.util.concurrent.ThreadPoolExecutor(
@@ -98,8 +124,6 @@ public class HlsCacheProxy {
     // 已入缓存的文件（分片地址 -> 缓存文件）
     private static final ConcurrentHashMap<String, File> cacheIndex = new ConcurrentHashMap<>();
     private static volatile boolean cacheDirInitialized = false;
-    // 正在下载的分片（去重：同一分片不重复提交下载）
-    private static final Set<String> downloading = ConcurrentHashMap.newKeySet();
     // 每个直播播放列表钉死的起播分片，刷新列表时不能跟着直播边缘跑
     private static final ConcurrentHashMap<String, String> livePins = new ConcurrentHashMap<>();
     // 钉住分片对应的 MEDIA-SEQUENCE，后续本地窗口用它算序号，避免 IJK 看到序号乱跳
@@ -908,12 +932,11 @@ public class HlsCacheProxy {
         for (int i = Math.max(0, from); i < end; i++) {
             final String seg = segs.get(i);
             if (cacheIndex.containsKey(seg) || !downloading.add(seg)) continue;
-            prefetchPool.execute(new Runnable() {
-                @Override
-                public void run() {
-                    fetchAndCache(seg);
-                }
-            });
+            try {
+                prefetchPool.execute(new PrefetchTask(seg));
+            } catch (Throwable ignored) {
+                downloading.remove(seg);
+            }
         }
     }
 

@@ -124,6 +124,10 @@ def acquire_lock():
             fcntl.flock(_lock_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         print("[Error] Another scheduler is running.")
+        try:
+            send_webhook_alert("Ponyo 调度锁冲突", "检测到另一调度实例正在运行，本轮已跳过", level="warn")
+        except Exception:
+            pass
         sys.exit(1)
 
 
@@ -815,8 +819,10 @@ def main() -> None:
     acquire_lock()
     if args.phase == "full":
         result = run_full(args.db)
-        _alert_on_failures("full", result)
+        failures = _alert_on_failures("full", result)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if failures:
+            sys.exit(1)
         return
 
     run_id = datetime.now().strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:6]
@@ -832,8 +838,10 @@ def main() -> None:
     else:
         result = dispatch[args.phase](args.db, recorder=recorder)
     recorder.write_report()
-    _alert_on_failures(args.phase, result)
+    failures = _alert_on_failures(args.phase, result)
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if failures:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

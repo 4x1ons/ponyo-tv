@@ -23,7 +23,7 @@ public class V328ImprovementsTest {
         assertFalse(ImgUtil.shouldLookupHdPoster("https://api.ponyo.fun/poster?title=x", "沙丘2"));
         assertFalse(ImgUtil.shouldLookupHdPoster("https://other.cdn.com/p.jpg", " "));
         assertFalse(ImgUtil.shouldLookupHdPoster("https://other.cdn.com/p.jpg", "A"));
-        assertFalse(ImgUtil.shouldLookupHdPoster("", "沙丘2"));
+        assertTrue(ImgUtil.shouldLookupHdPoster("", "沙丘2"));
         assertFalse(ImgUtil.shouldLookupHdPoster("assets://placeholder.png", "沙丘2"));
     }
 

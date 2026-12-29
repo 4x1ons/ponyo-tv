@@ -159,12 +159,17 @@ public class OkGoHelper {
     public static Map<String, String> myHosts = null;
 
     public static String getDohUrl(int type) {
-        String json=Hawk.get(HawkConfig.DOH_JSON,"");
-        if(json.isEmpty())json=dnsConfigJson;
-        JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
-        if (type >= 1 && type < dnsHttpsList.size()) {
-            JsonObject dnsConfig = jsonArray.get(type - 1).getAsJsonObject();
-            return dnsConfig.get("url").getAsString();  // 获取对应的 URL
+        if (type < 1) return "";
+        try {
+            String json = Hawk.get(HawkConfig.DOH_JSON, "");
+            if (json == null || json.isEmpty()) json = dnsConfigJson;
+            JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
+            int idx = type - 1;
+            if (idx >= 0 && idx < jsonArray.size() && type < dnsHttpsList.size()) {
+                JsonObject dnsConfig = jsonArray.get(idx).getAsJsonObject();
+                return dnsConfig.has("url") ? dnsConfig.get("url").getAsString() : "";
+            }
+        } catch (Throwable ignored) {
         }
         return "";
     }
@@ -466,6 +471,9 @@ public class OkGoHelper {
 
         HttpHeaders.setUserAgent("okhttp/4.12.0");
 
+        OkHttpClient prevDefault = defaultClient;
+        OkHttpClient prevNoRedirect = noRedirectClient;
+
         OkHttpClient okHttpClient = builder.build();
         OkGo.getInstance().setOkHttpClient(okHttpClient);
 
@@ -479,6 +487,17 @@ public class OkGoHelper {
         okHttpClient.dispatcher().setMaxRequestsPerHost(10);
         Parser.resetHttpClient();
         com.github.catvod.net.OkHttp.resetClient();
+        evictReplacedClient(prevDefault);
+        evictReplacedClient(prevNoRedirect);
+    }
+
+    private static void evictReplacedClient(OkHttpClient client) {
+        if (client == null) return;
+        try {
+            client.connectionPool().evictAll();
+            client.dispatcher().executorService().shutdown();
+        } catch (Throwable ignored) {
+        }
     }
 
     private static synchronized void setOkHttpSsl(OkHttpClient.Builder builder) {

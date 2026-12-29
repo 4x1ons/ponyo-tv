@@ -665,14 +665,11 @@ public class UserFragment extends BaseLazyFragment {
             int w = Math.min(1080, AutoSizeUtils.mm2px(getContext(), 640));
             int h = Math.min(680, AutoSizeUtils.mm2px(getContext(), 400));
             String pic = vod.pic == null ? "" : vod.pic.trim();
-            if (TextUtils.isEmpty(pic)) {
-                ivHeroPoster.setImageDrawable(null);
-            } else {
-                ImgUtil.loadHeroTopCrop(pic, ivHeroPoster, w, h, vod.name, heroPosterAura);
-            }
+            ImgUtil.loadHeroTopCrop(pic, ivHeroPoster, w, h, vod.name, heroPosterAura);
+        } else {
+            AmbientBackdropHelper.loadBackdropAndAura(getContext(), vod.pic, null, heroPosterAura);
         }
         updateFeaturedIndex(currentIndexOfVod(vod));
-        AmbientBackdropHelper.loadBackdropAndAura(getContext(), vod.pic, null, heroPosterAura);
     }
 
     private int currentIndexOfVod(Movie.Video vod) {

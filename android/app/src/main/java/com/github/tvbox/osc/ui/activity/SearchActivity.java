@@ -1500,6 +1500,9 @@ public class SearchActivity extends BaseActivity {
         OkGo.getInstance().cancelTag("search_rec");
         OkGo.getInstance().cancelTag("search_trending");
         OkGo.getInstance().cancelTag("search_hot");
+        if (hots == null || hots.isEmpty()) {
+            hotWordsRequested = false;
+        }
         try {
             if (searchExecutorService != null) {
                 searchExecutorService.shutdownNow();

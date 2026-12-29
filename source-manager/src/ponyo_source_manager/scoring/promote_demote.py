@@ -27,7 +27,7 @@ from ponyo_source_manager.core.source_filters import (
 MAX_DAILY_CHANGES = 3
 MIN_OBSERVATION_DAYS = 7
 MIN_TIMESLOTS_PASSED = 3
-DEMOTE_CONSECUTIVE_FAIL_TIMESLOTS = 2
+DEMOTE_CONSECUTIVE_FAIL_TIMESLOTS = 3
 DEMOTE_SUCCESS_RATE_THRESHOLD = 0.80
 DEMOTE_SUCCESS_RATE_DAYS = 3
 ALLOW_QUOTA = 30
@@ -128,14 +128,11 @@ def get_consecutive_timeslot_failures(con: sqlite3.Connection, fp: str) -> int:
 
 def get_recent_play_success_rate(con: sqlite3.Connection, fp: str,
                                  days: int = 3) -> float:
-    rows = con.execute(
-        "SELECT success FROM drpy_test_result "
-        "WHERE fingerprint=? AND test_type='playback' "
-        "AND tested_at >= ?",
-        (fp, utc_cutoff_iso(days=days))).fetchall()
+    from ponyo_source_manager.scoring.scorer import _logical_test_rows, _run_balanced_rate
+    rows = _logical_test_rows(con, fp, ("playback",), days=days)
     if not rows:
         return 1.0  # 无数据不淘汰
-    return sum(r[0] for r in rows) / len(rows)
+    return float(_run_balanced_rate(rows).get("rate", 1.0))
 
 
 def has_high_security_finding(con: sqlite3.Connection, fp: str) -> bool:

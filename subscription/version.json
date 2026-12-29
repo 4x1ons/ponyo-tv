@@ -1,26 +1,26 @@
 {
-    "version_code": 202612297,
-    "version_name": "Ponyo-20261229-jx3.2.8",
-    "apk_url": "https://api.ponyo.fun/releases/PonyoTV-3.2.8-20261229-java-release.apk",
-    "backup_apk_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.8/PonyoTV-3.2.8-20261229-java-release.apk",
-    "sha256": "bd90ac6e2d5499ee31b52524161b08b1aea4d0786ca21bc53cf11736a601d3d9",
+    "version_code": 202612298,
+    "version_name": "Ponyo-20261229-jx3.2.9",
+    "apk_url": "https://api.ponyo.fun/releases/PonyoTV-3.2.9-20261229-java-release.apk",
+    "backup_apk_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.9/PonyoTV-3.2.9-20261229-java-release.apk",
+    "sha256": "3d080b42efda33960ae625bbb5cab04d1e27b46e9888712d429ef989f190b5b2",
     "apk_urls": {
         "arm64-v8a": {
-            "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.8-20261229-java64-release.apk",
-            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.8/PonyoTV-3.2.8-20261229-java64-release.apk",
-            "sha256": "be1c38e6c68e22d62d5c2f1b059b2cabc5c82ac6b1bddc1ae700003dcec73075"
+            "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.9-20261229-java64-release.apk",
+            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.9/PonyoTV-3.2.9-20261229-java64-release.apk",
+            "sha256": "50069fc4ef8048821bc0c2b15b887d5900868aee95ce007085990f69f7ade185"
         },
         "armeabi-v7a": {
-            "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.8-20261229-java32-release.apk",
-            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.8/PonyoTV-3.2.8-20261229-java32-release.apk",
-            "sha256": "23b4986a6901133fbbb8db11b549205ed1f243959075261306ab08d7293ca5e2"
+            "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.9-20261229-java32-release.apk",
+            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.9/PonyoTV-3.2.9-20261229-java32-release.apk",
+            "sha256": "7a78d8ecac26c1d61d9ec5ce68eb224f603e9d1f50114b148fc69deeaff9e922"
         },
         "universal": {
-            "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.8-20261229-java-release.apk",
-            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.8/PonyoTV-3.2.8-20261229-java-release.apk",
-            "sha256": "bd90ac6e2d5499ee31b52524161b08b1aea4d0786ca21bc53cf11736a601d3d9"
+            "url": "https://api.ponyo.fun/releases/PonyoTV-3.2.9-20261229-java-release.apk",
+            "backup_url": "https://github.com/4x1ons/ponyo-tv/releases/download/v3.2.9/PonyoTV-3.2.9-20261229-java-release.apk",
+            "sha256": "3d080b42efda33960ae625bbb5cab04d1e27b46e9888712d429ef989f190b5b2"
         }
     },
-    "notes": "• 接入服务端 /poster 高清豆瓣海报升级：首页精选、推荐与分类网格的非豆瓣源低清图自动异步替换为高清海报（带 LRU 缓存与无感回退）\n• 优化冷启动速度：QuickJSLoader.init() 移出主线程至后台预热线程，首次执行 JS 爬虫前通过屏障安全等待\n• ApiConfig 订阅热重载改为锁保护与防御性快照，消除后台刷新与首页/搜索并发读写竞争\n• HlsCacheProxy 预取池改为有界守护线程池，并为播放列表/分片索引映射增加容量上限防止长时观看内存膨胀\n• 同步服务端升级：清理 sources.db 重复索引并瘦身旧 deny 快照、错峰 crontab 维护排程、安全自定义 JAR 自托管改写、/jx/parse 限流与直连解析负缓存/请求合并、补齐缺失直播频道别名与台标候选",
+    "notes": "• 海报清晰化升级：标题自动去噪并支持空图触发服务端 /poster 高清豆瓣补全，合并同片名并发请求并覆盖分类/搜索/推荐/收藏/历史列表\n• 稳定性与内存修复：HlsCacheProxy 预取拒绝回收去重键、JsSpider 构造失败回收线程池与限时取消、AmbientBackdropHelper 弱引用与主线程拷贝位图、OkGo 切 DNS 释放旧连接池、BackupDialog 读写移至后台线程\n• 播放与页面兜底：IjkMediaPlayer 恢复音轨校验、字幕切换延迟寻址校验当前播放器实例、LivePlayActivity 恢复直播状态标记、RemoteServer 未知状态码兜底、SearchActivity 热词失败可重试、XWalk SSL 仅调试模式放行\n• 服务端联动升级：评分排除瞬时 ffprobe 超时并校准降级阈值、修复 drpy2 规则解析与超时分类、补齐繁简及地方台别名、jx 解析锁安全与超时封顶、定时任务与同步脚本失败告警及过期 JAR 清理",
     "force": false
 }
