@@ -849,11 +849,13 @@ def _extract_valid_jar_bytes(raw: bytes) -> bytes | None:
     if not raw:
         return None
     buf = raw
-    if not zipfile.is_zipfile(io.BytesIO(buf)):
+    if not buf.startswith(b"PK\x03\x04"):
         pk = buf.find(b"PK\x03\x04")
-        if pk <= 0:
+        if pk < 0:
             return None
         buf = buf[pk:]
+    if not zipfile.is_zipfile(io.BytesIO(buf)):
+        return None
     try:
         with zipfile.ZipFile(io.BytesIO(buf)) as zf:
             names = zf.namelist()
