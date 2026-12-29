@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""定时审计订阅中的 type=3 站点：JAR 安全/404、DEX 类缺失、目标站反爬/死链。
+
+输出：
+- reports/type3-audit.json（完整审计报告）
+- data/type3-auto-block.json（供 generate_temp_subscription.py 自动拦截）
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import re
+import ssl
+import urllib.parse
+import urllib.request
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+RESCUED_KEYS = {"快映", "虎斑", "指南"}
+
+BAD_PAGE_MARKERS = (
+    "just a moment",
+    "verify you are human",
+    "domain is expired",
+    "attention required",
+    "access denied",
+    "404 not found",
+    "403 forbidden",
+    "人机验证",
+    "503 服务暂时不可用",
+    "已暂停",
+    "跑路",
+    "随机图片接口",
+    "跳转提示",
+)
+
+
+def _ssl_ctx():
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def _encode_url(u: str) -> str:
+    p = urllib.parse.urlsplit(u)
+    return urllib.parse.urlunsplit((
+        p.scheme,
+        p.netloc,
+        urllib.parse.quote(p.path, safe="/:@!$&'()*+,;=-._~%"),
+        urllib.parse.quote(p.query, safe="=&/:?@!$'()*+,;-._~%"),
+        p.fragment,
+    ))
+
+
+def _fetch(url: str, timeout: int = 8) -> tuple[int, str, bytes]:
+    req = urllib.request.Request(
+        _encode_url(url),
+        headers={"User-Agent": "Mozilla/5.0 (Linux; Android 11) Chrome/120.0"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx()) as r:
+        return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read()
+
+
+def is_dangerous_jar_bytes(jar_bytes: bytes) -> tuple[bool, bool, bool]:
+    """检测 JAR 内 DEX 是否触发 Android ProtectedInitJar（Init + killProcess/包名检测）。
+
+    返回 (has_init, has_kill_process, has_pkg_guard)。
+    """
+    if not jar_bytes:
+        return False, False, False
+    buf = jar_bytes
+    if not zipfile.is_zipfile(io.BytesIO(buf)):
+        pk = buf.find(b"PK\x03\x04")
+        if pk <= 0:
+            return False, False, False
+        buf = buf[pk:]
+    dex = b""
+    try:
+        with zipfile.ZipFile(io.BytesIO(buf)) as zf:
+            for name in zf.namelist():
+                if name.endswith(".dex"):
+                    dex += zf.read(name)
+    except Exception:
+        return False, False, False
+    has_init = b"Lcom/github/catvod/spider/Init;" in dex
+    has_kill = b"killProcess" in dex and b"Landroid/os/Process;" in dex
+    has_pkg = "包名不匹配".encode("utf-8") in dex
+    return has_init, has_kill, has_pkg
+
+
+def jar_has_spider_class(jar_bytes: bytes, class_name: str) -> bool:
+    """检查 JAR 的 DEX 内是否包含 com.github.catvod.spider.<class_name>。"""
+    if not jar_bytes or not class_name:
+        return False
+    buf = jar_bytes
+    if not zipfile.is_zipfile(io.BytesIO(buf)):
+        pk = buf.find(b"PK\x03\x04")
+        if pk <= 0:
+            return False
+        buf = buf[pk:]
+    needle = f"Lcom/github/catvod/spider/{class_name};".encode("utf-8")
+    try:
+        with zipfile.ZipFile(io.BytesIO(buf)) as zf:
+            for name in zf.namelist():
+                if name.endswith(".dex") and needle in zf.read(name):
+                    return True
+    except Exception:
+        return False
+    return False
+
+
+def is_bad_target_page(status: int, body: bytes) -> str | None:
+    """判断目标站点响应是否为死链/反爬/跑路页；正常返回 None。"""
+    if status >= 400:
+        return f"HTTP_{status}"
+    if len(body or b"") < 200:
+        return f"TINY_{len(body or b'')}B"
+    low = body[:3000].decode("utf-8", errors="ignore").lower()
+    for marker in BAD_PAGE_MARKERS:
+        if marker in low:
+            return f"BAD_PAGE:{marker}"
+    return None
+
+
+def _extract_target_urls(ext: Any) -> list[str]:
+    urls: list[str] = []
+    if isinstance(ext, dict):
+        for k in ("主页url", "首页", "site", "site_urls", "siteUrl", "url", "host", "分类url"):
+            v = ext.get(k)
+            if isinstance(v, str) and v.strip().startswith(("http://", "https://")):
+                urls.append(v.strip().split(";;", 1)[0])
+            elif isinstance(v, list):
+                for item in v:
+                    if isinstance(item, str) and item.strip().startswith(("http://", "https://")):
+                        urls.append(item.strip().split(";;", 1)[0])
+    return urls
+
+
+def audit_subscription(
+    data: dict[str, Any],
+    *,
+    main_jar_bytes: bytes | None = None,
+    fetch_fn=_fetch,
+    max_workers: int = 8,
+) -> dict[str, Any]:
+    sites = [s for s in (data.get("sites") or []) if isinstance(s, dict) and s.get("type") == 3]
+    main_jar_url = str(data.get("spider") or "").partition(";md5;")[0].strip()
+    if main_jar_bytes is None and main_jar_url.startswith(("http://", "https://")):
+        try:
+            _, _, main_jar_bytes = fetch_fn(main_jar_url, 15)
+        except Exception:
+            main_jar_bytes = b""
+    main_jar_bytes = main_jar_bytes or b""
+
+    custom_jar_urls = sorted({
+        str(s.get("jar") or "").partition(";md5;")[0].strip()
+        for s in sites
+        if str(s.get("jar") or "").strip().startswith(("http://", "https://"))
+    })
+    jar_cache: dict[str, tuple[str, bytes]] = {}
+
+    def _load_jar(u: str) -> tuple[str, str, bytes]:
+        try:
+            st, _, jb = fetch_fn(u, 10)
+            if st >= 400:
+                return u, f"HTTP_{st}", b""
+            return u, "OK", jb
+        except Exception as exc:
+            return u, f"ERR:{str(exc)[:40]}", b""
+
+    if custom_jar_urls:
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(custom_jar_urls))) as ex:
+            for u, st, jb in ex.map(_load_jar, custom_jar_urls):
+                jar_cache[u] = (st, jb)
+
+    def _audit_one(site: dict[str, Any]) -> dict[str, Any] | None:
+        key = str(site.get("key") or "").strip()
+        name = str(site.get("name") or key).strip()
+        api = str(site.get("api") or "").strip()
+        jar = str(site.get("jar") or "").partition(";md5;")[0].strip()
+        ext = site.get("ext", "")
+        reasons: list[str] = []
+
+        if api.startswith("csp_"):
+            cls_name = api[4:]
+            if jar:
+                jst, jb = jar_cache.get(jar, ("MISSING", b""))
+                if jst != "OK":
+                    reasons.append(f"jar_fetch:{jst}")
+                else:
+                    has_init, has_kill, has_pkg = is_dangerous_jar_bytes(jb)
+                    if has_init and (has_kill or has_pkg):
+                        reasons.append("dangerous_jar")
+                    elif not jar_has_spider_class(jb, cls_name):
+                        reasons.append(f"class_missing:{cls_name}")
+            elif main_jar_bytes and not jar_has_spider_class(main_jar_bytes, cls_name):
+                reasons.append(f"main_class_missing:{cls_name}")
+
+        targets = _extract_target_urls(ext)
+        if not targets and isinstance(ext, str) and ext.strip().startswith(("http://", "https://")):
+            es = ext.strip()
+            if "$$$" not in es and "|" not in es:
+                try:
+                    st, ct, body = fetch_fn(es, 8)
+                    txt = body.decode("utf-8", errors="ignore").lstrip()
+                    if st >= 400:
+                        reasons.append(f"ext_http:{st}")
+                    elif txt.startswith("{"):
+                        try:
+                            j = json.loads(txt)
+                            targets.extend(_extract_target_urls(j))
+                        except Exception:
+                            m = re.search(r'"(?:主页url|首页|url|site|host)"\s*:\s*"(https?://[^"]+)"', txt)
+                            if m:
+                                targets.append(m.group(1))
+                    elif es.endswith(".js") or "javascript" in ct.lower():
+                        m = re.search(r"host\s*:\s*['\"](https?://[^'\"]+)['\"]", txt)
+                        if m:
+                            targets.append(m.group(1))
+                    else:
+                        bad = is_bad_target_page(st, body)
+                        if bad:
+                            reasons.append(f"ext_page:{bad}")
+                except Exception as exc:
+                    reasons.append(f"ext_err:{str(exc)[:40]}")
+
+        if targets:
+            # 跳过带模板占位符的分类url
+            probe_urls = [u for u in targets if "{" not in u][:3]
+            if probe_urls:
+                alive = 0
+                last_bad = ""
+                for u in probe_urls:
+                    try:
+                        st, _, body = fetch_fn(u, 8)
+                        bad = is_bad_target_page(st, body)
+                        if bad is None:
+                            alive += 1
+                            break
+                        last_bad = bad
+                    except Exception as exc:
+                        last_bad = f"ERR:{str(exc)[:40]}"
+                if alive == 0:
+                    reasons.append(f"target_down:{last_bad}")
+
+        if reasons:
+            return {"key": key, "name": name, "api": api, "reasons": reasons}
+        return None
+
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        issues = [r for r in ex.map(_audit_one, sites) if r is not None]
+
+    blocked_keys = sorted({
+        item["key"]
+        for item in issues
+        if item["key"] and item["key"] not in RESCUED_KEYS
+    })
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "total_type3": len(sites),
+        "issue_count": len(issues),
+        "issues": issues,
+        "blocked_keys": blocked_keys,
+    }
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--subscription", default="/opt/ponyo-source-manager/subscription/ponyo.json")
+    p.add_argument("--output", default="/opt/ponyo-source-manager/reports/type3-audit.json")
+    p.add_argument("--block-out", default="/opt/ponyo-source-manager/data/type3-auto-block.json")
+    args = p.parse_args()
+
+    data = json.loads(Path(args.subscription).read_text(encoding="utf-8"))
+    report = audit_subscription(data)
+
+    out_path = Path(args.output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    block_path = Path(args.block_out)
+    block_path.parent.mkdir(parents=True, exist_ok=True)
+    block_path.write_text(
+        json.dumps(
+            {
+                "generated_at": report["generated_at"],
+                "blocked_keys": report["blocked_keys"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        ) + "\n",
+        encoding="utf-8",
+    )
+    print(f"[type3-audit] total={report['total_type3']} issues={report['issue_count']} auto_blocked={report['blocked_keys']}")
+
+
+if __name__ == "__main__":
+    main()

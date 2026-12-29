@@ -87,6 +87,7 @@ CHILDREN_TITLE_MARKERS = [
     "爱丽丝", "彼得兔", "比得兔", "小美人鱼", "长发公主",
     "冰雪", "艾莎", "elsa", "frozen", "zootopia", "minions",
     "大白", "baymax", "尼莫", "麦昆",
+    "恐龙", "神奇校车", "十万个为什么", "科普",
 ]
 
 # 明确不是给儿童看的：修仙、动态漫小说、解说、短剧、恐怖等
@@ -133,7 +134,7 @@ DEDICATED_KIDS_CLASS_MARKERS = (
 )
 # 普通动画分类：必须逐条命中儿童标题白名单，不能整类导入
 WHITELIST_ANIME_CLASS_MARKERS = (
-    "国产动漫", "动画片", "动画电影", "欧美动漫", "国漫",
+    "国产动漫", "动画片", "动画电影", "欧美动漫", "国漫", "动漫电影", "中国动漫",
 )
 # 分类名含这些词直接跳过（日漫/解说/成人站「卡通动漫」不能当少儿源）
 SKIP_CLASS_MARKERS = (
@@ -187,6 +188,33 @@ MACCMS_KIDS_SOURCES = [
         "kids_classes": ["77"],
         # 29=国产动漫 39=动画片
         "anime_classes": ["29", "39"],
+    },
+]
+# 额外多源兜底（保持 MACCMS_KIDS_SOURCES 原定义兼容历史单测）
+EXTRA_MACCMS_KIDS_SOURCES = [
+    {
+        "name": "光速资源",
+        "fingerprint": "maccms:api.guangsuapi.com",
+        "api": "https://api.guangsuapi.com/api.php/provide/vod/",
+        "store_api": "https://api.guangsuapi.com/api.php/provide/vod/",
+        "ext": "maccms",
+        "kind": "maccms",
+        "score": 82,
+        "kids_classes": [],
+        # 20=动漫电影 41=中国动漫 43=欧美动漫
+        "anime_classes": ["20", "41", "43"],
+    },
+    {
+        "name": "暴风资源",
+        "fingerprint": "maccms:apibfzy.com",
+        "api": "https://apibfzy.com/api.php/provide/vod/",
+        "store_api": "https://apibfzy.com/api.php/provide/vod/",
+        "ext": "maccms",
+        "kind": "maccms",
+        "score": 82,
+        "kids_classes": [],
+        # 40=国产动漫 42=欧美动漫 50=动画片
+        "anime_classes": ["40", "42", "50"],
     },
 ]
 # 兜底池排除：
@@ -1202,7 +1230,9 @@ def _populate_cache_from_sources(db_path: str, primary_sources: list[dict]):
 
     # MacCMS 少儿/儿歌分类：失败只记日志，不影响已采到的动漫豆条目
     try:
-        maccms_got = _maccms_list_collect(MACCMS_KIDS_SOURCES, all_items)
+        maccms_got = _maccms_list_collect(
+            MACCMS_KIDS_SOURCES + EXTRA_MACCMS_KIDS_SOURCES, all_items
+        )
         print(f"[children] maccms-collect got {maccms_got}")
     except Exception as e:
         print(f"[children] maccms-collect failed: {str(e)[:120]}")

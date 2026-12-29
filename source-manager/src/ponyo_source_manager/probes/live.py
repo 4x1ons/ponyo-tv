@@ -292,8 +292,19 @@ def _normalize_channel_name(name: str) -> str:
     """
     value = re.sub(r"[\s_\-—]+", "", name or "").upper()
     value = value.replace("中央电视台", "CCTV").replace("央视", "CCTV")
-    # 品质前缀 [BD]/[HD]/[4K]/[FHD]（必须在中括号内容清除之前处理，
-    # 否则 [HD]cctv1 会被整个抹掉）
+    # 针对易出现单线孤岛的频道做常见别名归一化（便于聚合多源备线）
+    alias_map = {
+        "TVB翡翠台": "翡翠台",
+        "香港翡翠台": "翡翠台",
+        "翡翠": "翡翠台",
+        "BRTV纪实科教": "北京纪实科教",
+        "北京科教": "北京纪实科教",
+        "CHC影迷电影": "CHC高清电影",
+        "CHC影迷": "CHC高清电影",
+        "家庭影院": "CHC家庭影院",
+        "STAR星空": "星空卫视",
+        "星空": "星空卫视",
+    }
     value = re.sub(r"^\[(BD|HD|FHD|UHD|4K|SD)\]", "", value)
     # 括号/方括号内的分辨率或地理标记
     value = re.sub(r"[\(\[\{][^\)\]\}]*[\)\]\}]", "", value)
@@ -307,7 +318,7 @@ def _normalize_channel_name(name: str) -> str:
         suffix = "P" if cctv_match.group(2) == "P" else ""
         return f"CCTV{int(cctv_match.group(1))}{suffix}"
     value = re.sub(r"(综合|频道|高清|超高清)$", "", value)
-    return value
+    return alias_map.get(value, value)
 
 
 def load_configured_live_candidates(path: str | Path | None = None) -> list[dict]:
