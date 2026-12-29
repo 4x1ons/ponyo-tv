@@ -320,7 +320,7 @@ def fetch_text_with_final_url(
 def _fetch_hls_manifest(url: str, headers: dict, timeout: float = 8.0, retries: int = 2) -> tuple[str, str]:
     if fetch_with_headers is _DEFAULT_FETCH_WITH_HEADERS:
         return fetch_text_with_final_url(url, headers, timeout=timeout, retries=retries)
-    return str(fetch_with_headers(url, headers, timeout=timeout)), url
+    return str(fetch_with_headers(url, headers)), url
     return fetch_with_headers(url, headers, is_bytes=False), url
 
 
@@ -594,7 +594,10 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
         seg_url = resolve_hls_child_url(play_url, seg_url)
         try:
             t_seg = time.monotonic()
-            data = fetch_with_headers(seg_url, headers, timeout=timeout, is_bytes=True, max_bytes=5242880, retries=retries) # 5MB max per seg
+            if fetch_with_headers is _DEFAULT_FETCH_WITH_HEADERS:
+                data = fetch_with_headers(seg_url, headers, timeout=timeout, is_bytes=True, max_bytes=5242880, retries=retries) # 5MB max per seg
+            else:
+                data = fetch_with_headers(seg_url, headers, is_bytes=True, max_bytes=5242880)
             if len(data) > 0:
                 result["segments_ok"] += 1
                 total_bytes += len(data)

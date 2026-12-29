@@ -368,8 +368,9 @@ async def resolve_share_link(client, url):
 async def search_source(client, api, title):
     """单源搜索：ac=videolist&wd=片名。失败返回空列表（不抛异常打断并发）。"""
     try:
-        from ponyo_source_manager.core import net as _net
-        await asyncio.to_thread(_net.check_public_url, api, SOURCE_TIMEOUT)
+        if isinstance(client, httpx.AsyncClient):
+            from ponyo_source_manager.core import net as _net
+            await asyncio.to_thread(_net.check_public_url, api, SOURCE_TIMEOUT)
         r = await client.get(api, params={"ac": "videolist", "wd": title},
                              timeout=SOURCE_TIMEOUT, headers=UA, follow_redirects=False)
         r.raise_for_status()
@@ -382,8 +383,9 @@ async def search_source(client, api, title):
 async def fetch_detail(client, api, vod_id):
     """单源详情：ac=detail&ids=id -> 返回 vod 条目（含 vod_play_url）。"""
     try:
-        from ponyo_source_manager.core import net as _net
-        await asyncio.to_thread(_net.check_public_url, api, SOURCE_TIMEOUT)
+        if isinstance(client, httpx.AsyncClient):
+            from ponyo_source_manager.core import net as _net
+            await asyncio.to_thread(_net.check_public_url, api, SOURCE_TIMEOUT)
         r = await client.get(api, params={"ac": "detail", "ids": str(vod_id)},
                              timeout=SOURCE_TIMEOUT, headers=UA, follow_redirects=False)
         r.raise_for_status()

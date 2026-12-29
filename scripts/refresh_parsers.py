@@ -268,7 +268,7 @@ def _is_real_media_url(url: str, *, timeout: float = 6.0) -> bool:
         try:
             from ponyo_source_manager.probes.playback import inspect_hls_duration
             res = inspect_hls_duration(u, timeout=timeout)
-            if isinstance(res, dict) and not bool(res.get("ok", True)):
+            if isinstance(res, dict) and (not bool(res.get("ok", True)) or res.get("verdict") == "short"):
                 return False
             return True
         except Exception:
