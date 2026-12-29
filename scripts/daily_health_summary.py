@@ -54,6 +54,7 @@ def build_health_summary(db_path: str | Path) -> dict[str, Any]:
 
         hard_pass_fps = 0
         candidate_hard_pass = 0
+        candidate_hard_pass_new_hosts = 0
         latest_scored = 0
         try:
             row = con.execute(
@@ -75,6 +76,34 @@ def build_health_summary(db_path: str | Path) -> dict[str, Any]:
                     "WHERE s.rn = 1 AND s.hard_pass = 1 AND ls.state = 'candidate'"
                 ).fetchone()[0] or 0
             )
+            try:
+                from ponyo_source_manager.core.source_filters import canonical_api_key
+                allow_keys = {
+                    canonical_api_key(str(a or ""))
+                    for (a,) in con.execute(
+                        "SELECT r.api FROM list_state ls "
+                        "JOIN norm_source n ON n.fingerprint = ls.fingerprint "
+                        "JOIN raw_source r ON r.id = n.raw_id WHERE ls.state = 'allow'"
+                    ).fetchall()
+                }
+                allow_keys.discard("")
+                cand_keys = {
+                    canonical_api_key(str(a or ""))
+                    for (a,) in con.execute(
+                        "SELECT r.api FROM ("
+                        "  SELECT fingerprint, hard_pass, "
+                        "         ROW_NUMBER() OVER(PARTITION BY fingerprint ORDER BY scored_at DESC) rn "
+                        "  FROM score_snapshot"
+                        ") s JOIN list_state ls ON ls.fingerprint = s.fingerprint "
+                        "JOIN norm_source n ON n.fingerprint = ls.fingerprint "
+                        "JOIN raw_source r ON r.id = n.raw_id "
+                        "WHERE s.rn = 1 AND s.hard_pass = 1 AND ls.state = 'candidate'"
+                    ).fetchall()
+                }
+                cand_keys.discard("")
+                candidate_hard_pass_new_hosts = len(cand_keys - allow_keys)
+            except Exception:
+                candidate_hard_pass_new_hosts = 0
         except sqlite3.OperationalError:
             pass
 
@@ -137,6 +166,7 @@ def build_health_summary(db_path: str | Path) -> dict[str, Any]:
                 "latest_scored": latest_scored,
                 "hard_pass": hard_pass_fps,
                 "candidate_hard_pass": candidate_hard_pass,
+                "candidate_hard_pass_new_hosts": candidate_hard_pass_new_hosts,
                 "allow": int(list_states.get("allow", 0)),
             },
             "jar_approvals": jar_approvals,

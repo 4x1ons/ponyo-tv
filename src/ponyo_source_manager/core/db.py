@@ -298,3 +298,28 @@ def prune_old_history(
         con.execute("VACUUM")
 
     return deleted
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description="Ponyo source DB maintenance CLI")
+    parser.add_argument("--db", default="data/sources.db")
+    parser.add_argument("--prune", action="store_true")
+    parser.add_argument("--retention-days", type=int, default=14)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--vacuum", action="store_true")
+    args = parser.parse_args()
+    if args.prune:
+        con = connect(args.db)
+        try:
+            res = prune_old_history(
+                con,
+                retention_days=args.retention_days,
+                dry_run=args.dry_run,
+                vacuum=args.vacuum,
+            )
+            print(json.dumps({"pruned": res}, ensure_ascii=False))
+        finally:
+            con.close()

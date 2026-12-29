@@ -227,6 +227,16 @@ def audit_spider_jar(
                             "evidence": f"matched in {entry.filename}",
                         }
                     )
+            if lower.endswith(".dex") and b"Init" in blob and (
+                b"killProcess" in blob or "\u5305\u540d\u4e0d\u5339\u914d".encode("utf-8") in blob
+            ):
+                findings.append(
+                    {
+                        "rule_id": "jar-protected-init-killprocess",
+                        "severity": "high",
+                        "evidence": f"ProtectedInitJar/killProcess marker in {entry.filename}",
+                    }
+                )
 
     if previous_size and previous_size > 0:
         drift = abs(size_bytes - previous_size) / previous_size

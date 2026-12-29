@@ -294,7 +294,11 @@ def pw_m3u8_test(parsers: list[dict], vips: list[str]) -> dict[str, list[str]] |
                                 await asyncio.sleep(1)
                         except Exception:
                             pass
-                        await page.close()
+                        finally:
+                            try:
+                                await page.close()
+                            except Exception:
+                                pass
                         if found:
                             working.setdefault(flag, []).append(p["url"])
             await asyncio.gather(*[probe(p) for p in parsers])
@@ -318,6 +322,22 @@ def main() -> None:
     print("[2] 取真实 VIP 地址 ...")
     vips = fetch_vip_urls()
     print(f"    VIP 地址 {len(vips)} 个: {[v[:40] for v in vips]}")
+    out_path = Path(args.out)
+    prev_had_working = False
+    if out_path.is_file():
+        try:
+            prev_had_working = bool(json.loads(out_path.read_text(encoding="utf-8")).get("has_working_parser"))
+        except Exception:
+            prev_had_working = False
+    if not vips:
+        msg = "refresh_parsers 熔断: drpy-node 未返回任何 VIP 测试地址，保留现有 top-parsers.json 与模板"
+        print(f"WARN: {msg}")
+        try:
+            from ponyo_source_manager.core.alerts import send_webhook_alert
+            send_webhook_alert("解析器刷新熔断", msg, level="warn")
+        except Exception:
+            pass
+        return
 
     print("[3] 测速 ...")
     results = []
@@ -379,10 +399,21 @@ def main() -> None:
             top_urls.add(ex_copy["url"])
             print(f"    白名单兜底解析器已并入: {ex_copy['name']} platforms={ex_copy.get('platforms')}")
 
-    # 写 out（供订阅生成读取；working_platforms 决定每个平台收录官源还是采集源）
-    out_path = Path(args.out)
+    # 熔断：之前有可用解析器但本轮全部失败时，不覆写现有健康配置
+    if prev_had_working and not has_working and working is not None:
+        msg = "refresh_parsers 熔断: 本轮真实出流全失败（疑似网络/上游瞬断），保留原有健康 top-parsers.json 与模板"
+        print(f"WARN: {msg}")
+        try:
+            from ponyo_source_manager.core.alerts import send_webhook_alert
+            send_webhook_alert("解析器刷新熔断", msg, level="warn")
+        except Exception:
+            pass
+        return
+
+    # 原子写 out（供订阅生成读取；working_platforms 决定每个平台收录官源还是采集源）
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
+    _tmp_out = out_path.with_suffix(out_path.suffix + ".tmp")
+    _tmp_out.write_text(
         json.dumps({
             "parsers": top,
             "self_jx_platforms": self_jx_platforms,
@@ -391,6 +422,8 @@ def main() -> None:
             "working_platforms": working_platforms,
         }, ensure_ascii=False, indent=2),
         encoding="utf-8")
+    import os as _os
+    _os.replace(_tmp_out, out_path)
 
     # 写模板 parses（真实出流测试跑过时，只收录至少 1 个平台能出流的解析器 + 深度实测白名单）
     tpl = Path(args.template)
@@ -429,7 +462,9 @@ def main() -> None:
                 fl = url_flags.get(pr["url"], [])
             if fl:
                 pr["platforms"] = fl
-        tpl.write_text(json.dumps(tpl_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _tmp_tpl = tpl.with_suffix(tpl.suffix + ".tmp")
+        _tmp_tpl.write_text(json.dumps(tpl_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _os.replace(_tmp_tpl, tpl)
         print(f"    已写入模板 parses: {[r['name'] for r in tpl_data['parses']]}")
 
 

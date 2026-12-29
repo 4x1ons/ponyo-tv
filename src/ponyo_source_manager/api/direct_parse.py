@@ -27,7 +27,7 @@ from urllib.parse import urljoin
 import httpx
 
 from ponyo_source_manager.core.common import DATA_DIR
-from ponyo_source_manager.core.source_filters import canonical_api_key, is_adult_source
+from ponyo_source_manager.core.source_filters import canonical_api_key, is_adult_source, is_blocked_or_dead_api
 
 # ---------------------------------------------------------------------------
 # 上游采集源白名单
@@ -440,7 +440,7 @@ def load_dynamic_direct_sources(
                 name_s = str(name or "").strip()
                 if not api_s.startswith(("http://", "https://")):
                     continue
-                if is_adult_source(name_s, api_s):
+                if is_adult_source(name_s, api_s) or is_blocked_or_dead_api(api_s):
                     continue
                 ckey = canonical_api_key(api_s)
                 if not ckey or ckey in seen:
@@ -514,6 +514,18 @@ async def _try_ranked(
     return None
 
 
+_DIRECT_RESOLVE_CACHE: dict[str, tuple[float, dict | None]] = {}
+_DIRECT_RESOLVE_TTL = 600.0
+_DIRECT_HTTP_CLIENT: httpx.AsyncClient | None = None
+
+
+def _get_direct_http_client() -> httpx.AsyncClient:
+    global _DIRECT_HTTP_CLIENT
+    if _DIRECT_HTTP_CLIENT is None or _DIRECT_HTTP_CLIENT.is_closed:
+        _DIRECT_HTTP_CLIENT = httpx.AsyncClient(follow_redirects=True, trust_env=False)
+    return _DIRECT_HTTP_CLIENT
+
+
 async def direct_resolve(title, ep_name=None, ep_index=None, lang=None):
     """
     无损云直连主流程（多轮搜索版，四平台统一）。
@@ -537,9 +549,16 @@ async def direct_resolve(title, ep_name=None, ep_index=None, lang=None):
     if ep_index is None:
         ep_index = norm_ep_number(ep_name)
 
+    cache_key = f"{norm_t}|{ep_index}|{lang_bucket or ''}|{season or ''}"
+    now_m = time.monotonic()
+    hit = _DIRECT_RESOLVE_CACHE.get(cache_key)
+    if hit is not None and hit[0] > now_m:
+        return hit[1]
+
     # trust_env=False: 忽略系统代理环境变量（服务器环境 ALL_PROXY 为畸形 IPv6，会导致 httpx InvalidURL）
-    sources = load_dynamic_direct_sources()
-    async with httpx.AsyncClient(follow_redirects=True, trust_env=False) as client:
+    sources = await asyncio.to_thread(load_dynamic_direct_sources)
+    client = _get_direct_http_client()
+    if True:
         # ---------- R1：归一化 title 搜索 ----------
         results = await asyncio.gather(
             *(search_source(client, s["api"], norm_t) for s in sources)
@@ -551,6 +570,9 @@ async def direct_resolve(title, ep_name=None, ep_index=None, lang=None):
             client, ranked, ep_index, lang_bucket=lang_bucket, title=norm_t
         )
         if hit:
+            if len(_DIRECT_RESOLVE_CACHE) > 256:
+                _DIRECT_RESOLVE_CACHE.clear()
+            _DIRECT_RESOLVE_CACHE[cache_key] = (now_m + _DIRECT_RESOLVE_TTL, hit)
             return hit
 
         # ---------- R2：系列名兜底（仅带季数的请求） ----------
@@ -576,5 +598,8 @@ async def direct_resolve(title, ep_name=None, ep_index=None, lang=None):
                         title=series_key,
                     )
                     if hit:
+                        if len(_DIRECT_RESOLVE_CACHE) > 256:
+                            _DIRECT_RESOLVE_CACHE.clear()
+                        _DIRECT_RESOLVE_CACHE[cache_key] = (now_m + _DIRECT_RESOLVE_TTL, hit)
                         return hit
     return None

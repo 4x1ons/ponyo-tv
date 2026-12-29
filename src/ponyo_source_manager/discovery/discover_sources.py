@@ -541,6 +541,12 @@ class DiscoveryEngine:
                             "INSERT OR IGNORE INTO list_state (fingerprint, state, reason, updated_at) VALUES (?, 'candidate', ?, ?)",
                             (fp, f"connector:{connector}", now)
                         )
+                    con.execute(
+                        "INSERT OR IGNORE INTO dedup_group (fingerprint, member_count, primary_raw_id, member_ids) "
+                        "VALUES (?, 1, (SELECT raw_id FROM norm_source WHERE fingerprint=? LIMIT 1), "
+                        "'[' || COALESCE((SELECT raw_id FROM norm_source WHERE fingerprint=? LIMIT 1), 0) || ']')",
+                        (fp, fp, fp),
+                    )
                     existing_fps.add(fp)
                     stats["added"] += 1
                     stats["candidates"].append({"fp": fp, "name": site_name, "category": category})

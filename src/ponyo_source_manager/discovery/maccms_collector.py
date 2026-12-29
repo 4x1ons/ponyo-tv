@@ -418,6 +418,7 @@ class MacCMSCollector:
                 # 已有有效可播候选即早停，大幅降低单站探测耗时
                 break
             if not probe.search_ok and probe.failure_stage in {
+                "search",
                 "search_timeout",
                 "search_error",
                 "network_error",

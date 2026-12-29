@@ -20,6 +20,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -77,11 +78,23 @@ CACHE_TTL_OK = 1800.0      # 成功 30min
 CACHE_TTL_FAIL = 60.0      # 失败 60s
 MAX_AGE = 3600.0
 
-app = FastAPI(title="Ponyo JX Parse Server")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    try:
+        yield
+    finally:
+        await _close_browser()
+
+
+app = FastAPI(title="Ponyo JX Parse Server", lifespan=_lifespan)
 
 _browser = None
 _browser_pw = None
 _browser_lock = asyncio.Lock()
+_browser_parse_count = 0
+_BROWSER_RECYCLE_EVERY = int(os.environ.get("JX_RECYCLE_EVERY", "100"))
+_inflight: dict[str, asyncio.Task] = {}
+_inflight_lock = asyncio.Lock()
 _GLOBAL_PAGE_SEM = asyncio.Semaphore(int(os.environ.get("JX_MAX_PAGES", "3")))
 _INTERNAL_TOKEN = os.environ.get("JX_PARSE_TOKEN", "").strip()
 _ALLOWED_VIP_SUFFIXES = (
@@ -129,10 +142,35 @@ def _filter_parsers(parsers: list[dict], names: set[str] | None, flag: str | Non
     return out
 
 
-async def _get_browser():
-    """懒加载共享 Chromium 浏览器实例。"""
-    global _browser, _browser_pw
+async def _close_browser() -> None:
+    global _browser, _browser_pw, _browser_parse_count
     async with _browser_lock:
+        if _browser is not None:
+            try:
+                await _browser.close()
+            except Exception:
+                pass
+            _browser = None
+        if _browser_pw is not None:
+            try:
+                await _browser_pw.stop()
+            except Exception:
+                pass
+            _browser_pw = None
+        _browser_parse_count = 0
+
+
+async def _get_browser():
+    """懒加载共享 Chromium 浏览器实例，并按解析次数周期性回收防止内存膨胀。"""
+    global _browser, _browser_pw, _browser_parse_count
+    async with _browser_lock:
+        if _browser is not None and _browser_parse_count >= _BROWSER_RECYCLE_EVERY:
+            try:
+                await _browser.close()
+            except Exception:
+                pass
+            _browser = None
+            _browser_parse_count = 0
         if _browser is None or not _browser.is_connected():
             from playwright.async_api import async_playwright
             if _browser_pw is None:
@@ -142,6 +180,8 @@ async def _get_browser():
                 headless=True,
                 args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
             )
+            _browser_parse_count = 0
+        _browser_parse_count += 1
         return _browser
 
 
@@ -233,6 +273,7 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
         browser = await _get_browser()
     except Exception:
         return None
+    context = None
     page = None
     found: list[str] = []
     checked: set[str] = set()
@@ -246,7 +287,8 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
             pass
 
     try:
-        page = await browser.new_page()
+        context = await browser.new_context()
+        page = await context.new_page()
         page.on("response", on_resp)
         try:
             await page.goto(
@@ -270,6 +312,11 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
         if page is not None:
             try:
                 await page.close()
+            except Exception:
+                pass
+        if context is not None:
+            try:
+                await context.close()
             except Exception:
                 pass
 
@@ -304,9 +351,11 @@ async def _parse(vip_url: str, timeout: float = 12.0,
                 break  # 全部超时
         return None
     finally:
-        for t in tasks:
-            if not t.done():
-                t.cancel()
+        pending_cancel = [t for t in tasks if not t.done()]
+        for t in pending_cancel:
+            t.cancel()
+        if pending_cancel:
+            await asyncio.gather(*pending_cancel, return_exceptions=True)
 
 
 @app.get("/health")
@@ -351,7 +400,20 @@ async def jx_parse(
             return JSONResponse({"url": m3u8}, headers={"Cache-Control": "no-store"})
         return JSONResponse({"url": "", "error": "cached-fail"}, headers={"Cache-Control": "no-store"})
 
-    m3u8 = await _parse(url, timeout=timeout_for(flag), names=names, flag=flag)
+    async with _inflight_lock:
+        task = _inflight.get(cache_key)
+        is_owner = False
+        if task is None or task.done():
+            task = asyncio.create_task(_parse(url, timeout=timeout_for(flag), names=names, flag=flag))
+            _inflight[cache_key] = task
+            is_owner = True
+    try:
+        m3u8 = await asyncio.shield(task)
+    finally:
+        if is_owner:
+            async with _inflight_lock:
+                if _inflight.get(cache_key) is task:
+                    _inflight.pop(cache_key, None)
     # 缓存
     if len(_cache) > 500:
         _cache.clear()

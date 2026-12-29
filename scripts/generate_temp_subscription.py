@@ -111,8 +111,22 @@ def _probe_cms_status_and_format(api: str, timeout: int = 6) -> tuple[bool, bool
     return False, False, None
 
 
-def _detect_cms_site(api: str) -> tuple[list[str] | None, bool, bool, str | None]:
-    """并发检测单个 HTTP CMS 站点的顶级分类、是否死站、是否实际返回 JSON。"""
+def _detect_cms_site(api: str, cache_entry: Any = None, max_cache_age_s: float = 86400.0) -> tuple[list[str] | None, bool, bool, str | None]:
+    """并发检测单个 HTTP CMS 站点的顶级分类、是否死站、是否实际返回 JSON。
+    优先命中 24h 内新鲜缓存，否则合并为单次网络检测（连接失败立即快退）。"""
+    if isinstance(cache_entry, dict):
+        cached_cats = cache_entry.get("cats")
+        at_raw = str(cache_entry.get("at") or "").strip()
+        if isinstance(cached_cats, list) and cached_cats and at_raw:
+            try:
+                from datetime import datetime, timezone
+                dt = datetime.fromisoformat(at_raw.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                if (datetime.now(timezone.utc) - dt).total_seconds() < max_cache_age_s:
+                    return list(cached_cats), False, False, None
+            except Exception:
+                pass
     is_dead, is_json, err = _probe_cms_status_and_format(api)
     if is_dead:
         return None, True, False, err
@@ -162,6 +176,11 @@ BLOCKED_KEYS = {
     "淘剧",
     "gao_drpy_js_B站影视",
     "gao_drpy_js_落攻阁影视",
+    "gao_drpy_js_蛋蛋赞",
+    "黄AV资源",
+    "X细胞资源网采集接口",
+    "魔爪资源采集网采集接口",
+    "麒麟资源站全站采集接口",
 }
 
 # 官源（VIP 解析源）：腾讯/芒果/爱奇艺/优酷 官方源。它们 play 返回 VIP 页面地址 + jx 标记，
@@ -205,7 +224,8 @@ PINNED_SITES = [
 def _read_parser_state() -> dict:
     """读 refresh_parsers.py 的输出（含 has_working_parser 和 working_platforms）。"""
     try:
-        return json.loads(Path("data/top-parsers.json").read_text(encoding="utf-8"))
+        sm_root = Path(os.environ.get("PONYO_ROOT", str(Path(__file__).resolve().parent.parent)))
+        return json.loads((sm_root / "data" / "top-parsers.json").read_text(encoding="utf-8"))
     except Exception:
         return {}
 
@@ -835,6 +855,9 @@ def _clean_maccms_api_url(api: str) -> str:
 
 
 def _is_dead_maccms_api(api: str) -> bool:
+    from ponyo_source_manager.core.source_filters import is_blocked_or_dead_api
+    if is_blocked_or_dead_api(api):
+        return True
     host = _host_of(str(api or ""))
     if not host:
         return False
@@ -1221,10 +1244,12 @@ def main() -> None:
 
     cache = _load_cache()
     _pure_adult_keys: set[str] = set()  # 被判定为纯色情站的源 key（整源剔除）
-    _dead_http_keys: set[str] = set()   # 实测 403/404/410/5xx 的死站 key（整源剔除）
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    _dead_http_keys: set[str] = set()   # 实测 403/404/410/5xx 或 XML 无分类死站 key（整源剔除）
+    from datetime import datetime as _dt, timezone as _tz
+    _now_iso = _dt.now(_tz.utc).isoformat()
+    with ThreadPoolExecutor(max_workers=12) as ex:
         futs = {
-            ex.submit(_detect_cms_site, str(s.get("api", "") or "")): s
+            ex.submit(_detect_cms_site, str(s.get("api", "") or ""), cache.get(str(s.get("api", "") or ""))): s
             for s in vod_sites
             if str(s.get("api", "") or "").startswith("http")
             and "127.0.0.1" not in str(s.get("api", ""))
@@ -1246,7 +1271,7 @@ def main() -> None:
             if cats:
                 s["categories"] = cats
                 s["category_provenance"] = "detected"
-                cache[api] = {"sig": "", "at": "", "cats": cats}
+                cache[api] = {"sig": "", "at": _now_iso, "cats": cats}
                 continue
             # cats 为 None：区分「纯色情整源剔除」与「接口故障/无分类」。
             # _detect_top_categories 命中纯色情占比时会把 api 记入 PURE_ADULT_APIS；
@@ -1266,6 +1291,12 @@ def main() -> None:
             if is_pure_adult:
                 _pure_adult_keys.add(str(s.get("key", "")))
                 cache.pop(api, None)  # 清掉色情缓存，防止回退
+                continue
+            # XML(type=0) 无分类且无历史缓存/声明分类 -> 剔除
+            if s.get("type") == 0 and not declared_names:
+                print(f"[cms-nocat] 剔除无分类 XML 源: {s.get('name')} ({api})")
+                _dead_http_keys.add(str(s.get("key", "")))
+                cache.pop(api, None)
                 continue
             # 接口故障/无分类：回退缓存保持可用
             if isinstance(entry, dict):

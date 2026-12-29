@@ -63,6 +63,7 @@ def load_coverage(
     rows = con.execute(
         "SELECT fingerprint, timeslot, probed_at, MIN(ok) AS batch_ok "
         "FROM conn_probe WHERE probed_at >= ? "
+        "AND target_url NOT LIKE 'https://api.ponyo.fun/assets/%' "
         "GROUP BY fingerprint, timeslot, probed_at",
         (cutoff,),
     ).fetchall()
