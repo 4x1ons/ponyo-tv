@@ -909,13 +909,16 @@ def _filter_invalid_csp_and_drpys(
     return kept, dropped_csp, dropped_drpys
 
 
-# 已知触发 App ProtectedInitJar（Init + killProcess/包名检测）拦截的危险第三方外链 JAR
+# 已知触发 App ProtectedInitJar（Init + killProcess/System.exit/包名检测）拦截的危险第三方外链 JAR
 DANGEROUS_EXTERNAL_JAR_PATTERNS = (
     "gitee.com/xiayede/tvbox/",
     "qist.wyfc.qzz.io/xiaosa/spider.jar",
     "raw.githubusercontent.com/qist/tvbox/refs/heads/master/jar/spider.jar",
     "gitee.com/starlinkapi/jar/raw/master/jar/new.jar",
     "raw.githubusercontent.com/tushen6/tomorrow/master/tvbox.jar",
+    "maoystv/6/",
+    "fxz250711.jar",
+    "gaotianliuyun/gao/master/jar/pg.jar",
 )
 
 # 已知被劫持/返回广告跳转页的 ext 域名
