@@ -389,9 +389,11 @@ def merge_blocked_with_cooldown(
     *,
     now_iso: str | None = None,
     cooldown_days: int = 7,
+    force_block_keys: set[str] | None = None,
 ) -> tuple[list[str], dict[str, str]]:
-    """防隔天震荡：已拉黑站点在冷却期内即使已从 ponyo.json 移除也保持拉黑。"""
+    """防隔天震荡：已拉黑站点在冷却期内即使已从 ponyo.json 移除也保持拉黑；dangerous_jar 不受 RESCUED_KEYS 豁免。"""
     from datetime import timedelta
+    hard_keys = set(force_block_keys or ())
     now_dt = (
         datetime.fromisoformat(str(now_iso).replace("Z", "+00:00"))
         if now_iso
@@ -403,7 +405,7 @@ def merge_blocked_with_cooldown(
     merged_until: dict[str, str] = {}
     for k, exp_raw in (prev_blocked_until or {}).items():
         key = str(k or "").strip()
-        if not key or key in RESCUED_KEYS:
+        if not key or (key in RESCUED_KEYS and key not in hard_keys):
             continue
         try:
             exp_dt = datetime.fromisoformat(str(exp_raw).replace("Z", "+00:00"))
@@ -415,7 +417,7 @@ def merge_blocked_with_cooldown(
             continue
     for k in newly_blocked:
         key = str(k or "").strip()
-        if not key or key in RESCUED_KEYS:
+        if not key or (key in RESCUED_KEYS and key not in hard_keys):
             continue
         merged_until[key] = new_until_iso
     return sorted(merged_until.keys()), merged_until
@@ -447,11 +449,17 @@ def main() -> None:
     data = json.loads(Path(args.subscription).read_text(encoding="utf-8"))
     report = audit_subscription(data)
     newly_blocked, new_streaks = apply_consecutive_block_policy(report["issues"], prev_streaks)
+    danger_keys = {
+        str(it.get("key") or "").strip()
+        for it in (report.get("issues") or [])
+        if "dangerous_jar" in (it.get("reasons") or [])
+    }
     blocked_keys, new_blocked_until = merge_blocked_with_cooldown(
         newly_blocked,
         prev_blocked_until,
         now_iso=report["generated_at"],
         cooldown_days=args.cooldown_days,
+        force_block_keys=danger_keys,
     )
     report["blocked_keys"] = blocked_keys
     report["newly_blocked_keys"] = newly_blocked

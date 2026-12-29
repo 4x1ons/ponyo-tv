@@ -300,6 +300,47 @@ def prune_old_history(
     return deleted
 
 
+HOT_INDEX_STATEMENTS = (
+    "CREATE INDEX IF NOT EXISTS idx_conn_probe_fp_at ON conn_probe(fingerprint, probed_at)",
+    "CREATE INDEX IF NOT EXISTS idx_conn_probe_at ON conn_probe(probed_at)",
+    "CREATE INDEX IF NOT EXISTS idx_raw_source_site_key ON raw_source(site_key)",
+    "CREATE INDEX IF NOT EXISTS idx_raw_source_type_api ON raw_source(type, api)",
+    "CREATE INDEX IF NOT EXISTS idx_score_snapshot_fp_id ON score_snapshot(fingerprint, id)",
+    "CREATE INDEX IF NOT EXISTS idx_score_snapshot_at ON score_snapshot(scored_at)",
+    "CREATE INDEX IF NOT EXISTS idx_drpy_test_fp_ver_at ON drpy_test_result(fingerprint, adapter_version, tested_at)",
+    "CREATE INDEX IF NOT EXISTS idx_maccms_probe_at_id ON maccms_probe_result(probed_at, id)",
+    "CREATE INDEX IF NOT EXISTS idx_list_state_state ON list_state(state)",
+    "CREATE INDEX IF NOT EXISTS idx_norm_source_raw_id ON norm_source(raw_id)",
+    "CREATE INDEX IF NOT EXISTS idx_media_probe_at ON media_probe(probed_at)",
+    "CREATE INDEX IF NOT EXISTS idx_candidate_version_at ON candidate_version(discovered_at)",
+    "CREATE INDEX IF NOT EXISTS idx_security_finding_at ON security_finding(scanned_at)",
+)
+
+
+def ensure_hot_indexes(con: sqlite3.Connection) -> list[str]:
+    """Idempotently create missing hot-path indexes on existing tables."""
+    existing_tables = {
+        r[0]
+        for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+    }
+    created: list[str] = []
+    for stmt in HOT_INDEX_STATEMENTS:
+        # Extract target table name after " ON "
+        try:
+            tbl = stmt.split(" ON ", 1)[1].split("(", 1)[0].strip()
+        except Exception:
+            continue
+        if tbl not in existing_tables:
+            continue
+        try:
+            con.execute(stmt)
+            created.append(stmt.split("IF NOT EXISTS ", 1)[1].split(" ON ", 1)[0].strip())
+        except sqlite3.OperationalError:
+            continue
+    con.commit()
+    return created
+
+
 if __name__ == "__main__":
     import argparse
     import json

@@ -285,9 +285,22 @@ def pick_episode(play_url, ep_index):
     """
     if not play_url:
         return None, None
-    # 只取第一条线路
-    first_line = play_url.split("$$$")[0]
-    eps = [e for e in first_line.split("#") if "$" in e]
+    lines = [l for l in play_url.split("$$$") if l.strip()]
+    if not lines:
+        return None, None
+    # 优先选直接含 .m3u8 地址的线路（避免前排 HTML 分享页线路拉低命中率）
+    chosen_eps: list[str] = []
+    fallback_eps: list[str] = []
+    for line in lines:
+        cand = [e for e in line.split("#") if "$" in e]
+        if not cand:
+            continue
+        if not fallback_eps:
+            fallback_eps = cand
+        if any(".m3u8" in e.partition("$")[2].split("?")[0].lower() for e in cand):
+            chosen_eps = cand
+            break
+    eps = chosen_eps or fallback_eps
     if not eps:
         return None, None
 
@@ -297,14 +310,18 @@ def pick_episode(play_url, ep_index):
         return url, name
 
     if ep_index is not None:
-        # 先按集名数字精确匹配
+        max_ep = None
         for e in eps:
             name, _, url = e.partition("$")
-            if norm_ep_number(name) == ep_index:
+            num = norm_ep_number(name)
+            if num == ep_index:
                 return url, name
-        # 匹配不到：集数越界（上游只有 39 集而客户端要第 40 集）-> 取最后一集兜底
-        name, _, url = eps[-1].partition("$")
-        return url, name
+            if num is not None and (max_ep is None or num > max_ep):
+                max_ep = num
+        # 仅在明确越界（如上游只有 39 集而请求第 40 集）时兜底取最后一集
+        if max_ep is not None and ep_index > max_ep:
+            name, _, url = eps[-1].partition("$")
+            return url, name
     return None, None
 
 
@@ -321,9 +338,21 @@ async def resolve_share_link(client, url):
         return url
     try:
         from ponyo_source_manager.core import net as _net
-        _net.check_public_url(url, timeout=5.0)
-        r = await client.get(url, timeout=SHARE_TIMEOUT, headers=UA,
-                             follow_redirects=True)
+        cur_url = url
+        r = None
+        for _ in range(4):
+            _net.check_public_url(cur_url, timeout=5.0)
+            r = await client.get(cur_url, timeout=SHARE_TIMEOUT, headers=UA,
+                                 follow_redirects=False)
+            if r.status_code in (301, 302, 303, 307, 308):
+                loc = r.headers.get("location") or r.headers.get("Location")
+                if not loc:
+                    return None
+                cur_url = urljoin(str(r.url), loc)
+                continue
+            break
+        if r is None or r.status_code >= 400:
+            return None
         m = _M3U8_REF_RE.search(r.text)
         if not m:
             return None

@@ -100,6 +100,13 @@ def main() -> None:
                 names.add(grp)
             elif isinstance(grp, dict) and grp.get("name"):
                 names.add(str(grp["name"]))
+        tiers = plan.get("tiers") or {}
+        if isinstance(tiers, dict):
+            for tier_val in tiers.values():
+                if isinstance(tier_val, dict):
+                    for ch in (tier_val.get("channels") or []):
+                        if isinstance(ch, str) and ch.strip():
+                            names.add(ch.strip())
 
     stats = {"cached": 0, "downloaded": 0, "missing": 0, "skip": 0}
     missing: list[str] = []

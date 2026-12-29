@@ -311,7 +311,12 @@ def main() -> None:
 
     final_data = json.loads(staged_sub.read_text(encoding="utf-8"))
     desc = validate(final_data)
-    validate_publish_safety(final_data, SERVE_TARGET, force=force_publish)
+    validate_publish_safety(
+        final_data,
+        SERVE_TARGET,
+        expected_limit=limit,
+        force=force_publish,
+    )
     final_json = json.dumps(final_data, ensure_ascii=False, indent=2)
 
     # 原子写入对外服务文件（api.ponyo.fun 即时生效）与 git 仓库（jsDelivr 备份）
