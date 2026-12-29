@@ -136,7 +136,19 @@ EXEMPT_KEYS = {"drpy_js_豆瓣"}
 
 # 暂不收录：央视大全（drpyS WASM 签名规则，App 端 QuickJS 无 WebAssembly，详情/播放不可用）
 # 以及测试夹具源 public_domain_movies
-BLOCKED_KEYS = {"drpyS_央视大全[官]", "public_domain_movies"}
+BLOCKED_KEYS = {
+    "drpyS_央视大全[官]",
+    "public_domain_movies",
+    "push_agent",
+    "csp_BBB",
+    "csp_wogg1",
+    "csp_woog2",
+    "xiaohezi_4k",
+    "弹幕1",
+    "木偶",
+    "多多",
+    "二小",
+}
 
 # 官源（VIP 解析源）：腾讯/芒果/爱奇艺/优酷 官方源。它们 play 返回 VIP 页面地址 + jx 标记，
 # 必须依赖可用解析器才能出流。策略：只有检测到"能出流的解析器"时才收录，否则不收录
@@ -162,7 +174,7 @@ PLATFORM_VIDEO = [
     ("优酷", "youku", None, "drpyS_优酷[官]"),
 ]
 
-# 固定置顶源：不参与评分/探测，直接注入（本地 drpyS 规则 + 自带 jar 的网盘源）
+# 固定置顶源：不参与评分/探测，直接注入（本地 drpyS 规则）
 PINNED_SITES = [
     {
         "key": "drpyS_哔哩影视[官]",
@@ -173,27 +185,6 @@ PINNED_SITES = [
         "quickSearch": 1,
         "filterable": 1
     },
-    {
-        "key": "玩偶",
-        "name": "玩偶┃免扫",
-        "type": 3,
-        "api": "csp_Wogg",
-        "searchable": 1,
-        "quickSearch": 1,
-        "filterable": 1,
-        "changeable": 1,
-        "ext": {
-            "site": [
-                "https://www.wogg.live",
-                "https://woggpan.888484.xyz",
-                "https://wogg.xxooo.cf",
-                "https://woggpan.xxooo.cf"
-            ],
-            "drives": ["夸克", "UC", "百度"]
-        },
-        "timeout": 90,
-        "jar": "https://api.ponyo.fun/assets/jar/fbdcac52a20116db49ec1c664641c439c7afdcca4eaef6d0e6a9e1a05ed5f49e.jar;md5;a108d5e5b4588a469116d1fa5b9cdeca"
-    }
 ]
 
 
@@ -741,6 +732,8 @@ BLOCKED_APIS = {
     "csp_local",
     "csp_localfile",
     "csp_market",
+    "csp_push",
+    "csp_securedanmu",
 }
 
 
@@ -748,7 +741,7 @@ def _is_blocked_api(api: str) -> bool:
     """判断 API 是否命中禁止发布的内置工具/境外接口黑名单。"""
     return str(api or "").strip().lower() in BLOCKED_APIS
 
-# 已确认失效的 MacCMS 域名（飘零/速博/无忧/官采）
+# 已确认失效的 MacCMS 域名（飘零/速博/无忧/官采/断连/反爬/关站）
 DEAD_MACCMS_HOSTS = {
     "p2100.net",
     "subocaiji.com",
@@ -759,6 +752,12 @@ DEAD_MACCMS_HOSTS = {
     "hongniuzy2.com",
     "api.apibdzy.com",
     "apibdzy.com",
+    "dd.jzcbed.xyz",
+    "gnpt.net",
+    "collect.wolongzyw.com",
+    "api.000zy.com",
+    "api.dbyunzy.com",
+    "ukuzy.com",
 }
 
 # 已确认失效的解析域名
@@ -867,6 +866,96 @@ def _filter_invalid_csp_and_drpys(
                 continue
         kept.append(s)
     return kept, dropped_csp, dropped_drpys
+
+
+# 已知触发 App ProtectedInitJar（Init + killProcess/包名检测）拦截的危险第三方外链 JAR
+DANGEROUS_EXTERNAL_JAR_PATTERNS = (
+    "gitee.com/xiayede/tvbox/",
+    "qist.wyfc.qzz.io/xiaosa/spider.jar",
+    "raw.githubusercontent.com/qist/tvbox/refs/heads/master/jar/spider.jar",
+    "gitee.com/starlinkapi/jar/raw/master/jar/new.jar",
+    "raw.githubusercontent.com/tushen6/tomorrow/master/tvbox.jar",
+)
+
+# 已知被劫持/返回广告跳转页的 ext 域名
+BLOCKED_EXT_HOSTS = {
+    "45.125.46.61",
+}
+
+# 失效公告/引流占位站点名
+PLACEHOLDER_SITE_NAMES = (
+    "接口失效",
+    "关注公众号",
+    "弹幕测试",
+)
+
+
+def _sanitize_and_filter_sites(
+    sites: list[dict[str, Any]],
+    spider_classes: set[str],
+) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    """救活可走主 spider.jar 的 4K 网盘源，并过滤已知无分类/不兼容/占位源。"""
+    kept: list[dict[str, Any]] = []
+    rescued_notes: list[str] = []
+    dropped_notes: list[str] = []
+    for raw_site in sites:
+        s = dict(raw_site)
+        key = str(s.get("key", "") or "").strip()
+        name = str(s.get("name", "") or "").strip()
+        api = str(s.get("api", "") or "").strip()
+        low_api = api.lower()
+        jar = str(s.get("jar", "") or "").strip()
+        low_jar = jar.lower()
+        ext = s.get("ext", "")
+        site_type = s.get("type")
+        label = name or key or api
+
+        if key in BLOCKED_KEYS or _is_blocked_api(api):
+            dropped_notes.append(f"{label}(blocked)")
+            continue
+        if any(name == p or name.startswith(p) for p in PLACEHOLDER_SITE_NAMES):
+            dropped_notes.append(f"{label}(placeholder)")
+            continue
+        if low_api.endswith(".py") or key.lower().startswith("py_"):
+            dropped_notes.append(f"{label}(python_spider)")
+            continue
+        if api.startswith("./") or (isinstance(ext, str) and ext.strip().startswith("./")):
+            dropped_notes.append(f"{label}(relative_path)")
+            continue
+        if (
+            site_type == 3
+            and low_api.startswith(("http://", "https://"))
+            and urlsplit(low_api).path.endswith(".json")
+        ):
+            dropped_notes.append(f"{label}(json_as_type3_api)")
+            continue
+        if isinstance(ext, str) and ext.strip().startswith(("http://", "https://")):
+            ext_host = _host_of(ext.strip())
+            if ext_host and ext_host.split(":")[0] in BLOCKED_EXT_HOSTS:
+                dropped_notes.append(f"{label}(blocked_ext_host)")
+                continue
+
+        if jar and any(pat in low_jar for pat in DANGEROUS_EXTERNAL_JAR_PATTERNS):
+            if api.startswith("csp_") and (not spider_classes or api[4:] in spider_classes):
+                s.pop("jar", None)
+                extra: list[str] = []
+                if api == "csp_4KZhinan" and not s.get("ext"):
+                    s["ext"] = {"site": ["https://4kzn.cc", "https://4kzn.com"]}
+                    extra.append("set_ext")
+                if key == "快映" and api == "csp_PanWebShare":
+                    if isinstance(s.get("ext"), dict) and isinstance(s["ext"].get("site"), list):
+                        backup = "http://38.76.197.172:12521"
+                        if backup not in s["ext"]["site"]:
+                            s["ext"]["site"] = list(s["ext"]["site"]) + [backup]
+                            extra.append("add_backup")
+                suffix = f"+{','.join(extra)}" if extra else ""
+                rescued_notes.append(f"{label}(strip_danger_jar{suffix})")
+            else:
+                dropped_notes.append(f"{label}(dangerous_jar)")
+                continue
+
+        kept.append(s)
+    return kept, rescued_notes, dropped_notes
 
 
 def _filter_lives(lives: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1042,6 +1131,11 @@ def main() -> None:
     sm_root = Path(os.environ.get("PONYO_ROOT", str(Path(__file__).resolve().parent.parent)))
     spider_classes = _load_spider_jar_classes(sm_root)
     drpys_dir = sm_root / "drpys" / "js"
+    vod_sites, _rescued_vod, _sanitized_dropped = _sanitize_and_filter_sites(vod_sites, spider_classes)
+    if _rescued_vod:
+        print(f"[jar-rescue] 救活 4K/自定义 JAR 源 {len(_rescued_vod)} 个: {_rescued_vod}")
+    if _sanitized_dropped:
+        print(f"[site-sanitize] 过滤无分类/不兼容/占位源 {len(_sanitized_dropped)} 个: {_sanitized_dropped}")
     tool_sites, _drop_tool_csp, _drop_tool_drpys = _filter_invalid_csp_and_drpys(tool_sites, spider_classes, drpys_dir)
     vod_sites, _drop_vod_csp, _drop_vod_drpys = _filter_invalid_csp_and_drpys(vod_sites, spider_classes, drpys_dir)
     if _drop_tool_csp or _drop_vod_csp:
