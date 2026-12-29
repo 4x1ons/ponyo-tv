@@ -217,3 +217,63 @@ def test_generate_temp_subscription_dedups_before_truncating_pool():
     ]
     deduped = gts._apply_site_dedup(dup_sites + unique_sites)
     assert len(deduped) == 6
+
+
+def test_v325_server_hardening_guards(tmp_path: Path):
+    import json
+    from ponyo_source_manager.core.source_filters import is_adult_source, is_blocked_or_dead_api
+    from ponyo_source_manager.api.children import clean_epg_program_title, normalize_epg_channel_name
+
+    # Adult leak & unified blocklist
+    assert is_adult_source("黄AV资源", "https://www.pgxdy.com/api/json.php") is True
+    assert is_blocked_or_dead_api("https://www.pgxdy.com/api/json.php") is True
+    assert is_blocked_or_dead_api("https://www.xxibaozyw.com/api.php/provide/vod/at/xml/") is True
+    assert is_adult_source("WebDAV网盘", "https://dav.example.com/dav") is False
+
+    # EPG proxy helpers
+    assert clean_epg_program_title("新闻联播 --免费使用") == "新闻联播"
+    assert normalize_epg_channel_name("CCTV5P") == "CCTV5+"
+    assert normalize_epg_channel_name("湖南卫视 高清") == "湖南卫视"
+
+    # daily_publish circuit breaker
+    dp = _load_script("daily_publish")
+    prev = tmp_path / "prev.json"
+    prev.write_text(json.dumps({"sites": [{"key": f"s{i}"} for i in range(80)]}), encoding="utf-8")
+    try:
+        dp.validate_publish_safety({"sites": [{"key": f"s{i}"} for i in range(23)]}, prev)
+        assert False, "expected circuit breaker"
+    except RuntimeError:
+        pass
+    dp.validate_publish_safety({"sites": [{"key": f"s{i}"} for i in range(70)]}, prev)
+
+    # type3 cooldown anti-oscillation
+    aud = _load_script("audit_type3_sources")
+    b1, until1 = aud.merge_blocked_with_cooldown(["site_x"], {}, now_iso="2026-12-29T00:00:00+00:00", cooldown_days=7)
+    assert b1 == ["site_x"]
+    # Day 2: site_x disappeared from ponyo.json so newly_blocked=[]
+    b2, _ = aud.merge_blocked_with_cooldown([], until1, now_iso="2026-12-30T00:00:00+00:00", cooldown_days=7)
+    assert b2 == ["site_x"]
+    # Day 9: cooldown expired
+    b3, _ = aud.merge_blocked_with_cooldown([], until1, now_iso="2027-01-08T00:00:00+00:00", cooldown_days=7)
+    assert b3 == []
+
+    # aggregate_live hostname diversity
+    agg = _load_script("aggregate_live")
+    routes = [
+        {"url": "http://h1.example.com/1.m3u8"},
+        {"url": "http://h1.example.com/2.m3u8"},
+        {"url": "http://h2.example.com/1.m3u8"},
+        {"url": "http://h3.example.com/1.m3u8"},
+    ]
+    picked = agg.pick_diverse_routes(routes, max_keep=3)
+    assert [r["url"] for r in picked] == [
+        "http://h1.example.com/1.m3u8",
+        "http://h2.example.com/1.m3u8",
+        "http://h3.example.com/1.m3u8",
+    ]
+
+    # maccms_collector fast-fail contains "search"
+    mc_text = (
+        Path(__file__).resolve().parents[1] / "src" / "ponyo_source_manager" / "discovery" / "maccms_collector.py"
+    ).read_text(encoding="utf-8")
+    assert '"search",' in mc_text

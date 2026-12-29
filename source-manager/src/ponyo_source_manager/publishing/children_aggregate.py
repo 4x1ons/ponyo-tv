@@ -1157,7 +1157,8 @@ def _populate_cache_from_sources(db_path: str, primary_sources: list[dict]):
     from urllib.parse import urlsplit
 
     cache_db = DATA_DIR / "children_cache.db"
-    con = sqlite3.connect(str(cache_db))
+    from ponyo_source_manager.core.db import connect as _db_connect
+    con = _db_connect(str(cache_db))
     con.execute("""
         CREATE TABLE IF NOT EXISTS videos (
             id TEXT PRIMARY KEY,
@@ -1173,7 +1174,8 @@ def _populate_cache_from_sources(db_path: str, primary_sources: list[dict]):
     """)
     # 先采集再写库。MacCMS 临时失败不能把已有动漫豆缓存清掉。
 
-    src_db = sqlite3.connect(db_path)
+    from ponyo_source_manager.core.db import connect as _db_connect
+    src_db = _db_connect(db_path)
     # A11: 先收集所有条目，再统一去重和安全过滤。
     # 只挑 HTTP 适配器可执行的规则（http(s) + /api/:mod 形式）；
     # 其余（csp_*/本地相对路径/远程 js）交由运行时兜底规则覆盖。

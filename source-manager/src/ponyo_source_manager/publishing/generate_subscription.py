@@ -578,11 +578,17 @@ def _is_adult_host(api: str) -> bool:
 
 
 def _is_adult_source(name: str, key: str, deny_tokens: list[str], api: str = "") -> bool:
-    """判断源是否成人内容。命中 🔞/ADULT_HOSTS/adult_deny 词即视为成人, 但豁免 WebDAV/dav 网盘的 AV 误判。"""
+    """判断源是否成人内容。命中 🔞/ADULT_HOSTS/显式成人组合词/adult_deny 词即视为成人, 豁免纯粹 WebDAV/dav 网盘误判。"""
+    from ponyo_source_manager.core.source_filters import (
+        has_explicit_adult_marker,
+        is_blocked_or_dead_api,
+    )
     text = f"{name or ''} {key or ''}"
     if "🔞" in text:
         return True
-    if _is_adult_host(api):
+    if has_explicit_adult_marker(name, key):
+        return True
+    if _is_adult_host(api) or is_blocked_or_dead_api(api):
         return True
     lowered = text.lower()
     matched = [t for t in deny_tokens if t.lower() in lowered]

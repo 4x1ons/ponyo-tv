@@ -64,7 +64,7 @@ def _fetch(url: str, timeout: int = 8) -> tuple[int, str, bytes]:
         headers={"User-Agent": "Mozilla/5.0 (Linux; Android 11) Chrome/120.0"},
     )
     with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx()) as r:
-        return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read()
+        return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read(2_000_000)
 
 
 def is_dangerous_jar_bytes(jar_bytes: bytes) -> tuple[bool, bool, bool]:
@@ -303,28 +303,78 @@ def apply_consecutive_block_policy(
     return sorted(blocked), new_streaks
 
 
+def merge_blocked_with_cooldown(
+    newly_blocked: list[str],
+    prev_blocked_until: dict[str, str],
+    *,
+    now_iso: str | None = None,
+    cooldown_days: int = 7,
+) -> tuple[list[str], dict[str, str]]:
+    """防隔天震荡：已拉黑站点在冷却期内即使已从 ponyo.json 移除也保持拉黑。"""
+    from datetime import timedelta
+    now_dt = (
+        datetime.fromisoformat(str(now_iso).replace("Z", "+00:00"))
+        if now_iso
+        else datetime.now(timezone.utc)
+    )
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+    new_until_iso = (now_dt + timedelta(days=cooldown_days)).isoformat()
+    merged_until: dict[str, str] = {}
+    for k, exp_raw in (prev_blocked_until or {}).items():
+        key = str(k or "").strip()
+        if not key or key in RESCUED_KEYS:
+            continue
+        try:
+            exp_dt = datetime.fromisoformat(str(exp_raw).replace("Z", "+00:00"))
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            if exp_dt > now_dt:
+                merged_until[key] = exp_dt.isoformat()
+        except Exception:
+            continue
+    for k in newly_blocked:
+        key = str(k or "").strip()
+        if not key or key in RESCUED_KEYS:
+            continue
+        merged_until[key] = new_until_iso
+    return sorted(merged_until.keys()), merged_until
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--subscription", default="/opt/ponyo-source-manager/subscription/ponyo.json")
     p.add_argument("--output", default="/opt/ponyo-source-manager/reports/type3-audit.json")
     p.add_argument("--block-out", default="/opt/ponyo-source-manager/data/type3-auto-block.json")
     p.add_argument("--state-file", default="/opt/ponyo-source-manager/data/type3-audit-state.json")
+    p.add_argument("--cooldown-days", type=int, default=7)
     args = p.parse_args()
 
     state_path = Path(args.state_file)
     prev_streaks: dict[str, int] = {}
+    prev_blocked_until: dict[str, str] = {}
     if state_path.is_file():
         try:
             prev_payload = json.loads(state_path.read_text(encoding="utf-8"))
             if isinstance(prev_payload.get("streaks"), dict):
                 prev_streaks = {str(k): int(v) for k, v in prev_payload["streaks"].items()}
+            if isinstance(prev_payload.get("blocked_until"), dict):
+                prev_blocked_until = {str(k): str(v) for k, v in prev_payload["blocked_until"].items()}
         except Exception:
             prev_streaks = {}
+            prev_blocked_until = {}
 
     data = json.loads(Path(args.subscription).read_text(encoding="utf-8"))
     report = audit_subscription(data)
-    blocked_keys, new_streaks = apply_consecutive_block_policy(report["issues"], prev_streaks)
+    newly_blocked, new_streaks = apply_consecutive_block_policy(report["issues"], prev_streaks)
+    blocked_keys, new_blocked_until = merge_blocked_with_cooldown(
+        newly_blocked,
+        prev_blocked_until,
+        now_iso=report["generated_at"],
+        cooldown_days=args.cooldown_days,
+    )
     report["blocked_keys"] = blocked_keys
+    report["newly_blocked_keys"] = newly_blocked
     report["transient_streaks"] = new_streaks
 
     out_path = Path(args.output)
@@ -333,7 +383,15 @@ def main() -> None:
 
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(
-        json.dumps({"generated_at": report["generated_at"], "streaks": new_streaks}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(
+            {
+                "generated_at": report["generated_at"],
+                "streaks": new_streaks,
+                "blocked_until": new_blocked_until,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ) + "\n",
         encoding="utf-8",
     )
 
@@ -350,8 +408,16 @@ def main() -> None:
         ) + "\n",
         encoding="utf-8",
     )
-    print(f"[type3-audit] total={report['total_type3']} issues={report['issue_count']} auto_blocked={blocked_keys} streaks={new_streaks}")
+    print(f"[type3-audit] total={report['total_type3']} issues={report['issue_count']} newly_blocked={newly_blocked} auto_blocked={blocked_keys} streaks={new_streaks}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        try:
+            from ponyo_source_manager.core.alerts import send_webhook_alert
+            send_webhook_alert("type3 源审计失败", str(exc), level="error")
+        except Exception:
+            pass
+        raise

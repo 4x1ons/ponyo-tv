@@ -181,8 +181,52 @@ def run_daily_health_summary() -> None:
         print(f"WARN: health summary skipped: {summary_exc}", file=sys.stderr)
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _count_vod_sites(data: dict) -> int:
+    sites = data.get("sites", [])
+    return sum(
+        1 for s in sites
+        if s.get("key") not in ("drpy_js_豆瓣", "Ponyo_Children", "配置中心", "本地")
+    )
+
+
+def validate_publish_safety(
+    data: dict,
+    prev_path: Path | None,
+    *,
+    min_vod: int = 40,
+    max_drop_ratio: float = 0.45,
+    force: bool = False,
+) -> None:
+    """发布熔断校验：防止异常运行把健康订阅骤降覆盖上线。"""
+    if force:
+        return
+    vod_count = _count_vod_sites(data)
+    if vod_count < min_vod:
+        raise RuntimeError(f"发布熔断: 点播源数量过少 ({vod_count} < {min_vod})，拒绝覆盖线上订阅")
+    if prev_path is not None and prev_path.is_file():
+        try:
+            prev_data = json.loads(prev_path.read_text(encoding="utf-8"))
+            prev_vod = _count_vod_sites(prev_data)
+        except Exception:
+            prev_vod = 0
+        if prev_vod >= min_vod:
+            drop_ratio = (prev_vod - vod_count) / float(prev_vod)
+            if drop_ratio > max_drop_ratio:
+                raise RuntimeError(
+                    f"发布熔断: 点播源跌幅过大 ({prev_vod} -> {vod_count}, -{drop_ratio * 100:.1f}% > {max_drop_ratio * 100:.0f}%)，拒绝覆盖线上订阅"
+                )
+
+
 def main() -> None:
     do_push = "--push" in sys.argv
+    force_publish = "--force" in sys.argv
     t0 = time.time()
     refresh_children_cache()
     ensure_repo()
@@ -212,10 +256,28 @@ def main() -> None:
     )
     data = json.loads(REMOTE_OUT.read_text(encoding="utf-8"))
     desc = validate(data)
-    # 同时写入对外服务文件（api.ponyo.fun 即时生效）与 git 仓库（jsDelivr 备份）
-    SERVE_TARGET.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    validate_publish_safety(data, SERVE_TARGET, force=force_publish)
+
+    # 先在 staging 文件上执行相对路径资产固化与失效站点剔除，通过二次熔断校验后再原子替换线上文件
+    staged_sub = REMOTE_OUT.with_suffix(".staged.json")
+    _atomic_write_text(staged_sub, json.dumps(data, ensure_ascii=False, indent=2))
+    materialize_script = SM_DIR / "scripts" / "materialize_relative_assets.py"
+    sh([
+        str(SM_DIR / ".venv/bin/python"),
+        str(materialize_script),
+        "--subscription", str(staged_sub),
+        "--db", str(DB),
+        "--output", str(PUBLISH_REPO / "subscription"),
+        "--prune-failed",
+    ], timeout=600)
+
+    final_data = json.loads(staged_sub.read_text(encoding="utf-8"))
+    desc = validate(final_data)
+    validate_publish_safety(final_data, SERVE_TARGET, force=force_publish)
+    final_json = json.dumps(final_data, ensure_ascii=False, indent=2)
+
+    # 原子写入对外服务文件（api.ponyo.fun 即时生效）与 git 仓库（jsDelivr 备份）
+    _atomic_write_text(SERVE_TARGET, final_json)
     # 仅在对外目录缺失时从旧路径兜底同步聚合直播 M3U
     if not AGG_M3U_SERVE.is_file() and AGG_M3U_LEGACY_SRC.is_file() and AGG_M3U_LEGACY_SRC.stat().st_size > 100:
         shutil.copyfile(AGG_M3U_LEGACY_SRC, AGG_M3U_SERVE)
@@ -224,22 +286,7 @@ def main() -> None:
     if AGG_M3U_SERVE.is_file() and AGG_M3U_SERVE.stat().st_size > 100:
         git_agg_target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(AGG_M3U_SERVE, git_agg_target)
-    GIT_TARGET.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-
-    # 方案1：下载订阅中相对路径的 api/ext 依赖到发布仓库，保持相对路径可用；
-    # 上游 404 的失效相对路径站点自动剔除并同步回写 SERVE_TARGET，避免拖垮整次发布。
-    materialize_script = SM_DIR / "scripts" / "materialize_relative_assets.py"
-    sh([
-        str(SM_DIR / ".venv/bin/python"),
-        str(materialize_script),
-        "--subscription", str(GIT_TARGET),
-        "--db", str(DB),
-        "--output", str(PUBLISH_REPO / "subscription"),
-        "--prune-failed",
-        "--also-update", str(SERVE_TARGET),
-    ], timeout=600)
+    _atomic_write_text(GIT_TARGET, final_json)
 
     # 把依赖文件一并加入 git（subscription 目录下所有变化）
     sh(["git", "-C", str(PUBLISH_REPO), "add", "subscription/"])
@@ -258,9 +305,12 @@ def main() -> None:
     pushed = False
     if do_push:
         sh(["git", "-C", str(PUBLISH_REPO), "push", "origin", "main"])
-        status = purge_cdn()
-        print(f"CDN purge: {status}")
         pushed = True
+        try:
+            status = purge_cdn()
+            print(f"CDN purge: {status}")
+        except Exception as purge_exc:
+            print(f"WARN: CDN purge failed (non-fatal): {purge_exc}", file=sys.stderr)
     run_daily_health_summary()
     log(limit, desc, pushed, True)
     print(

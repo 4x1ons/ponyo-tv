@@ -352,7 +352,9 @@ async def aggregated_live_m3u():
 
 
 _EPG_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_EPG_WATERMARK_RE = re.compile(r"\s*[-—]{1,2}\s*(?:免费使用|仅供测试|请勿商用|免费资源).*$")
 _EPG_CACHE: dict[tuple[str, str], tuple[float, int, dict[str, Any]]] = {}
+_EPG_LOCKS: dict[tuple[str, str], asyncio.Lock] = {}
 _EPG_CACHE_MAX = 512
 _EPG_TTL_OK_SECONDS = 600
 _EPG_TTL_EMPTY_SECONDS = 60
@@ -360,33 +362,77 @@ _EPG_UPSTREAMS = (
     "http://epg.51zmt.top:8000/api/diyp/",
     "https://epg.112114.xyz/",
 )
+_EPG_HTTP_CLIENT: httpx.AsyncClient | None = None
+
+
+def _get_epg_http_client() -> httpx.AsyncClient:
+    global _EPG_HTTP_CLIENT
+    if _EPG_HTTP_CLIENT is None or _EPG_HTTP_CLIENT.is_closed:
+        _EPG_HTTP_CLIENT = httpx.AsyncClient(timeout=5.0, trust_env=False, follow_redirects=True)
+    return _EPG_HTTP_CLIENT
+
+
+def normalize_epg_channel_name(ch: str) -> str:
+    raw = (ch or "").strip()
+    if not raw:
+        return ""
+    head = raw.split()[0].strip()
+    upper = head.upper()
+    if upper in ("CCTV5P", "CCTV-5P", "CCTV5+", "CCTV-5+"):
+        return "CCTV5+"
+    if upper in ("CCTV4K", "CCTV-4K"):
+        return "CCTV4K"
+    if upper.startswith("CCTV-"):
+        head = "CCTV" + upper[5:]
+    head = re.sub(r"(?i)(高清|超清|HD|FHD)$", "", head).strip()
+    return head or raw
+
+
+def clean_epg_program_title(title: str) -> str:
+    return _EPG_WATERMARK_RE.sub("", str(title or "")).strip()
+
+
+def _sanitize_epg_payload(data: dict[str, Any]) -> dict[str, Any]:
+    cleaned_items = []
+    for item in data.get("epg_data") or []:
+        if not isinstance(item, dict):
+            continue
+        copy_item = dict(item)
+        if "title" in copy_item:
+            copy_item["title"] = clean_epg_program_title(str(copy_item.get("title") or ""))
+        if "desc" in copy_item and copy_item.get("desc"):
+            copy_item["desc"] = clean_epg_program_title(str(copy_item.get("desc") or ""))
+        cleaned_items.append(copy_item)
+    out = dict(data)
+    out["epg_data"] = cleaned_items
+    return out
 
 
 async def _fetch_epg_upstream(ch: str, date_str: str) -> dict[str, Any] | None:
-    """按顺序查询上游 DIYP EPG 接口，命中非空 epg_data 即返回。"""
+    """按顺序查询上游 DIYP EPG 接口，命中非空 epg_data 即清洗水印后返回。"""
     params = {"ch": ch, "date": date_str}
-    async with httpx.AsyncClient(timeout=5.0, trust_env=False, follow_redirects=True) as client:
-        for base in _EPG_UPSTREAMS:
-            try:
-                resp = await client.get(base, params=params, headers={"User-Agent": "PonyoTV/3.1"})
-                if resp.status_code != 200:
-                    continue
-                data = resp.json()
-                if isinstance(data, dict) and isinstance(data.get("epg_data"), list) and data["epg_data"]:
-                    return data
-            except Exception:
+    client = _get_epg_http_client()
+    for base in _EPG_UPSTREAMS:
+        try:
+            resp = await client.get(base, params=params, headers={"User-Agent": "PonyoTV/3.2"})
+            if resp.status_code != 200:
                 continue
+            data = resp.json()
+            if isinstance(data, dict) and isinstance(data.get("epg_data"), list) and data["epg_data"]:
+                return _sanitize_epg_payload(data)
+        except Exception:
+            continue
     return None
 
 
 @app.get("/epg")
 async def epg_diyp_proxy(ch: str = "", date: str = ""):
-    """HTTPS 缓存 EPG 代理（兼容 TVBox DIYP 格式，带双上游回退与内存 TTL 缓存）。"""
+    """HTTPS 缓存 EPG 代理（DIYP 格式，水印清洗、别名归一化、singleflight 与 stale 兜底）。"""
     import time as _time
     from datetime import datetime as _dt
     from zoneinfo import ZoneInfo as _ZoneInfo
 
-    channel = (ch or "").strip()[:64]
+    channel = normalize_epg_channel_name((ch or "").strip()[:64])
     date_str = (date or "").strip()
     if not _EPG_DATE_RE.match(date_str):
         date_str = _dt.now(_ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d")
@@ -405,20 +451,36 @@ async def epg_diyp_proxy(ch: str = "", date: str = ""):
             headers={"Cache-Control": f"public, max-age={cached[1]}"},
         )
 
-    payload = await _fetch_epg_upstream(channel, date_str)
-    if payload is not None:
-        ttl = _EPG_TTL_OK_SECONDS
-    else:
-        payload = {"channel_name": channel, "date": date_str, "epg_data": []}
-        ttl = _EPG_TTL_EMPTY_SECONDS
+    lock = _EPG_LOCKS.setdefault(cache_key, asyncio.Lock())
+    async with lock:
+        now = _time.monotonic()
+        cached = _EPG_CACHE.get(cache_key)
+        if cached is not None and cached[0] > now:
+            return JSONResponse(
+                cached[2],
+                headers={"Cache-Control": f"public, max-age={cached[1]}"},
+            )
+        payload = await _fetch_epg_upstream(channel, date_str)
+        if payload is not None:
+            ttl = _EPG_TTL_OK_SECONDS
+        elif cached is not None and cached[2].get("epg_data"):
+            # Stale-while-error: preserve last non-empty EPG payload on transient upstream failure
+            payload = cached[2]
+            ttl = _EPG_TTL_EMPTY_SECONDS
+        else:
+            payload = {"channel_name": channel, "date": date_str, "epg_data": []}
+            ttl = _EPG_TTL_EMPTY_SECONDS
 
-    if len(_EPG_CACHE) >= _EPG_CACHE_MAX:
-        expired = [k for k, v in _EPG_CACHE.items() if v[0] <= now]
-        for k in expired:
-            _EPG_CACHE.pop(k, None)
         if len(_EPG_CACHE) >= _EPG_CACHE_MAX:
-            _EPG_CACHE.pop(next(iter(_EPG_CACHE)), None)
-    _EPG_CACHE[cache_key] = (now + ttl, ttl, payload)
+            expired = [k for k, v in _EPG_CACHE.items() if v[0] <= now]
+            for k in expired:
+                _EPG_CACHE.pop(k, None)
+                _EPG_LOCKS.pop(k, None)
+            if len(_EPG_CACHE) >= _EPG_CACHE_MAX:
+                evict = next(iter(_EPG_CACHE))
+                _EPG_CACHE.pop(evict, None)
+                _EPG_LOCKS.pop(evict, None)
+        _EPG_CACHE[cache_key] = (now + ttl, ttl, payload)
     return JSONResponse(
         payload,
         headers={"Cache-Control": f"public, max-age={ttl}"},
@@ -929,10 +991,17 @@ async def provide_vod(
                     return None
 
                 if picked:
-                    ep_results = await asyncio.gather(
-                        *(_resolve_episode(ep) for ep in picked)
-                    )
-                    episodes_str_list = [e for e in ep_results if e]
+                    try:
+                        ep_results = await asyncio.wait_for(
+                            asyncio.gather(
+                                *(_resolve_episode(ep) for ep in picked),
+                                return_exceptions=True,
+                            ),
+                            timeout=20.0,
+                        )
+                    except asyncio.TimeoutError:
+                        ep_results = []
+                    episodes_str_list = [e for e in ep_results if isinstance(e, str) and e]
                     if episodes_str_list:
                         vod_play_url = "#".join(episodes_str_list)
                     else:

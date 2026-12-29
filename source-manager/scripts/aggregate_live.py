@@ -874,6 +874,7 @@ def ffprobe_resolution(url: str, timeout: int) -> int | None:
         r = subprocess.run(
             [
                 "ffprobe", "-v", "error",
+                "-protocol_whitelist", "http,https,tcp,tls,crypto",
                 "-select_streams", "v:0",
                 "-show_entries", "stream=width,height",
                 "-of", "csv=p=0",
@@ -1255,17 +1256,15 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
             print(f"    [中转兜底] {norm}: 仅剩 {len(relay_only)} 条串台中转, 无真实源, 放弃本频道")
             return None
 
-    # 最终保留前按 URL 去重(同一直流地址不同 extinf 会重复, 只留最优的一条)
+    # 最终保留前按 URL 去重并优先保持 hostname 多样性（避免单中转故障导致全台黑屏）
     seen_url: set[str] = set()
-    deduped = []
+    url_deduped = []
     for r in results:
         if r["url"] in seen_url:
             continue
         seen_url.add(r["url"])
-        deduped.append(r)
-        if len(deduped) >= max_keep:
-            break
-    kept = deduped
+        url_deduped.append(r)
+    kept = pick_diverse_routes(url_deduped, max_keep=max_keep)
     best = kept[0]
     verified_count = sum(1 for r in results if r["status"] == "verified")
     relay_count = sum(1 for r in results if r["status"] == "relay")
@@ -1285,6 +1284,29 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
         "candidate": len(results) - verified_count - relay_count,
         "relay": relay_count,
     }
+
+
+def pick_diverse_routes(routes: list[dict], max_keep: int = 3) -> list[dict]:
+    """按 hostname 多样性优先挑选线路，不足时按原顺序补齐。"""
+    if max_keep <= 0 or not routes:
+        return []
+    picked: list[dict] = []
+    seen_hosts: set[str] = set()
+    overflow: list[dict] = []
+    for r in routes:
+        host = (urlsplit(str(r.get("url") or "")).hostname or "").lower()
+        if host and host not in seen_hosts:
+            seen_hosts.add(host)
+            picked.append(r)
+            if len(picked) >= max_keep:
+                return picked
+        else:
+            overflow.append(r)
+    for r in overflow:
+        if len(picked) >= max_keep:
+            break
+        picked.append(r)
+    return picked
 
 
 GROUP_ORDER = ("央视", "卫视", "少儿", "体育", "电影", "纪实", "凤凰", "新闻", "教育", "其他")
@@ -1526,6 +1548,11 @@ def main() -> None:
             _publish_m3u_to_cdn(out_path)
     else:
         print(f"WARN: 上线闸门未通过 ({gate_reason})，保留线上现有 {out_path}")
+        try:
+            from ponyo_source_manager.core.alerts import send_webhook_alert
+            send_webhook_alert("直播发布闸门拦截", f"{gate_reason} (built={len(built)})", level="warn")
+        except Exception:
+            pass
 
     report = {
         "generated_at": _now(),

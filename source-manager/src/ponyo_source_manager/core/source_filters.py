@@ -163,8 +163,17 @@ def is_adult_source(
         return False
     non_av = [t for t in matched if t.lower() != "av"]
     if not non_av and (_WEBDAV_HINT.search(text) or _WEBDAV_HINT.search(api or "")):
-        return False
+        # Still block explicit adult compounds even if "webdav"/"dav" appears in API/name
+        if not any(c in lowered for c in ("黄av", "av资源", "成人av", "日本av", "国产av", "无码av")):
+            return False
     return True
+
+
+_EXPLICIT_ADULT_RE = re.compile(r"(黄\s*av|av\s*资源|成人\s*av|日本\s*av|国产\s*av|无码\s*av)", re.I)
+
+
+def has_explicit_adult_marker(name: str = "", key: str = "") -> bool:
+    return bool(_EXPLICIT_ADULT_RE.search(f"{name or ''} {key or ''}"))
 
 
 DEAD_OR_BLOCKED_HOSTS = frozenset({
@@ -187,6 +196,23 @@ DEAD_OR_BLOCKED_HOSTS = frozenset({
     "haowywz.com",
     "pz.v88.qzz.io",
     "rise.eu.org",
+    # Live-audit adult & no-category XML dead sites
+    "pgxdy.com",
+    "xxibaozyw.com",
+    "mozhuazy.com",
+    "qilinzyz.com",
+    # Unified adult/blocked hosts previously duplicated in generate_temp_subscription.py
+    "xingba222.com",
+    "jipinvip.com",
+    "mujiziyuan07.com",
+    "mujiziyuan00.com",
+    "mujiziyuan.com",
+    "hgyx.vip",
+    "shayuapi.com",
+    "shayuzy.com",
+    "19q.cc",
+    "hsckzy.xyz",
+    "apiyutu.com",
 })
 
 
