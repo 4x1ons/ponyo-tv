@@ -1148,8 +1148,8 @@ def main() -> None:
 
     # 2. 点播源：三状态混合按分排序，过滤本机 jar，取前 limit
     #    取 limit*5 再配额过滤，保证类别配额后仍能补满 limit
-    vod_sites = [s for s in _load_sites(con, args.limit * 5) if _jar_usable(s)][
-        : args.limit * 2
+    vod_sites = [
+        s for s in _load_sites(con, max(args.limit * 12, 1200)) if _jar_usable(s)
     ]
     # 清洗 platform_video 源的 API（剥离 ?ac=list 并跳过死站/黑名单/本机回环地址）
     platform_sites = []
@@ -1205,6 +1205,7 @@ def main() -> None:
     vod_sites, _pre_adult_dropped = _gs._filter_adult_sites(vod_sites, _adult_tokens)
     if _pre_adult_dropped:
         print(f"[adult-filter] 预清洗剔除 {len(_pre_adult_dropped)} 个成人源: {_pre_adult_dropped}")
+    vod_sites = vod_sites[: args.limit * 2]
     _assign_names(vod_sites)
     # 两级分类净化：对所有采集站源检测顶级分类并注入 categories（覆盖旧配置）
     # 顶级分类 + 成人名过滤 + 无子分类顶级的内容检测；检测失败回退缓存，无缓存保持原配置
