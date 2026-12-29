@@ -615,24 +615,6 @@
       "category_provenance": "default_drpy"
     },
     {
-      "api": "https://www.lovedan.net/api.php/provide/vod/",
-      "key": "b4d4414ba19c27a00bf907d34b47bc3d",
-      "name": "艾旦",
-      "type": 1,
-      "categories": [
-        "纪录片",
-        "动漫",
-        "综艺",
-        "短剧",
-        "电影",
-        "电视剧",
-        "直播",
-        "其他"
-      ],
-      "category_provenance": "whitelist",
-      "searchable": 1
-    },
-    {
       "key": "建安官采",
       "name": "建安官采-刺桐",
       "type": 1,
@@ -713,9 +695,10 @@
       "jar": "",
       "timeout": 15,
       "categories": [
+        "电影",
         "动漫",
+        "综艺",
         "电视剧",
-        "短剧",
         "纪录片"
       ],
       "category_provenance": "detected"
@@ -775,10 +758,8 @@
       "timeout": 15,
       "categories": [
         "电影",
-        "电视剧",
         "综艺",
-        "动漫",
-        "短剧"
+        "动漫"
       ],
       "category_provenance": "detected"
     },
@@ -1628,68 +1609,12 @@
       "category_provenance": "default_drpy"
     },
     {
-      "key": "gao_drpy_js_蛋蛋赞",
-      "name": "【高天】影视 | 蛋蛋赞",
+      "key": "gao_drpy_js_剧迷su",
+      "name": "【高天】影视 | 剧迷su",
       "type": 3,
       "api": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/lib/drpy2.min.js",
-      "ext": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/js/蛋蛋赞.js",
+      "ext": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/js/剧迷su.js",
       "jar": "https://raw.githubusercontent.com/gaotianliuyun/gao/master/jar/pg.jar;md5;dffec63fb83a2b31b8606bd4bf6bead9"
-    },
-    {
-      "id": "78",
-      "key": "黄AV资源",
-      "name": "黄AV",
-      "api": "https://www.pgxdy.com/api/json.php",
-      "playUrl": "",
-      "search": 1,
-      "group": "影视",
-      "type": 1,
-      "ext": "",
-      "categories": "",
-      "isActive": true,
-      "searchable": 1
-    },
-    {
-      "id": "112",
-      "key": "X细胞资源网采集接口",
-      "name": "X细胞资源网采集接口",
-      "api": "https://www.xxibaozyw.com/api.php/provide/vod/at/xml/",
-      "playUrl": "",
-      "search": 1,
-      "group": "影视",
-      "type": 0,
-      "ext": "",
-      "categories": "",
-      "isActive": true,
-      "searchable": 1
-    },
-    {
-      "id": "114",
-      "key": "魔爪资源采集网采集接口",
-      "name": "魔爪资源采集网采集接口",
-      "api": "https://mozhuazy.com/api.php/provide/vod/at/xml/",
-      "playUrl": "",
-      "search": 1,
-      "group": "影视",
-      "type": 0,
-      "ext": "",
-      "categories": "",
-      "isActive": true,
-      "searchable": 1
-    },
-    {
-      "id": "124",
-      "key": "麒麟资源站全站采集接口",
-      "name": "麒麟资源站全站采集接口",
-      "api": "http://www.qilinzyz.com/api.php/provide/vod/at/xml/",
-      "playUrl": "",
-      "search": 1,
-      "group": "影视",
-      "type": 0,
-      "ext": "",
-      "categories": "",
-      "isActive": true,
-      "searchable": 1
     },
     {
       "key": "AiQwMkv",
@@ -1886,6 +1811,106 @@
       "api": "csp_DuanJuAiWeiGuanGuard",
       "searchable": 1,
       "changeable": 0,
+      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "quickSearch": 1,
+      "filterable": 1,
+      "categories": [
+        "电影",
+        "电视剧",
+        "综艺",
+        "动漫"
+      ],
+      "category_provenance": "default_drpy"
+    },
+    {
+      "key": "AnimeCiYuanCheng",
+      "name": "[王二小] 次元-动漫",
+      "type": 3,
+      "api": "csp_AnimeCiYuanChengGuard",
+      "searchable": 1,
+      "changeable": 0,
+      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "quickSearch": 1,
+      "filterable": 1,
+      "categories": [
+        "电影",
+        "电视剧",
+        "综艺",
+        "动漫"
+      ],
+      "category_provenance": "default_drpy"
+    },
+    {
+      "key": "BookHongGuo",
+      "name": "[王二小] ‍小红-听书",
+      "type": 3,
+      "api": "csp_BookHongGuoGuard",
+      "searchable": 1,
+      "changeable": 0,
+      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "quickSearch": 1,
+      "filterable": 1,
+      "categories": [
+        "电影",
+        "电视剧",
+        "综艺",
+        "动漫"
+      ],
+      "category_provenance": "default_drpy"
+    },
+    {
+      "key": "MusicAiTangDou",
+      "name": "[王二小] 跳舞-教学",
+      "type": 3,
+      "api": "csp_MusicAiTangDouGuard",
+      "searchable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 2
+      },
+      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "quickSearch": 1,
+      "filterable": 1,
+      "categories": [
+        "电影",
+        "电视剧",
+        "综艺",
+        "动漫"
+      ],
+      "category_provenance": "default_drpy"
+    },
+    {
+      "key": "SportAiFeiQiu",
+      "name": "[王二小] 飞球-体育",
+      "type": 3,
+      "api": "csp_SportAiFeiQiuGuard",
+      "searchable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "list"
+      },
+      "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
+      "quickSearch": 1,
+      "filterable": 1,
+      "categories": [
+        "电影",
+        "电视剧",
+        "综艺",
+        "动漫"
+      ],
+      "category_provenance": "default_drpy"
+    },
+    {
+      "key": "SportAiGuaZi",
+      "name": "[王二小] 瓜子-体育",
+      "type": 3,
+      "api": "csp_SportAiGuaZiGuard",
+      "searchable": 1,
+      "changeable": 0,
+      "style": {
+        "type": "list"
+      },
       "jar": "http://oss4liview.moji.com/thd_file/2026/09/24/06cf2230c30d9c26fa46ea79147b330d.jpg;md5;fc8f993c9297d38139363cd0e3db9853",
       "quickSearch": 1,
       "filterable": 1,
