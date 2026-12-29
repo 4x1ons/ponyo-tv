@@ -242,18 +242,11 @@ public class FastSearchActivity extends BaseActivity {
             @Override
             public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
                 FastClickCheckUtil.check(view);
-                // FIX-09: 移除 isSearchBusy 拦截。用户看到想看的影片应能立即点击，
-                // pauseSearchTasks() 会安全停止剩余搜索任务，无需阻止用户操作。
-                Movie.Video video = searchAdapter.getData().get(position);
-                if (video != null && VodPlayData.isValidSearchVideo(video)) {
-                    pauseSearchTasks();
-                    Bundle bundle = new Bundle();
-                    bundle.putString("id", video.id);
-                    bundle.putString("sourceKey", video.sourceKey);
-                    bundle.putString("title", video.name);
-                    bundle.putString("picture", video.pic);
-                    jumpActivity(DetailActivity.class, bundle);
+                List<Movie.Video> data = searchAdapter.getData();
+                if (position < 0 || position >= data.size()) {
+                    return;
                 }
+                launchDetailForVideo(data.get(position));
             }
         });
 
@@ -288,17 +281,11 @@ public class FastSearchActivity extends BaseActivity {
             @Override
             public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
                 FastClickCheckUtil.check(view);
-                // FIX-09: 同上，移除搜索中点击拦截
-                Movie.Video video = searchAdapterFilter.getData().get(position);
-                if (video != null && VodPlayData.isValidSearchVideo(video)) {
-                    pauseSearchTasks();
-                    Bundle bundle = new Bundle();
-                    bundle.putString("id", video.id);
-                    bundle.putString("sourceKey", video.sourceKey);
-                    bundle.putString("title", video.name);
-                    bundle.putString("picture", video.pic);
-                    jumpActivity(DetailActivity.class, bundle);
+                List<Movie.Video> data = searchAdapterFilter.getData();
+                if (position < 0 || position >= data.size()) {
+                    return;
                 }
+                launchDetailForVideo(data.get(position));
             }
         });
 
@@ -312,11 +299,37 @@ public class FastSearchActivity extends BaseActivity {
         searchWordAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override
             public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
-                String str = searchWordAdapter.getData().get(position);
-                search(str);
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                List<String> words = searchWordAdapter.getData();
+                if (position < 0 || position >= words.size()) {
+                    return;
+                }
+                search(words.get(position));
             }
         });
         searchWordAdapter.setNewData(new ArrayList<>());
+    }
+
+    private long lastDetailLaunchAtMs = 0L;
+
+    private void launchDetailForVideo(Movie.Video video) {
+        if (isFinishing() || isDestroyed() || video == null || !VodPlayData.isValidSearchVideo(video)) {
+            return;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastDetailLaunchAtMs < 500L) {
+            return;
+        }
+        lastDetailLaunchAtMs = now;
+        pauseSearchTasks();
+        Bundle bundle = new Bundle();
+        bundle.putString("id", video.id);
+        bundle.putString("sourceKey", video.sourceKey);
+        bundle.putString("title", video.name);
+        bundle.putString("picture", video.pic);
+        jumpActivity(DetailActivity.class, bundle);
     }
 
     private void setPosterFocusScale(View itemView, boolean focused) {
@@ -349,10 +362,7 @@ public class FastSearchActivity extends BaseActivity {
         searchFilterKey = key;
 
         List<Movie.Video> list = resultVods.get(key);
-        if (list == null) {
-            list = new ArrayList<>();
-        }
-        searchAdapterFilter.setNewData(list);
+        searchAdapterFilter.setNewData(list == null ? new ArrayList<>() : new ArrayList<>(list));
     }
 
     private void selectWord(String spName) {
@@ -490,9 +500,9 @@ public class FastSearchActivity extends BaseActivity {
             @Override
             public void run() {
                 if (searchAdapterFilter.getData().size() > 0) {
-                    searchAdapterFilter.addData(filtered);
+                    searchAdapterFilter.addData(new ArrayList<>(filtered));
                 } else {
-                    searchAdapterFilter.setNewData(filtered);
+                    searchAdapterFilter.setNewData(new ArrayList<>(filtered));
                 }
             }
         });
@@ -983,7 +993,6 @@ public class FastSearchActivity extends BaseActivity {
         startedSearchKeys.clear();
         releasedSearchKeys.clear();
         inFlightSearchCount.set(0);
-        shownSearchKeys.clear();
         for (String sourceKey : sourceKeys) {
             SourceBean bean = ApiConfig.get().getSource(sourceKey);
             waitingSearchTasks.add(new SearchTask(sourceKey, searchTitle, currentSearchToken, isBlockingSearchSource(bean)));

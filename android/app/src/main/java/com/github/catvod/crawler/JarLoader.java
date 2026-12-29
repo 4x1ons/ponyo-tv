@@ -359,27 +359,56 @@ public class JarLoader {
     }
 
     private File download(String url, File file) {
+        if (file == null) return null;
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        File tmp = new File(parent, file.getName() + ".part");
+        if (tmp.exists()) {
+            try { tmp.setWritable(true); } catch (Throwable ignored) {}
+            tmp.delete();
+        }
+        Response response = null;
         InputStream is = null;
         FileOutputStream os = null;
+        boolean complete = false;
         try {
-            Response response = OkGo.<File>get(url).execute();
-            if (response.body() == null) return file;
+            response = OkGo.<File>get(url).execute();
+            if (response == null || response.body() == null) return null;
             is = response.body().byteStream();
-            os = new FileOutputStream(create(file));
+            os = new FileOutputStream(tmp);
             byte[] buffer = new byte[16384];
             int length;
             while ((length = is.read(buffer)) != -1) {
-                if (Thread.interrupted()) return file;
+                if (Thread.interrupted()) return null;
                 os.write(buffer, 0, length);
             }
             os.flush();
+            complete = tmp.exists() && tmp.length() > 0;
         } catch (Throwable e) {
             e.printStackTrace();
+            return null;
         } finally {
             close(is);
             close(os);
+            close(response);
+            if (!complete && tmp.exists()) {
+                tmp.delete();
+            }
         }
-        return file;
+        if (!complete) return null;
+        try {
+            if (file.exists()) {
+                try { file.setWritable(true); } catch (Throwable ignored) {}
+                file.delete();
+            }
+            if (tmp.renameTo(file)) {
+                return file;
+            }
+        } catch (Throwable e) {
+            e.printStackTrace();
+        }
+        if (tmp.exists()) tmp.delete();
+        return null;
     }
 
     private File copyAsset(String url, File file) {

@@ -238,14 +238,14 @@
                 android:clipToPadding="false"
                 android:orientation="vertical">
 
-                <!-- Hot Search section (strictly clipped to 2 rows x 4 cols) -->
+                <!-- Hot Search section (2 rows x 4 cols, non-clipped focus rings) -->
                 <LinearLayout
                     android:id="@+id/llWord"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="@dimen/vs_14"
-                    android:clipChildren="true"
-                    android:clipToPadding="true"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:orientation="vertical">
 
                     <TextView
@@ -261,8 +261,9 @@
                         android:id="@+id/mGridViewWord"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:clipChildren="true"
-                        android:clipToPadding="true"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:padding="@dimen/vs_4"
                         app:tv_horizontalSpacingWithMargins="@dimen/vs_10"
                         app:tv_selectedItemIsCentered="false"
                         app:tv_verticalSpacingWithMargins="@dimen/vs_8" />
@@ -274,8 +275,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="@dimen/vs_12"
-                    android:clipChildren="true"
-                    android:clipToPadding="true"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:orientation="vertical">
 
                     <LinearLayout
@@ -315,7 +316,8 @@
                         android:layout_height="wrap_content"
                         android:clipChildren="false"
                         android:clipToPadding="false"
-                        android:columnCount="4" />
+                        android:columnCount="4"
+                        android:padding="@dimen/vs_4" />
                 </LinearLayout>
 
                 <Space
@@ -346,6 +348,10 @@
                         android:layout_height="@dimen/vs_234"
                         android:clipChildren="false"
                         android:clipToPadding="false"
+                        android:paddingLeft="@dimen/vs_6"
+                        android:paddingTop="@dimen/vs_4"
+                        android:paddingRight="@dimen/vs_6"
+                        android:paddingBottom="@dimen/vs_4"
                         app:tv_horizontalSpacingWithMargins="@dimen/vs_14"
                         app:tv_selectedItemIsCentered="false" />
                 </LinearLayout>

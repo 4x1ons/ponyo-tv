@@ -135,19 +135,11 @@ public class UserFragment extends BaseLazyFragment {
     }
 
     public boolean canScrollHotListUp() {
-        View scroll = getView() == null ? null : getView().findViewById(R.id.homeScroll);
-        return (scroll != null && scroll.canScrollVertically(-1))
-                || (tvHotList != null && tvHotList.canScrollVertically(-1));
+        return false;
     }
 
     public void scrollHotListToTop() {
-        View scroll = getView() == null ? null : getView().findViewById(R.id.homeScroll);
-        if (scroll != null) {
-            scroll.scrollTo(0, 0);
-        }
-        if (tvHotList != null) {
-            tvHotList.scrollToPosition(0);
-        }
+        // 单行横向精选不再垂直滚动，保留当前横向海报位置
     }
 
     public boolean focusEntryFromTop(boolean preferContinuePill) {
@@ -217,17 +209,8 @@ public class UserFragment extends BaseLazyFragment {
         if (hotList != null) {
             hotList.setNestedScrollingEnabled(false);
             if (hotList.getLayoutManager() == null) {
-                hotList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(mContext, 7));
+                hotList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(mContext, V7LinearLayoutManager.HORIZONTAL, false));
             }
-        }
-        androidx.core.widget.NestedScrollView homeScroll = view.findViewById(R.id.homeScroll);
-        if (homeScroll != null) {
-            homeScroll.setOnScrollChangeListener((androidx.core.widget.NestedScrollView.OnScrollChangeListener)
-                    (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
-                        if (getActivity() instanceof HomeActivity) {
-                            ((HomeActivity) getActivity()).setTopBarScrolled(scrollY > 12);
-                        }
-                    });
         }
         TvRecyclerView contList = view.findViewById(R.id.rvContinueList);
         if (contList != null && contList.getLayoutManager() == null) {
@@ -238,10 +221,10 @@ public class UserFragment extends BaseLazyFragment {
     @Override
     protected void onFragmentResume() {
         super.onFragmentResume();
-        if (tvHotList != null && !(tvHotList.getLayoutManager() instanceof V7GridLayoutManager)) {
+        if (tvHotList != null && !(tvHotList.getLayoutManager() instanceof com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager)) {
             tvHotList.setVisibility(View.VISIBLE);
             tvHotList.setHasFixedSize(true);
-            tvHotList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 7));
+            tvHotList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, V7LinearLayoutManager.HORIZONTAL, false));
         }
         refreshContinueWatchingShelf();
     }
@@ -540,6 +523,11 @@ public class UserFragment extends BaseLazyFragment {
                         return true;
                     }
                 }
+                if (direction == View.FOCUS_DOWN
+                        || direction == View.FOCUS_LEFT
+                        || direction == View.FOCUS_RIGHT) {
+                    return true;
+                }
                 return false;
             });
             tvHotList.setOnItemListener(new TvRecyclerView.OnItemListener() {
@@ -548,7 +536,7 @@ public class UserFragment extends BaseLazyFragment {
                     MotionHelper.applyFocusScale(itemView, false);
                     if (itemView != null) {
                         View bar = itemView.findViewById(R.id.posterFocusBar);
-                        if (bar != null) bar.setVisibility(View.INVISIBLE);
+                        if (bar != null) bar.setVisibility(View.GONE);
                         View frame = itemView.findViewById(R.id.mItemFrame);
                         if (frame != null) frame.setAlpha(1.0f);
                     }
@@ -560,17 +548,11 @@ public class UserFragment extends BaseLazyFragment {
                     MotionHelper.applyFocusScale(itemView, true);
                     if (itemView != null) {
                         View bar = itemView.findViewById(R.id.posterFocusBar);
-                        if (bar != null) bar.setVisibility(View.VISIBLE);
+                        if (bar != null) bar.setVisibility(View.GONE);
                         View frame = itemView.findViewById(R.id.mItemFrame);
                         if (frame != null) frame.setAlpha(1.0f);
                     }
                     updateFeaturedIndex(position);
-                    if (position < 6) {
-                        View scroll = getView() == null ? null : getView().findViewById(R.id.homeScroll);
-                        if (scroll instanceof androidx.core.widget.NestedScrollView && scroll.getScrollY() > 0) {
-                            ((androidx.core.widget.NestedScrollView) scroll).smoothScrollTo(0, 0);
-                        }
-                    }
                     Movie.Video vod = homeHotVodAdapter.getItem(position);
                     if (vod != null) scheduleHeroUpdate(vod, false);
                 }
@@ -681,8 +663,8 @@ public class UserFragment extends BaseLazyFragment {
         }
 
         if (ivHeroPoster != null) {
-            int w = Math.min(1440, AutoSizeUtils.mm2px(getContext(), 920));
-            int h = Math.min(860, AutoSizeUtils.mm2px(getContext(), 540));
+            int w = Math.min(1080, AutoSizeUtils.mm2px(getContext(), 640));
+            int h = Math.min(680, AutoSizeUtils.mm2px(getContext(), 400));
             String pic = vod.pic == null ? "" : vod.pic.trim();
             if (TextUtils.isEmpty(pic)) {
                 ivHeroPoster.setImageDrawable(null);

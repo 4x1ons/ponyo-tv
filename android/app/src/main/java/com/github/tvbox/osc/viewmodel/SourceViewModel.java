@@ -946,12 +946,12 @@ public class SourceViewModel extends ViewModel {
                     Future<String> future = executor.submit(new Callable<String>() {
                         @Override
                         public String call() {
-                            Spider sp = ApiConfig.get().getCSP(sourceBean);
-                            List<String> ids = new ArrayList<>();
-                            ids.add(id);
                             try {
+                                Spider sp = ApiConfig.get().getCSP(sourceBean);
+                                List<String> ids = new ArrayList<>();
+                                ids.add(id);
                                 return sp.detailContent(ids);
-                            } catch (Exception e) {
+                            } catch (Throwable e) {
                                 LOG.i("echo--getDetail--error: " + e.getMessage());
                                 return "";
                             }
@@ -965,7 +965,7 @@ public class SourceViewModel extends ViewModel {
                     } catch (TimeoutException e) {
                         LOG.i("echo--getDetail--timeout");
                         future.cancel(true);
-                    } catch (Exception e) {
+                    } catch (Throwable e) {
                         LOG.i("echo--getDetail--error: " + e.getMessage());
                     } finally {
                         if (!TextUtils.isEmpty(json)) {
@@ -973,7 +973,7 @@ public class SourceViewModel extends ViewModel {
                         } else {
                             detailResult.postValue(createFailedXml(sourceBean.getKey(), requestSeq));
                         }
-                        executor.shutdown();
+                        executor.shutdownNow();
                     }
                 }
             });
@@ -1281,11 +1281,11 @@ public class SourceViewModel extends ViewModel {
                     Future<String> future = executor.submit(new Callable<String>() {
                         @Override
                         public String call() throws Exception {
-                            Spider sp = ApiConfig.get().getCSP(sourceBean);
-                            if (TextUtils.isEmpty(requestUrl)) return "";
                             try {
+                                Spider sp = ApiConfig.get().getCSP(sourceBean);
+                                if (TextUtils.isEmpty(requestUrl)) return "";
                                 return sp.playerContent(playFlag, requestUrl, ApiConfig.get().getVipParseFlags());
-                            } catch (Exception e) {
+                            } catch (Throwable e) {
                                 LOG.i("echo--getPlay--error: " + e.getMessage());
                                 return "";
                             }
@@ -1317,8 +1317,8 @@ public class SourceViewModel extends ViewModel {
                         LOG.i("echo--getPlay--timeout");
                         future.cancel(true);
                         postPlayResult(requestSeq, null);
-                    } catch (Exception e) {
-                        // 捕获其他异常
+                    } catch (Throwable e) {
+                        // 捕获其他异常与 Error
                         LOG.i("echo--getPlay--error: " + e.getMessage());
                         postPlayResult(requestSeq, null);
                     } finally {

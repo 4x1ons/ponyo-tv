@@ -16,10 +16,10 @@
         android:contentDescription="@null"
         android:visibility="gone" />
 
-    <!-- A1 Feathered Hero Backdrop Canvas (upper-right 72% width x 540mm height, zero hard edges) -->
+    <!-- Compact Feathered Hero Backdrop Canvas (upper-right 640mm x 400mm, zero hard edges) -->
     <FrameLayout
-        android:layout_width="@dimen/vs_920"
-        android:layout_height="@dimen/vs_540"
+        android:layout_width="@dimen/vs_640"
+        android:layout_height="@dimen/vs_400"
         android:layout_gravity="top|end">
 
         <ImageView
@@ -37,49 +37,41 @@
             android:alpha="0.16" />
 
         <View
-            android:layout_width="@dimen/vs_400"
+            android:layout_width="@dimen/vs_240"
             android:layout_height="match_parent"
             android:layout_gravity="start"
             android:background="@drawable/bg_hero_feather_left" />
 
         <View
             android:layout_width="match_parent"
-            android:layout_height="@dimen/vs_160"
+            android:layout_height="@dimen/vs_130"
             android:layout_gravity="bottom"
             android:background="@drawable/bg_hero_feather_bottom" />
 
         <View
             android:layout_width="match_parent"
-            android:layout_height="@dimen/vs_90"
+            android:layout_height="@dimen/vs_64"
             android:layout_gravity="top"
             android:background="@drawable/bg_hero_feather_top" />
 
         <View
-            android:layout_width="@dimen/vs_72"
+            android:layout_width="@dimen/vs_56"
             android:layout_height="match_parent"
             android:layout_gravity="end"
             android:background="@drawable/bg_hero_feather_right" />
     </FrameLayout>
 
-    <androidx.core.widget.NestedScrollView
+    <LinearLayout
         android:id="@+id/homeScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:descendantFocusability="afterDescendants"
-        android:fillViewport="true"
         android:focusable="false"
         android:focusableInTouchMode="false"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:orientation="vertical"
-            android:paddingBottom="@dimen/vs_28">
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/vs_20">
 
             <!-- Upper 1B Hero Editorial Stage (348mm tall; spacious 3-tier vertical rhythm clearing 56mm top bar) -->
             <FrameLayout
@@ -185,13 +177,11 @@
                     android:layout_height="0dp" />
             </LinearLayout>
 
-            <!-- Lower Full 6-Column Featured Poster Shelf (fits completely on first 720mm screen!) -->
+            <!-- Lower Single Horizontal Featured Poster Shelf (fits completely on first 720mm screen!) -->
             <LinearLayout
                 android:id="@+id/featuredSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="@dimen/vs_36"
-                android:layout_marginRight="@dimen/vs_36"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:orientation="vertical">
@@ -200,8 +190,8 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginLeft="@dimen/vs_4"
-                    android:layout_marginRight="@dimen/vs_4"
+                    android:layout_marginLeft="@dimen/vs_40"
+                    android:layout_marginRight="@dimen/vs_40"
                     android:layout_marginBottom="@dimen/vs_18"
                     android:clipChildren="false"
                     android:clipToPadding="false"
@@ -307,12 +297,12 @@
                     android:layout_height="wrap_content"
                     android:clipChildren="false"
                     android:clipToPadding="false"
+                    android:paddingStart="@dimen/vs_36"
                     android:paddingTop="@dimen/vs_6"
-                    android:paddingBottom="@dimen/vs_20"
-                    app:tv_horizontalSpacingWithMargins="@dimen/vs_20"
-                    app:tv_selectedItemIsCentered="false"
-                    app:tv_verticalSpacingWithMargins="@dimen/vs_18" />
+                    android:paddingEnd="@dimen/vs_36"
+                    android:paddingBottom="@dimen/vs_16"
+                    app:tv_horizontalSpacingWithMargins="@dimen/vs_18"
+                    app:tv_selectedItemIsCentered="false" />
             </LinearLayout>
-        </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
+    </LinearLayout>
 </FrameLayout>

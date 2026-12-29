@@ -815,6 +815,15 @@ public class LivePlayActivity extends BaseActivity {
         if (!isCurrentEpgRequest(savedEpgKey)) return;
         if (paramString == null || paramString.trim().isEmpty()) {
             updateEpgPanelState(false);
+            if (tip_epg1 != null) {
+                tip_epg1.setText("暂无节目单");
+            }
+            if (tvEpgDotSep != null) {
+                tvEpgDotSep.setVisibility(View.GONE);
+            }
+            if (pbEpgProgress != null) {
+                pbEpgProgress.setVisibility(View.GONE);
+            }
             return;
         }
         LOG.i("echo-epgTagName:" + channelNameReal);

@@ -127,13 +127,11 @@
         </FrameLayout>
     </FrameLayout>
 
-    <!-- Unified 4dp Ponyo Coral bottom accent focus bar -->
+    <!-- Legacy bottom focus bar removed: focus is shown cleanly by the coral border ring -->
     <View
         android:id="@+id/posterFocusBar"
-        android:layout_width="@dimen/vs_52"
-        android:layout_height="4dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="@dimen/vs_8"
-        android:background="@drawable/state_rail_primary"
-        android:visibility="invisible" />
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="0dp"
+        android:visibility="gone" />
 </LinearLayout>

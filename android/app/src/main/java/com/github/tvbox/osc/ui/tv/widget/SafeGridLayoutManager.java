@@ -36,7 +36,16 @@ public class SafeGridLayoutManager extends V7GridLayoutManager {
     public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
         try {
             super.onLayoutChildren(recycler, state);
-        } catch (IndexOutOfBoundsException ignored) {
+        } catch (IndexOutOfBoundsException | IllegalArgumentException ignored) {
+        }
+    }
+
+    @Override
+    public int scrollHorizontallyBy(int dx, RecyclerView.Recycler recycler, RecyclerView.State state) {
+        try {
+            return super.scrollHorizontallyBy(dx, recycler, state);
+        } catch (IndexOutOfBoundsException | IllegalArgumentException ignored) {
+            return 0;
         }
     }
 
@@ -44,7 +53,7 @@ public class SafeGridLayoutManager extends V7GridLayoutManager {
     public int scrollVerticallyBy(int dy, RecyclerView.Recycler recycler, RecyclerView.State state) {
         try {
             return super.scrollVerticallyBy(dy, recycler, state);
-        } catch (IndexOutOfBoundsException ignored) {
+        } catch (IndexOutOfBoundsException | IllegalArgumentException ignored) {
             return 0;
         }
     }
@@ -55,7 +64,7 @@ public class SafeGridLayoutManager extends V7GridLayoutManager {
                                     @NonNull RecyclerView.State state) {
         try {
             return super.onFocusSearchFailed(focused, focusDirection, recycler, state);
-        } catch (IndexOutOfBoundsException ignored) {
+        } catch (IndexOutOfBoundsException | IllegalArgumentException ignored) {
             return focused;
         }
     }

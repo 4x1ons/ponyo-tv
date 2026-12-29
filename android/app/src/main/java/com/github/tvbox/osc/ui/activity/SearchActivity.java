@@ -296,18 +296,31 @@ public class SearchActivity extends BaseActivity {
             @Override
             public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
                 FastClickCheckUtil.check(view);
-                Movie.Video video = searchAdapter.getData().get(position);
-                if (video != null) {
-                    pauseSearchTasks();
-                    hasKeyBoard = false;
-                    isSearchBack = true;
-                    Bundle bundle = new Bundle();
-                    bundle.putString("id", video.id);
-                    bundle.putString("sourceKey", video.sourceKey);
-                    bundle.putString("title", video.name);
-                    bundle.putString("picture", video.pic);
-                    jumpActivity(DetailActivity.class, bundle);
+                if (isFinishing() || isDestroyed()) {
+                    return;
                 }
+                List<Movie.Video> data = searchAdapter.getData();
+                if (position < 0 || position >= data.size()) {
+                    return;
+                }
+                Movie.Video video = data.get(position);
+                if (video == null || !com.github.tvbox.osc.util.VodPlayData.isValidSearchVideo(video)) {
+                    return;
+                }
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - lastDetailLaunchAtMs < 500L) {
+                    return;
+                }
+                lastDetailLaunchAtMs = now;
+                pauseSearchTasks();
+                hasKeyBoard = false;
+                isSearchBack = true;
+                Bundle bundle = new Bundle();
+                bundle.putString("id", video.id);
+                bundle.putString("sourceKey", video.sourceKey);
+                bundle.putString("title", video.name);
+                bundle.putString("picture", video.pic);
+                jumpActivity(DetailActivity.class, bundle);
             }
         });
         wordsSwitch.setOnClickListener(new View.OnClickListener() {
@@ -1115,18 +1128,48 @@ public class SearchActivity extends BaseActivity {
                     data.add(video);
                 }
                 if (!data.isEmpty()) {
-                    if (searchAdapter.getData().size() > 0) {
-                        searchAdapter.addData(data);
-                    } else {
-                        showSuccess();
-                        mGridView.setVisibility(View.VISIBLE);
-                        searchAdapter.setNewData(data);
-                    }
+                    final List<Movie.Video> batch = new ArrayList<>(data);
+                    runWhenGridIdle(mGridView, absXml.searchToken, new Runnable() {
+                        @Override
+                        public void run() {
+                            if (searchAdapter.getData().size() > 0) {
+                                searchAdapter.addData(batch);
+                            } else {
+                                showSuccess();
+                                mGridView.setVisibility(View.VISIBLE);
+                                searchAdapter.setNewData(batch);
+                            }
+                        }
+                    });
                 }
             }
         }
         if (finished) {
             finishSearchIfDone();
+        }
+    }
+
+    private long lastDetailLaunchAtMs = 0L;
+
+    private void runWhenGridIdle(final TvRecyclerView rv, final String token, final Runnable action) {
+        if (action == null) return;
+        if (rv == null) {
+            if (!isFinishing() && !isDestroyed() && isCurrentSearchToken(token)) {
+                action.run();
+            }
+            return;
+        }
+        if (rv.isComputingLayout()) {
+            rv.post(new Runnable() {
+                @Override
+                public void run() {
+                    runWhenGridIdle(rv, token, action);
+                }
+            });
+            return;
+        }
+        if (!isFinishing() && !isDestroyed() && isCurrentSearchToken(token)) {
+            action.run();
         }
     }
 
@@ -1244,7 +1287,6 @@ public class SearchActivity extends BaseActivity {
         startedSearchKeys.clear();
         releasedSearchKeys.clear();
         inFlightSearchCount.set(0);
-        shownSearchKeys.clear();
         for (String sourceKey : sourceKeys) {
             SourceBean bean = ApiConfig.get().getSource(sourceKey);
             waitingSearchTasks.add(new SearchTask(sourceKey, searchTitle, currentSearchToken, isBlockingSearchSource(bean)));

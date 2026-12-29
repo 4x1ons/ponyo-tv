@@ -42,15 +42,34 @@ public class QuickSearchDialog extends BaseDialog {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void refresh(RefreshEvent event) {
+        if (!isShowing()) {
+            return;
+        }
         if (event.type == RefreshEvent.TYPE_QUICK_SEARCH) {
             if (event.obj != null) {
-                List<Movie.Video> data = (List<Movie.Video>) event.obj;
-                searchAdapter.addData(data);
+                final List<Movie.Video> data = new ArrayList<>((List<Movie.Video>) event.obj);
+                if (mGridView != null && mGridView.isComputingLayout()) {
+                    mGridView.post(() -> {
+                        if (isShowing() && searchAdapter != null) {
+                            searchAdapter.addData(data);
+                        }
+                    });
+                } else if (searchAdapter != null) {
+                    searchAdapter.addData(data);
+                }
             }
         } else if (event.type == RefreshEvent.TYPE_QUICK_SEARCH_WORD) {
             if (event.obj != null) {
-                List<String> data = (List<String>) event.obj;
-                searchWordAdapter.setNewData(data);
+                final List<String> data = new ArrayList<>((List<String>) event.obj);
+                if (mGridViewWord != null && mGridViewWord.isComputingLayout()) {
+                    mGridViewWord.post(() -> {
+                        if (isShowing() && searchWordAdapter != null) {
+                            searchWordAdapter.setNewData(data);
+                        }
+                    });
+                } else if (searchWordAdapter != null) {
+                    searchWordAdapter.setNewData(data);
+                }
             }
         }
     }
@@ -98,9 +117,13 @@ public class QuickSearchDialog extends BaseDialog {
         searchWordAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override
             public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
-                searchAdapter.getData().clear();
-                searchAdapter.notifyDataSetChanged();
-                EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD_CHANGE, searchWordAdapter.getData().get(position)));
+                List<String> words = searchWordAdapter.getData();
+                if (position < 0 || position >= words.size()) {
+                    return;
+                }
+                String word = words.get(position);
+                searchAdapter.setNewData(new ArrayList<>());
+                EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_WORD_CHANGE, word));
             }
         });
         searchWordAdapter.setNewData(new ArrayList<>());

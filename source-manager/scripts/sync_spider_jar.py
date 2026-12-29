@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import tempfile
 import zipfile
 from datetime import datetime, timezone
@@ -49,6 +50,62 @@ MALICIOUS_PATTERNS: tuple[tuple[str, re.Pattern[bytes]], ...] = (
     ("root-shell-exec", re.compile(rb"\bsu\s+-c\b")),
     ("runtime-sh-exec", re.compile(rb"Runtime\.exec\([\"']/system/bin/sh")),
 )
+
+
+_PROCESS_EXIT_METHODS = frozenset({
+    ("Landroid/os/Process;", "killProcess"),
+    ("Landroid/os/Process;", "sendSignal"),
+    ("Ljava/lang/System;", "exit"),
+    ("Ljava/lang/Runtime;", "exit"),
+    ("Ljava/lang/Runtime;", "halt"),
+})
+
+
+def _dex_has_process_exit_method(dex: bytes) -> bool:
+    if not dex or len(dex) < 0x70 or not dex.startswith(b"dex\n"):
+        return False
+    try:
+        str_cnt, str_off, type_cnt, type_off, _, _, _, _, meth_cnt, meth_off = (
+            struct.unpack_from("<IIIIIIIIII", dex, 0x38)
+        )
+
+        def _uleb(pos: int) -> int:
+            shift = 0
+            while pos < len(dex):
+                b = dex[pos]
+                pos += 1
+                if (b & 0x80) == 0:
+                    break
+                shift += 7
+                if shift > 35:
+                    break
+            return pos
+
+        def _str(idx: int) -> str:
+            if idx < 0 or idx >= str_cnt or str_off + idx * 4 + 4 > len(dex):
+                return ""
+            off = struct.unpack_from("<I", dex, str_off + idx * 4)[0]
+            p = _uleb(off)
+            end = dex.find(b"\x00", p)
+            if end < 0:
+                return ""
+            return dex[p:end].decode("utf-8", "ignore")
+
+        def _type(idx: int) -> str:
+            if idx < 0 or idx >= type_cnt or type_off + idx * 4 + 4 > len(dex):
+                return ""
+            return _str(struct.unpack_from("<I", dex, type_off + idx * 4)[0])
+
+        for i in range(meth_cnt):
+            off = meth_off + i * 8
+            if off + 8 > len(dex):
+                break
+            cls_idx, _, name_idx = struct.unpack_from("<HHI", dex, off)
+            if (_type(cls_idx), _str(name_idx)) in _PROCESS_EXIT_METHODS:
+                return True
+    except Exception:
+        return False
+    return False
 
 
 def _now_iso() -> str:
@@ -228,7 +285,9 @@ def audit_spider_jar(
                         }
                     )
             if lower.endswith(".dex") and b"Init" in blob and (
-                b"killProcess" in blob or "\u5305\u540d\u4e0d\u5339\u914d".encode("utf-8") in blob
+                b"killProcess" in blob
+                or "\u5305\u540d\u4e0d\u5339\u914d".encode("utf-8") in blob
+                or _dex_has_process_exit_method(blob)
             ):
                 findings.append(
                     {

@@ -109,6 +109,30 @@ class ProtectedInitJar {
         return false;
     }
 
+    static boolean isProcessExitMethod(String classDesc, String methodName) {
+        if (classDesc == null || methodName == null) return false;
+        if ("Landroid/os/Process;".equals(classDesc)) {
+            return "killProcess".equals(methodName) || "sendSignal".equals(methodName);
+        }
+        if ("Ljava/lang/System;".equals(classDesc)) {
+            return "exit".equals(methodName);
+        }
+        if ("Ljava/lang/Runtime;".equals(classDesc)) {
+            return "exit".equals(methodName) || "halt".equals(methodName);
+        }
+        return false;
+    }
+
+    static boolean hasProcessExitDex(byte[] dexBytes) {
+        if (dexBytes == null || dexBytes.length < 0x70) return false;
+        if (!startsWith(dexBytes, DEX_MAGIC)) return false;
+        try {
+            return new Dex(dexBytes, "").hasKillProcess();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static boolean isDexFile(File file) {
         InputStream is = null;
         try {
@@ -281,7 +305,10 @@ class ProtectedInitJar {
             int end = insnsOff + insnsSize * 2;
             for (int off = insnsOff; off + 3 < end && off + 3 < data.length; off += 2) {
                 int op = data[off] & 0xff;
-                if (op >= 0x6e && op <= 0x72 && isKillProcess(ushort(off + 2))) return true;
+                if (((op >= 0x6e && op <= 0x72) || (op >= 0x74 && op <= 0x78))
+                        && isKillProcess(ushort(off + 2))) {
+                    return true;
+                }
             }
             return false;
         }
@@ -295,7 +322,7 @@ class ProtectedInitJar {
 
         private boolean isKillProcess(int methodIdx) {
             if (methodIdx < 0 || methodIdx >= methodIdsSize) return false;
-            return "Landroid/os/Process;".equals(methodClass(methodIdx)) && "killProcess".equals(methodName(methodIdx));
+            return isProcessExitMethod(methodClass(methodIdx), methodName(methodIdx));
         }
 
         private String methodClass(int methodIdx) {

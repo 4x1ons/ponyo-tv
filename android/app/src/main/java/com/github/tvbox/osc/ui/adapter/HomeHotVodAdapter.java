@@ -43,8 +43,7 @@ public class HomeHotVodAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
         View focusBar = helper.getView(R.id.posterFocusBar);
         View frame = helper.getView(R.id.mItemFrame);
         if (focusBar != null) {
-            boolean focused = helper.itemView.hasFocus();
-            focusBar.setVisibility(focused ? View.VISIBLE : View.INVISIBLE);
+            focusBar.setVisibility(View.GONE);
             if (frame != null) {
                 frame.setAlpha(1.0f);
             }

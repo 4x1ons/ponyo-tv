@@ -135,7 +135,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
         return new ModelSettingFragment().setArguments();
     }
 
-    /** 按分组创建（0=通用 1=内容 2=播放 3=网络 4=外观 5=数据与关于） */
+    /** 按分组创建（0=订阅与启动 1=播放与画质 2=系统与网络 3=维护与关于） */
     public static ModelSettingFragment newInstance(int group) {
         ModelSettingFragment f = new ModelSettingFragment();
         Bundle b = new Bundle();
@@ -157,8 +157,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
         }
         int group = getArguments() != null ? getArguments().getInt("group", 0) : 0;
         final String[] groups = {
-                "group_general", "group_content", "group_player",
-                "group_network", "group_appearance", "group_data"
+                "group_general", "group_player", "group_network", "group_data"
         };
         if (group < 0 || group >= groups.length) group = 0;
         String target = groups[group];
@@ -1252,9 +1251,9 @@ public class ModelSettingFragment extends BaseLazyFragment {
         String current = Hawk.get(HawkConfig.API_URL, "");
         boolean showLine = HistoryHelper.isApiLineUrl(current);
         if (llApiLine != null) {
-            llApiLine.setVisibility(showLine ? View.VISIBLE : View.GONE);
+            llApiLine.setVisibility(View.GONE);
         }
-        updateApiRowWeight(showLine);
+        updateApiRowWeight(false);
         String lineName = "";
         if (showLine) {
             for (String apiLine : apiLines) {

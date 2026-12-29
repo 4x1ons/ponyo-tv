@@ -1022,10 +1022,19 @@ public class HomeActivity extends BaseActivity {
             } else {
                 doExit();
             }
-        } else if (baseLazyFragment instanceof UserFragment && ((UserFragment) baseLazyFragment).canScrollHotListUp()) {
-            // 如果 UserFragment 列表可以向上滚动，则滚动到顶部
-            ((UserFragment) baseLazyFragment).scrollHotListToTop();
-            this.mGridView.setSelection(0);
+        } else if (baseLazyFragment instanceof UserFragment) {
+            UserFragment uf = (UserFragment) baseLazyFragment;
+            if (uf.canScrollHotListUp()) {
+                // 如果 UserFragment 列表可以向上滚动，则滚动到顶部并回焦顶栏
+                uf.scrollHotListToTop();
+                this.mGridView.setSelection(0);
+                focusSelectedCategoryTab();
+            } else if (homeHeaderRow == null || !homeHeaderRow.hasFocus()) {
+                // 焦点不在顶栏时，按返回键先一键跳回顶栏（再按一次退出）
+                focusSelectedCategoryTab();
+            } else {
+                doExit();
+            }
         } else {
             doExit();
         }
@@ -1130,12 +1139,18 @@ public class HomeActivity extends BaseActivity {
         }
     };
 
-    private long menuKeyDownTime = 0;
-    private static final long LONG_PRESS_THRESHOLD = 2000; // 设置长按的阈值，单位是毫秒
-    private final Runnable ponyoSettingsHint = new Runnable() {
+    private boolean menuLongPressTriggered = false;
+    private static final long LONG_PRESS_THRESHOLD = 600L; // 长按菜单 600ms 快速进直播
+    private final Runnable menuLongPressLiveRunnable = new Runnable() {
         @Override
         public void run() {
-            playPonyoOnce(PonyoTopBarView.State.SETTINGS);
+            menuLongPressTriggered = true;
+            if (!isActivityUnavailable()
+                    && (mSiteSwitchDialog == null || !mSiteSwitchDialog.isShowing())
+                    && (mConfigErrorDialog == null || !mConfigErrorDialog.isShowing())) {
+                playPonyoOnce(PonyoTopBarView.State.CONFIRM);
+                jumpActivity(LivePlayActivity.class);
+            }
         }
     };
 
@@ -1198,25 +1213,37 @@ public class HomeActivity extends BaseActivity {
                 case KeyEvent.KEYCODE_MENU:
                     playPonyoOnce(PonyoTopBarView.State.MENU);
                     break;
+                case KeyEvent.KEYCODE_CHANNEL_UP:
+                case KeyEvent.KEYCODE_CHANNEL_DOWN:
+                case KeyEvent.KEYCODE_TV:
+                case KeyEvent.KEYCODE_GUIDE:
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                    if ((mSiteSwitchDialog == null || !mSiteSwitchDialog.isShowing())
+                            && (mConfigErrorDialog == null || !mConfigErrorDialog.isShowing())) {
+                        jumpActivity(LivePlayActivity.class);
+                        return true;
+                    }
+                    break;
                 default:
                     // 音量、静音和电源等系统键保持原有分发路径。
                     break;
             }
         }
         if (keyCode == KeyEvent.KEYCODE_MENU) {
-            if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                menuKeyDownTime = System.currentTimeMillis();
-                mHandler.removeCallbacks(ponyoSettingsHint);
-                mHandler.postDelayed(ponyoSettingsHint, LONG_PRESS_THRESHOLD);
+            if (action == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) {
+                    menuLongPressTriggered = false;
+                    mHandler.removeCallbacks(menuLongPressLiveRunnable);
+                    mHandler.postDelayed(menuLongPressLiveRunnable, LONG_PRESS_THRESHOLD);
+                }
+                return true;
             } else if (action == KeyEvent.ACTION_UP) {
-                mHandler.removeCallbacks(ponyoSettingsHint);
-                long pressDuration = System.currentTimeMillis() - menuKeyDownTime;
-                if (pressDuration >= LONG_PRESS_THRESHOLD) {
-                    playPonyoOnce(PonyoTopBarView.State.SETTINGS);
-                    jumpActivity(SettingActivity.class);;
-                }else {
+                mHandler.removeCallbacks(menuLongPressLiveRunnable);
+                if (!menuLongPressTriggered) {
                     showSiteSwitch();
                 }
+                menuLongPressTriggered = false;
+                return true;
             }
         }
         return super.dispatchKeyEvent(event);

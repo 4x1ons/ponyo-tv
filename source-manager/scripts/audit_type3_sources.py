@@ -13,6 +13,7 @@ import io
 import json
 import re
 import ssl
+import struct
 import urllib.parse
 import urllib.request
 import zipfile
@@ -67,8 +68,65 @@ def _fetch(url: str, timeout: int = 8) -> tuple[int, str, bytes]:
         return int(getattr(r, "status", 200)), r.headers.get("Content-Type", ""), r.read(2_000_000)
 
 
+_PROCESS_EXIT_METHODS = frozenset({
+    ("Landroid/os/Process;", "killProcess"),
+    ("Landroid/os/Process;", "sendSignal"),
+    ("Ljava/lang/System;", "exit"),
+    ("Ljava/lang/Runtime;", "exit"),
+    ("Ljava/lang/Runtime;", "halt"),
+})
+
+
+def _dex_has_process_exit_method(dex: bytes) -> bool:
+    """解析 DEX 的 string/type/method 表，检测是否引用了进程退出/自杀方法。"""
+    if not dex or len(dex) < 0x70 or not dex.startswith(b"dex\n"):
+        return False
+    try:
+        str_cnt, str_off, type_cnt, type_off, _, _, _, _, meth_cnt, meth_off = (
+            struct.unpack_from("<IIIIIIIIII", dex, 0x38)
+        )
+
+        def _uleb(pos: int) -> int:
+            shift = 0
+            while pos < len(dex):
+                b = dex[pos]
+                pos += 1
+                if (b & 0x80) == 0:
+                    break
+                shift += 7
+                if shift > 35:
+                    break
+            return pos
+
+        def _str(idx: int) -> str:
+            if idx < 0 or idx >= str_cnt or str_off + idx * 4 + 4 > len(dex):
+                return ""
+            off = struct.unpack_from("<I", dex, str_off + idx * 4)[0]
+            p = _uleb(off)
+            end = dex.find(b"\x00", p)
+            if end < 0:
+                return ""
+            return dex[p:end].decode("utf-8", "ignore")
+
+        def _type(idx: int) -> str:
+            if idx < 0 or idx >= type_cnt or type_off + idx * 4 + 4 > len(dex):
+                return ""
+            return _str(struct.unpack_from("<I", dex, type_off + idx * 4)[0])
+
+        for i in range(meth_cnt):
+            off = meth_off + i * 8
+            if off + 8 > len(dex):
+                break
+            cls_idx, _, name_idx = struct.unpack_from("<HHI", dex, off)
+            if (_type(cls_idx), _str(name_idx)) in _PROCESS_EXIT_METHODS:
+                return True
+    except Exception:
+        return False
+    return False
+
+
 def is_dangerous_jar_bytes(jar_bytes: bytes) -> tuple[bool, bool, bool]:
-    """检测 JAR 内 DEX 是否触发 Android ProtectedInitJar（Init + killProcess/包名检测）。
+    """检测 JAR 内 DEX 是否触发 Android ProtectedInitJar（Init + killProcess/System.exit/包名检测）。
 
     返回 (has_init, has_kill_process, has_pkg_guard)。
     """
@@ -80,16 +138,19 @@ def is_dangerous_jar_bytes(jar_bytes: bytes) -> tuple[bool, bool, bool]:
         if pk <= 0:
             return False, False, False
         buf = buf[pk:]
-    dex = b""
+    dex_entries: list[bytes] = []
     try:
         with zipfile.ZipFile(io.BytesIO(buf)) as zf:
             for name in zf.namelist():
                 if name.endswith(".dex"):
-                    dex += zf.read(name)
+                    dex_entries.append(zf.read(name))
     except Exception:
         return False, False, False
+    dex = b"".join(dex_entries)
     has_init = b"Lcom/github/catvod/spider/Init;" in dex
-    has_kill = b"killProcess" in dex and b"Landroid/os/Process;" in dex
+    has_kill = any(_dex_has_process_exit_method(blob) for blob in dex_entries) or (
+        b"killProcess" in dex and b"Landroid/os/Process;" in dex
+    )
     has_pkg = "包名不匹配".encode("utf-8") in dex
     return has_init, has_kill, has_pkg
 

@@ -124,14 +124,14 @@ public class SettingActivity extends BaseActivity {
         homeSourceKey = ApiConfig.get().getHomeSourceBean().getKey();
         homeRec = Hawk.get(HawkConfig.HOME_REC, HawkConfig.DEFAULT_HOME_REC);
         currentLiveApi = Hawk.get(HawkConfig.LIVE_API_URL, "");
-        String[] groups = {"通用", "内容", "播放", "网络", "外观", "数据与关于"};
+        String[] groups = {"订阅与启动", "播放与画质", "系统与网络", "维护与关于"};
         sortAdapter.setNewData(java.util.Arrays.asList(groups));
         sortAdapter.setSelectedPosition(defaultSelected);
         initViewPager();
     }
 
     private void initViewPager() {
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 4; i++) {
             fragments.add(ModelSettingFragment.newInstance(i));
         }
         pageAdapter = new SettingPageAdapter(getSupportFragmentManager(), fragments);
@@ -139,7 +139,7 @@ public class SettingActivity extends BaseActivity {
         mViewPager.setCurrentItem(0);
         // 恢复最后分组，且冷启动（last == 0）也明确落焦到左侧导航项
         int last = Hawk.get("setting_last_group", 0);
-        final int target = (last >= 0 && last < 6) ? last : 0;
+        final int target = (last >= 0 && last < 4) ? last : 0;
         mViewPager.setCurrentItem(target, false);
         sortFocused = target;
         defaultSelected = target;
