@@ -144,3 +144,55 @@ def test_children_extra_sources_and_markers():
     assert ca._class_mode("中国动漫") == "whitelist"
     assert ca.is_children_title("恐龙大冒险") is True
     assert ca.is_children_title("神奇校车第一季") is True
+
+
+def test_promote_demote_blocks_dead_hosts_and_consecutive_type3_policy(tmp_path: Path):
+    from ponyo_source_manager.core.initdb import init_db
+    from ponyo_source_manager.core.source_filters import is_blocked_or_dead_api
+    from ponyo_source_manager.scoring import promote_demote as pd
+
+    assert is_blocked_or_dead_api("https://www.hongniuzy2.com/api.php/provide/vod/") is True
+    assert is_blocked_or_dead_api("https://demo.sg2.agentos-app.run/api.php/provide/vod/") is True
+    assert is_blocked_or_dead_api("http://rise.eu.org/api.php/provide/vod/") is True
+    assert is_blocked_or_dead_api("https://bfzyapi.com/api.php/provide/vod/") is False
+
+    db = tmp_path / "pd.db"
+    init_db(str(db))
+    con = sqlite3.connect(str(db))
+    con.execute(
+        "INSERT INTO raw_source(id,import_batch,origin,site_key,name,type,api,ext,raw_json) "
+        "VALUES(1,'b','o','hn','红牛',1,'https://www.hongniuzy2.com/api.php/provide/vod/','','{}')"
+    )
+    con.execute("INSERT INTO norm_source(raw_id,fingerprint,required_urls) VALUES(1,'fp-hn','[]')")
+    con.execute("INSERT INTO list_state(fingerprint,state,reason,updated_at) VALUES('fp-hn','candidate','','2026-12-01')")
+    con.commit()
+    ev_p = pd.evaluate_promotion(con, "fp-hn")
+    assert ev_p["action"] == "hold"
+    con.execute("UPDATE list_state SET state='allow' WHERE fingerprint='fp-hn'")
+    con.commit()
+    ev_d = pd.evaluate_demotion(con, "fp-hn")
+    assert ev_d["action"] == "demote" and ev_d["target_state"] == "deny"
+    con.close()
+
+    # Consecutive block policy
+    aud = _load_script("audit_type3_sources")
+    issues = [
+        {"key": "hard_site", "reasons": ["jar_fetch:HTTP_404"]},
+        {"key": "flaky_site", "reasons": ["ext_err:<urlopen error _ssl.c:999>"]},
+    ]
+    b1, s1 = aud.apply_consecutive_block_policy(issues, {})
+    assert b1 == ["hard_site"]
+    assert s1["flaky_site"] == 1
+    b2, s2 = aud.apply_consecutive_block_policy(issues, s1)
+    assert b2 == ["flaky_site", "hard_site"]
+    assert s2["flaky_site"] == 2
+    b3, s3 = aud.apply_consecutive_block_policy([], s2)
+    assert b3 == [] and s3 == {}
+
+    gts = _load_script("generate_temp_subscription")
+    assert gts._is_dead_maccms_api("http://rise.eu.org/api.php/provide/vod/") is True
+    assert "gao_drpy_js_B站影视" in gts.BLOCKED_KEYS
+    assert "gao_drpy_js_落攻阁影视" in gts.BLOCKED_KEYS
+
+    jx_text = (SCRIPTS_DIR / "jx_parse_server.py").read_text(encoding="utf-8")
+    assert '@app.get("/health")' in jx_text

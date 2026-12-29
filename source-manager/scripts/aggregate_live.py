@@ -1066,7 +1066,7 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   prev_included: set | frozenset = frozenset(),
                   max_latency_ms: int = 5000,
                   host_tracker: HostFailTracker | None = None,
-                  channel_timeout: float = 35.0,
+                  channel_timeout: float = 20.0,
                   registry: LiveRegistry | None = None,
                   early_stop_latency_ms: int = 3000,
                   grace_hours: int = 36,
@@ -1140,6 +1140,8 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                                     res_label=r["res_label"],
                                     official_cdn=bool(r.get("official_cdn")),
                                 )
+                        if fast_verified >= max_keep:
+                            break
             except concurrent.futures.TimeoutError:
                 pass
         finally:

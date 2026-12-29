@@ -270,19 +270,72 @@ def audit_subscription(
     }
 
 
+TRANSIENT_REASON_PREFIXES = ("ext_err:", "target_down:ERR:", "jar_fetch:ERR:")
+
+
+def is_hard_failure_reason(reason: str) -> bool:
+    """区分确定性硬伤（立即拦截）与瞬态网络/TLS抖动（需连续2次失败才拦截）。"""
+    r = str(reason or "").strip()
+    return not any(r.startswith(p) for p in TRANSIENT_REASON_PREFIXES)
+
+
+def apply_consecutive_block_policy(
+    issues: list[dict[str, Any]],
+    prev_streaks: dict[str, int],
+    *,
+    transient_threshold: int = 2,
+) -> tuple[list[str], dict[str, int]]:
+    blocked: set[str] = set()
+    new_streaks: dict[str, int] = {}
+    for item in issues:
+        key = str(item.get("key") or "").strip()
+        if not key or key in RESCUED_KEYS:
+            continue
+        reasons = [str(x) for x in (item.get("reasons") or [])]
+        if any(is_hard_failure_reason(r) for r in reasons):
+            blocked.add(key)
+            new_streaks[key] = max(transient_threshold, int(prev_streaks.get(key, 0)) + 1)
+        else:
+            streak = int(prev_streaks.get(key, 0)) + 1
+            new_streaks[key] = streak
+            if streak >= transient_threshold:
+                blocked.add(key)
+    return sorted(blocked), new_streaks
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--subscription", default="/opt/ponyo-source-manager/subscription/ponyo.json")
     p.add_argument("--output", default="/opt/ponyo-source-manager/reports/type3-audit.json")
     p.add_argument("--block-out", default="/opt/ponyo-source-manager/data/type3-auto-block.json")
+    p.add_argument("--state-file", default="/opt/ponyo-source-manager/data/type3-audit-state.json")
     args = p.parse_args()
+
+    state_path = Path(args.state_file)
+    prev_streaks: dict[str, int] = {}
+    if state_path.is_file():
+        try:
+            prev_payload = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(prev_payload.get("streaks"), dict):
+                prev_streaks = {str(k): int(v) for k, v in prev_payload["streaks"].items()}
+        except Exception:
+            prev_streaks = {}
 
     data = json.loads(Path(args.subscription).read_text(encoding="utf-8"))
     report = audit_subscription(data)
+    blocked_keys, new_streaks = apply_consecutive_block_policy(report["issues"], prev_streaks)
+    report["blocked_keys"] = blocked_keys
+    report["transient_streaks"] = new_streaks
 
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(
+        json.dumps({"generated_at": report["generated_at"], "streaks": new_streaks}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
     block_path = Path(args.block_out)
     block_path.parent.mkdir(parents=True, exist_ok=True)
@@ -290,14 +343,14 @@ def main() -> None:
         json.dumps(
             {
                 "generated_at": report["generated_at"],
-                "blocked_keys": report["blocked_keys"],
+                "blocked_keys": blocked_keys,
             },
             ensure_ascii=False,
             indent=2,
         ) + "\n",
         encoding="utf-8",
     )
-    print(f"[type3-audit] total={report['total_type3']} issues={report['issue_count']} auto_blocked={report['blocked_keys']}")
+    print(f"[type3-audit] total={report['total_type3']} issues={report['issue_count']} auto_blocked={blocked_keys} streaks={new_streaks}")
 
 
 if __name__ == "__main__":

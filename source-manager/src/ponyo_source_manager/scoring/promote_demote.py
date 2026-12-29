@@ -18,7 +18,11 @@ from pathlib import Path
 
 from ponyo_source_manager.core.common import PONYO_HOME as HERE
 from ponyo_source_manager.core.db import connect as db_connect, utc_cutoff_iso
-from ponyo_source_manager.core.source_filters import canonical_api_key, is_adult_source
+from ponyo_source_manager.core.source_filters import (
+    canonical_api_key,
+    is_adult_source,
+    is_blocked_or_dead_api,
+)
 
 MAX_DAILY_CHANGES = 3
 MIN_OBSERVATION_DAYS = 7
@@ -186,6 +190,8 @@ def evaluate_promotion(con: sqlite3.Connection, fp: str) -> dict:
     src_name, src_api = _source_meta(con, fp)
     if is_adult_source(src_name, src_api):
         return {"action": "hold", "reason": "成人源禁止晋级"}
+    if is_blocked_or_dead_api(src_api):
+        return {"action": "hold", "reason": "失效/黑名单域名禁止晋级"}
 
     if src_api.startswith(("http://", "https://")):
         ckey = canonical_api_key(src_api)
@@ -244,6 +250,11 @@ def evaluate_demotion(con: sqlite3.Connection, fp: str) -> dict:
     if has_high_security_finding(con, fp):
         return {"action": "demote", "target_state": "deny", "security": True,
                 "reason": "新增高危安全发现"}
+
+    _src_name, _src_api = _source_meta(con, fp)
+    if is_blocked_or_dead_api(_src_api):
+        return {"action": "demote", "target_state": "deny",
+                "reason": "命中失效/黑名单域名"}
 
     # 连续时段失败
     consec = get_consecutive_timeslot_failures(con, fp)

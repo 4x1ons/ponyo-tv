@@ -309,6 +309,7 @@ async def _parse(vip_url: str, timeout: float = 12.0,
                 t.cancel()
 
 
+@app.get("/health")
 @app.get("/healthz")
 async def healthz():
     return {"status": "ok", "chrome": CHROME_BIN.is_file()}
