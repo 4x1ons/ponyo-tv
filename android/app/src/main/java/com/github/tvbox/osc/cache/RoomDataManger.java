@@ -42,8 +42,11 @@ public class RoomDataManger {
         }
     };
 
+    private static final Gson VOD_INFO_GSON =
+            new GsonBuilder().addSerializationExclusionStrategy(vodInfoStrategy).create();
+
     private static Gson getVodInfoGson() {
-        return new GsonBuilder().addSerializationExclusionStrategy(vodInfoStrategy).create();
+        return VOD_INFO_GSON;
     }
 
     public static void insertVodRecord(String sourceKey, VodInfo vodInfo) {

@@ -61,7 +61,7 @@ public class QuickSearchDialog extends BaseDialog {
         searchAdapter = new QuickSearchAdapter();
         mGridView.setHasFixedSize(true);
         // lite
-        mGridView.setLayoutManager(new V7LinearLayoutManager(getContext(), 1, false));
+        mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(getContext(), 1, false));
         // with preview
         // mGridView.setLayoutManager(new V7GridLayoutManager(getContext(), 3));
         mGridView.setAdapter(searchAdapter);
@@ -94,7 +94,7 @@ public class QuickSearchDialog extends BaseDialog {
         searchWordAdapter = new SearchWordAdapter();
         mGridViewWord = findViewById(R.id.mGridViewWord);
         mGridViewWord.setAdapter(searchWordAdapter);
-        mGridViewWord.setLayoutManager(new V7LinearLayoutManager(context, 0, false));
+        mGridViewWord.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(context, 0, false));
         searchWordAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override
             public void onItemClick(BaseQuickAdapter adapter, View view, int position) {

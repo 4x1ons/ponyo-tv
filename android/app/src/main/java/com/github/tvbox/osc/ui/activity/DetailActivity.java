@@ -246,7 +246,7 @@ public class DetailActivity extends BaseActivity {
         tvPreviewHint = findViewById(R.id.tvPreviewHint);
         mGridView = findViewById(R.id.mGridView);
         mGridView.setHasFixedSize(false);
-        this.mGridViewLayoutMgr = new V7LinearLayoutManager(this.mContext, 0, false);
+        this.mGridViewLayoutMgr = new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 0, false);
         mGridView.setLayoutManager(this.mGridViewLayoutMgr);
 
         smoothScroller = new LinearSmoothScroller(mContext) {
@@ -264,13 +264,13 @@ public class DetailActivity extends BaseActivity {
         mGridView.setAdapter(seriesAdapter);
         mGridViewFlag = findViewById(R.id.mGridViewFlag);
         mGridViewFlag.setHasFixedSize(true);
-        mGridViewFlag.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
+        mGridViewFlag.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 0, false));
         mGridViewFlag.setNextFocusUpId(showPreview ? R.id.previewPlayerBlock : R.id.tvPlay);
         seriesFlagAdapter = new SeriesFlagAdapter();
         mGridViewFlag.setAdapter(seriesFlagAdapter);
         mGridViewQuality = findViewById(R.id.mGridViewQuality);
         mGridViewQuality.setHasFixedSize(true);
-        mGridViewQuality.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
+        mGridViewQuality.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 0, false));
         qualityAdapter = new BaseQuickAdapter<String, BaseViewHolder>(R.layout.item_series_flag, qualityOptions) {
             @Override
             protected void convert(BaseViewHolder helper, String item) {
@@ -317,7 +317,7 @@ public class DetailActivity extends BaseActivity {
         mSeriesGroupView = findViewById(R.id.mSeriesGroupView);
         tvSeriesGroup = findViewById(R.id.mSeriesGroupTv);
         mSeriesGroupView.setHasFixedSize(true);
-        mSeriesGroupView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
+        mSeriesGroupView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 0, false));
         seriesGroupAdapter = new BaseQuickAdapter<String, BaseViewHolder>(R.layout.item_series_group, seriesGroupOptions) {
             @Override
             protected void convert(BaseViewHolder helper, String item) {

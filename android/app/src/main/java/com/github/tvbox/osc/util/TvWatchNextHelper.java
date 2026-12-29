@@ -78,11 +78,11 @@ public final class TvWatchNextHelper {
                     }
                     return;
                 }
-                Intent intent = new Intent(appCtx, DetailActivity.class);
-                intent.putExtra("sourceKey", sourceKey);
-                intent.putExtra("id", vodId);
-                intent.putExtra("title", title);
-                intent.putExtra("picture", posterUrl == null ? "" : posterUrl);
+                Intent intent = new Intent(appCtx, com.github.tvbox.osc.ui.activity.SplashActivity.class);
+                intent.putExtra("watch_next_sourceKey", sourceKey);
+                intent.putExtra("watch_next_id", vodId);
+                intent.putExtra("watch_next_title", title);
+                intent.putExtra("watch_next_picture", posterUrl == null ? "" : posterUrl);
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
                 WatchNextProgram.Builder builder = new WatchNextProgram.Builder()

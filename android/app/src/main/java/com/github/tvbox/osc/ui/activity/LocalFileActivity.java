@@ -50,7 +50,7 @@ public class LocalFileActivity extends BaseActivity {
         fileList = findViewById(R.id.fileList);
         adapter = new LocalFileAdapter();
         fileList.setAdapter(adapter);
-        fileList.setLayoutManager(new V7LinearLayoutManager(this, 1, false));
+        fileList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this, 1, false));
         fileList.setSpacingWithMargins(0, AutoSizeUtils.mm2px(this, 8));
         adapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override

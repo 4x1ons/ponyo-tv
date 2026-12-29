@@ -99,6 +99,8 @@ public class CollectActivity extends BaseActivity {
         emptyBody.setText("在详情页选择收藏，影片会出现在这里");
         emptyPrimary.setText("去首页看看");
         emptySecondary.setText("搜索影片");
+        emptyPrimary.setNextFocusUpId(R.id.tabLibraryHistory);
+        emptySecondary.setNextFocusUpId(R.id.tabLibraryCollect);
         emptyPrimary.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

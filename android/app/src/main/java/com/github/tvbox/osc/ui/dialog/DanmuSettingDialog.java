@@ -186,7 +186,7 @@ public class DanmuSettingDialog extends BaseDialog {
         });
         adapter.setData(data, select);
         TvRecyclerView tvRecyclerView = findViewById(rid);
-        tvRecyclerView.setLayoutManager(new V7LinearLayoutManager(getContext(), 0, false));
+        tvRecyclerView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(getContext(), 0, false));
         tvRecyclerView.setAdapter(adapter);
         tvRecyclerView.setSelectedPosition(select);
         tvRecyclerView.post(() -> {

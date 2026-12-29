@@ -125,7 +125,7 @@ public class GridFragment extends BaseLazyFragment {
         super.onViewCreated(view, savedInstanceState);
         TvRecyclerView gridView = view.findViewById(R.id.mGridView);
         if (gridView != null && gridView.getLayoutManager() == null) {
-            gridView.setLayoutManager(new V7LinearLayoutManager(mContext, 1, false));
+            gridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(mContext, 1, false));
         }
     }
 
@@ -392,12 +392,12 @@ public class GridFragment extends BaseLazyFragment {
     private void initView() {
         this.createView();
         if(isFolederMode()){
-            mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+            mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
         }else{
         // 90/10 影院网格：7 列精致 2:3 竖海报（156mm 宽 × 7 + 间距在 1280mm 画布内完整舒展）。
         int spanCount = 7;
             if (spanCount == 1) {
-                mGridView.setLayoutManager(new V7LinearLayoutManager(mContext, spanCount, false));
+                mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(mContext, spanCount, false));
             } else {
                 mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(mContext, spanCount));
             }

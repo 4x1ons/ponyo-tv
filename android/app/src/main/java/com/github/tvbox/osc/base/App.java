@@ -60,7 +60,6 @@ public class App extends MultiDexApplication {
         }
         // OKGo
         OkGoHelper.init(); //台标获取
-        EpgUtil.init();
         // 初始化Web服务器
         ControlManager.init(this);
         // 本地 drpyS 运行时：监听 127.0.0.1:5757，服务 type-4 drpyS 源
@@ -81,14 +80,22 @@ public class App extends MultiDexApplication {
                 .setSupportDP(false)
                 .setSupportSP(false)
                 .setSupportSubunits(Subunits.MM);
-        PlayerHelper.init();
         QuickJSLoader.init();
+        // 非首屏必需的重型初始化（105KB EPG 字典 / 12MB IJK native .so / 缓存清理）后台预热，消除冷启动主线程卡顿
         new Thread(() -> {
+            try {
+                EpgUtil.init();
+            } catch (Throwable ignored) {
+            }
+            try {
+                PlayerHelper.init();
+            } catch (Throwable ignored) {
+            }
             try {
                 FileUtils.cleanPlayerCache();
             } catch (Throwable ignored) {
             }
-        }, "ponyo-cache-clean").start();
+        }, "ponyo-bg-warmup").start();
     }
 
     private void initParams() {

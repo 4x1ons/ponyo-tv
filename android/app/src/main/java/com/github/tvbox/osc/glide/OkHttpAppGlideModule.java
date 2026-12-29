@@ -35,7 +35,8 @@ public class OkHttpAppGlideModule extends AppGlideModule {
 
     @Override
     public void registerComponents(@NonNull Context context, @NonNull Glide glide, @NonNull Registry registry) {
-        registry.replace(GlideUrl.class, InputStream.class, new OkHttpUrlLoader.Factory(com.github.catvod.net.OkHttp.client()));
+        okhttp3.Call.Factory dynamicFactory = request -> com.github.catvod.net.OkHttp.client().newCall(request);
+        registry.replace(GlideUrl.class, InputStream.class, new OkHttpUrlLoader.Factory(dynamicFactory));
     }
 
     @Override

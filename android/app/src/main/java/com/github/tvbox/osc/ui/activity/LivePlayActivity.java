@@ -394,6 +394,7 @@ public class LivePlayActivity extends BaseActivity {
         vLiveProgDivider = findViewById(R.id.v_live_prog_divider);
         tvBannerCurrentProgram = findViewById(R.id.tv_banner_current_program);
         tvEpgDotSep = findViewById(R.id.tv_epg_dot_sep);
+        pbEpgProgress = findViewById(R.id.pb_epg_progress);
         imgLiveIcon = findViewById(R.id.img_live_icon);
         liveIconNullBg = findViewById(R.id.live_icon_null_bg);
         liveIconNullText = findViewById(R.id.live_icon_null_text);
@@ -757,11 +758,13 @@ public class LivePlayActivity extends BaseActivity {
                     response.close();
                 }
                 if (call.isCanceled() || isFinishing() || isDestroyed()) return;
+                // 在 OkHttp 后台线程预解析 XML/JSON EPG，避免阻塞 TV 主线程
+                final ArrayList<Epginfo> preParsed = parseEpgBodySafely(body, finalEpgTagName, date);
                 mHandler.post(new Runnable() {
                     @Override
                     public void run() {
                         if (isFinishing() || isDestroyed()) return;
-                        onEpgRequestResponse(body, date, channelNameReal, finalEpgTagName, savedEpgKey, epgQueryNames, timeFormat, queryIndex);
+                        onEpgRequestResponse(body, preParsed, date, channelNameReal, finalEpgTagName, savedEpgKey, epgQueryNames, timeFormat, queryIndex);
                     }
                 });
             }
@@ -784,11 +787,30 @@ public class LivePlayActivity extends BaseActivity {
         if (tvEpgDotSep != null) {
             tvEpgDotSep.setVisibility(View.GONE);
         }
+        if (pbEpgProgress != null) {
+            pbEpgProgress.setVisibility(View.GONE);
+        }
 //        showEpg(date, new ArrayList<>());
 //        showBottomEpg();
     }
 
-    private void onEpgRequestResponse(String paramString, Date date, String channelNameReal, String finalEpgTagName,
+    private ArrayList<Epginfo> parseEpgBodySafely(String paramString, String finalEpgTagName, Date date) {
+        ArrayList<Epginfo> list = new ArrayList<>();
+        if (paramString == null || paramString.trim().isEmpty()) {
+            return list;
+        }
+        try {
+            if (isXmlEpgResponse(paramString)) {
+                list = parseXmlEpg(paramString, finalEpgTagName, date);
+            } else if (paramString.contains("epg_data") || paramString.trim().startsWith("{")) {
+                list = parseJsonEpg(paramString, date);
+            }
+        } catch (Throwable ignored) {
+        }
+        return list;
+    }
+
+    private void onEpgRequestResponse(String paramString, ArrayList<Epginfo> preParsed, Date date, String channelNameReal, String finalEpgTagName,
                                       String savedEpgKey, ArrayList<String> epgQueryNames, SimpleDateFormat timeFormat, int queryIndex) {
         if (!isCurrentEpgRequest(savedEpgKey)) return;
         if (paramString == null || paramString.trim().isEmpty()) {
@@ -796,17 +818,7 @@ public class LivePlayActivity extends BaseActivity {
             return;
         }
         LOG.i("echo-epgTagName:" + channelNameReal);
-        ArrayList<Epginfo> arrayList = new ArrayList<Epginfo>();
-        try {
-            if (isXmlEpgResponse(paramString)) {
-                arrayList = parseXmlEpg(paramString, finalEpgTagName, date);
-            } else if (paramString.contains("epg_data") || paramString.trim().startsWith("{")) {
-                arrayList = parseJsonEpg(paramString, date);
-            }
-
-        } catch (JSONException jSONException) {
-            jSONException.printStackTrace();
-        }
+        ArrayList<Epginfo> arrayList = preParsed != null ? preParsed : parseEpgBodySafely(paramString, finalEpgTagName, date);
         if (arrayList.isEmpty()) {
             if (requestNextEpgQueryName(date, channelNameReal, finalEpgTagName, savedEpgKey, epgQueryNames, timeFormat, queryIndex)) {
                 return;
@@ -1126,6 +1138,18 @@ public class LivePlayActivity extends BaseActivity {
         return epgInfo;
     }
 
+    public static int computeEpgProgressPercent(long startMs, long endMs, long nowMs) {
+        if (startMs <= 0L || endMs <= startMs || nowMs < startMs) {
+            return -1;
+        }
+        long pct = Math.round(((nowMs - startMs) * 100.0) / (endMs - startMs));
+        if (pct < 1L) return 1;
+        if (pct > 100L) return 100;
+        return (int) pct;
+    }
+
+    private ProgressBar pbEpgProgress;
+
     public static String extractBannerProgramTitle(String rawTitle) {
         if (rawTitle == null) return "";
         String clean = rawTitle.replace("--免费使用", "").trim();
@@ -1166,6 +1190,7 @@ public class LivePlayActivity extends BaseActivity {
                 tvBannerCurrentProgram.setVisibility(View.GONE);
             }
             if (tvEpgDotSep != null) tvEpgDotSep.setVisibility(View.GONE);
+            if (pbEpgProgress != null) pbEpgProgress.setVisibility(View.GONE);
             String savedEpgKey = channel_Name.getChannelName() + "_" + Objects.requireNonNull(liveEpgDateAdapter.getItem(liveEpgDateAdapter.getSelectedIndex())).getDatePresented();
 
             if (hsEpg.containsKey(savedEpgKey)) {
@@ -1198,6 +1223,16 @@ public class LivePlayActivity extends BaseActivity {
                                 tv_next_program_name.setText("精彩节目-暂无节目预告信息");
                             }
                             hasInfo=true;
+                            if (pbEpgProgress != null && (arrayList.get(size)).startdateTime != null && (arrayList.get(size)).enddateTime != null) {
+                                int pct = computeEpgProgressPercent(
+                                        (arrayList.get(size)).startdateTime.getTime(),
+                                        (arrayList.get(size)).enddateTime.getTime(),
+                                        date.getTime());
+                                if (pct >= 0) {
+                                    pbEpgProgress.setProgress(pct);
+                                    pbEpgProgress.setVisibility(View.VISIBLE);
+                                }
+                            }
                             break;
                         } else {
                             size--;
@@ -2640,7 +2675,7 @@ public class LivePlayActivity extends BaseActivity {
     //laodao 7天Epg数据绑定和展示
     private void initEpgListView() {
         mRightEpgList.setHasFixedSize(true);
-        mRightEpgList.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+        mRightEpgList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
         epgListAdapter = new LiveEpgAdapter();
         mRightEpgList.setAdapter(epgListAdapter);
 
@@ -2923,7 +2958,7 @@ public class LivePlayActivity extends BaseActivity {
     private void initEpgDateView() {
 //        return;
         mEpgDateGridView.setHasFixedSize(true);
-        mEpgDateGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+        mEpgDateGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
         liveEpgDateAdapter = new LiveEpgDateAdapter();
         Calendar calendar = Calendar.getInstance();
         calendar.setTime(new Date());
@@ -3076,12 +3111,12 @@ public class LivePlayActivity extends BaseActivity {
                         }
                         LOG.i("echo-live-playState-error:" + playState + " url:" + (currentLiveChannelItem != null ? currentLiveChannelItem.getUrl() : "null"));
                         hideSwitchChannelSnapshot();
-                        mHandler.postDelayed(mConnectTimeoutChangeSourceRun, 3500);
+                        mHandler.postDelayed(mConnectTimeoutChangeSourceRun, 800);
                         break;
                     case VideoView.STATE_PREPARING:
-                        // L03: 尊重用户设置 5/10/15/20/25/30s，但保留下限 15s 防止过短误杀慢源
+                        // 尊重用户设置 5/10/15/20/25/30s，下限 6s 防止过短误杀，避免架空 5/10s 档位
                         int userTimeoutSec = (Hawk.get(HawkConfig.LIVE_CONNECT_TIMEOUT, 1) + 1) * 5;
-                        long prepareTimeout = Math.max(15000L, userTimeoutSec * 1000L);
+                        long prepareTimeout = Math.max(6000L, userTimeoutSec * 1000L);
                         mHandler.postDelayed(mConnectTimeoutChangeSourceRun, prepareTimeout);
                         break;
                     case VideoView.STATE_BUFFERING:
@@ -3231,22 +3266,38 @@ public class LivePlayActivity extends BaseActivity {
 
     private int getAutoSwitchChannelLimit() {
         if (liveChannelGroupList == null || liveChannelGroupList.isEmpty()) return 1;
+        if (!isNetworkConnected()) return 1;
+        int total;
         if (!Hawk.get(HawkConfig.LIVE_CROSS_GROUP, HawkConfig.DEFAULT_LIVE_CROSS_GROUP)) {
             ArrayList<LiveChannelItem> channels = getLiveChannels(currentChannelGroupIndex);
-            return channels == null || channels.isEmpty() ? 1 : channels.size();
+            total = channels == null || channels.isEmpty() ? 1 : channels.size();
+        } else {
+            int count = 0;
+            for (LiveChannelGroup group : liveChannelGroupList) {
+                if (group == null || !group.getGroupPassword().isEmpty()) continue;
+                ArrayList<LiveChannelItem> channels = group.getLiveChannels();
+                if (channels != null) count += channels.size();
+            }
+            total = Math.max(1, count);
         }
-        int count = 0;
-        for (LiveChannelGroup group : liveChannelGroupList) {
-            if (group == null || !group.getGroupPassword().isEmpty()) continue;
-            ArrayList<LiveChannelItem> channels = group.getLiveChannels();
-            if (channels != null) count += channels.size();
+        return Math.max(1, Math.min(total, 8));
+    }
+
+    private boolean isNetworkConnected() {
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            android.net.NetworkInfo info = cm.getActiveNetworkInfo();
+            return info != null && info.isConnected();
+        } catch (Throwable ignored) {
+            return true;
         }
-        return Math.max(1, count);
     }
 
     private void initChannelGroupView() {
         mChannelGroupView.setHasFixedSize(true);
-        mChannelGroupView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+        mChannelGroupView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
 
         liveChannelGroupAdapter = new LiveChannelGroupAdapter();
         mChannelGroupView.setAdapter(liveChannelGroupAdapter);
@@ -3314,7 +3365,7 @@ public class LivePlayActivity extends BaseActivity {
 
     private void initLiveChannelView() {
         mLiveChannelView.setHasFixedSize(true);
-        mLiveChannelView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+        mLiveChannelView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
 
         liveChannelItemAdapter = new LiveChannelItemAdapter();
         mLiveChannelView.setAdapter(liveChannelItemAdapter);
@@ -3367,7 +3418,7 @@ public class LivePlayActivity extends BaseActivity {
 
     private void initSettingGroupView() {
         mSettingGroupView.setHasFixedSize(true);
-        mSettingGroupView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+        mSettingGroupView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
 
         liveSettingGroupAdapter = new LiveSettingGroupAdapter();
         mSettingGroupView.setAdapter(liveSettingGroupAdapter);
@@ -3449,7 +3500,7 @@ public class LivePlayActivity extends BaseActivity {
 
     private void initSettingItemView() {
         mSettingItemView.setHasFixedSize(true);
-        mSettingItemView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+        mSettingItemView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
 
         liveSettingItemAdapter = new LiveSettingItemAdapter();
         mSettingItemView.setAdapter(liveSettingItemAdapter);

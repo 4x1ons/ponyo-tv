@@ -96,7 +96,7 @@ public class BaseDialog extends Dialog {
         }
     }
 
-    private static Activity resolveActivity(Context context) {
+    protected static Activity resolveActivity(Context context) {
         Context current = context;
         while (current instanceof ContextWrapper) {
             if (current instanceof Activity) {

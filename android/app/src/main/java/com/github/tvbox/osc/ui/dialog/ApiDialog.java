@@ -139,7 +139,10 @@ public class ApiDialog extends BaseDialog {
                                 public void onDenied(List<String> permissions, boolean never) {
                                     if (never) {
                                         ToastUtil.error(getContext(), "获取存储权限失败,请在系统设置中开启");
-                                        XXPermissions.startPermissionActivity((Activity) getContext(), permissions);
+                                        Activity host = resolveActivity(getContext());
+                                        if (host != null) {
+                                            XXPermissions.startPermissionActivity(host, permissions);
+                                        }
                                     } else {
                                         ToastUtil.error(getContext(), "获取存储权限失败");
                                     }

@@ -271,7 +271,7 @@ public class SearchActivity extends BaseActivity {
         mGridView.setHasFixedSize(true);
         // lite
         if (Hawk.get(HawkConfig.SEARCH_VIEW, HawkConfig.DEFAULT_SEARCH_VIEW) == 0)
-            mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+            mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
             // with preview
         else
             mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(this.mContext, 3));
@@ -600,7 +600,7 @@ public class SearchActivity extends BaseActivity {
             setNormalWordTitle();
             wordsSwitch.setFocusable(true);
             wordsSwitch.setBackgroundResource(R.drawable.shape_search_row);
-            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+            mGridViewWord.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
             mGridViewWord.setAdapter(wordAdapter);
         }
     }
@@ -1131,35 +1131,41 @@ public class SearchActivity extends BaseActivity {
     }
 
     private void scheduleSearchAdvance(final String sourceKey, final String searchToken) {
-        if (searchTimeoutExecutor == null) return;
-        searchTimeoutExecutor.schedule(new Runnable() {
-            @Override
-            public void run() {
-                if (!isCurrentSearchToken(searchToken)) return;
-                if (isSearchPending(sourceKey, searchToken) && releaseSearchSlot(sourceKey, searchToken)) {
-                    startNextSearchTask(searchToken);
+        if (searchTimeoutExecutor == null || searchTimeoutExecutor.isShutdown()) return;
+        try {
+            searchTimeoutExecutor.schedule(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isCurrentSearchToken(searchToken)) return;
+                    if (isSearchPending(sourceKey, searchToken) && releaseSearchSlot(sourceKey, searchToken)) {
+                        startNextSearchTask(searchToken);
+                    }
                 }
-            }
-        }, SEARCH_NEXT_BATCH_SECONDS, TimeUnit.SECONDS);
+            }, SEARCH_NEXT_BATCH_SECONDS, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
     }
 
     private void scheduleSearchTimeout(final String sourceKey, final String searchToken) {
-        if (searchTimeoutExecutor == null) return;
-        searchTimeoutExecutor.schedule(new Runnable() {
-            @Override
-            public void run() {
-                if (!isCurrentSearchToken(searchToken)) return;
-                if (markSearchFinished(sourceKey, searchToken)) {
-                    releaseSearchSlotAndStartNext(sourceKey, searchToken);
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            finishSearchIfDone();
-                        }
-                    });
+        if (searchTimeoutExecutor == null || searchTimeoutExecutor.isShutdown()) return;
+        try {
+            searchTimeoutExecutor.schedule(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isCurrentSearchToken(searchToken)) return;
+                    if (markSearchFinished(sourceKey, searchToken)) {
+                        releaseSearchSlotAndStartNext(sourceKey, searchToken);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                finishSearchIfDone();
+                            }
+                        });
+                    }
                 }
-            }
-        }, SEARCH_SITE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            }, SEARCH_SITE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
     }
 
     private boolean submitSearchTask(SearchTask task) {

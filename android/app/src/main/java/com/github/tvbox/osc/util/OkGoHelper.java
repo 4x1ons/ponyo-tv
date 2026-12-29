@@ -280,14 +280,14 @@ public class OkGoHelper {
             }
             dohCache = null;
         }
-        dohCache = new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024);
-        builder.cache(dohCache);
-        OkHttpClient dohClient = builder.build();
         String dohUrl = getDohUrl(Hawk.get(HawkConfig.DOH_URL, 0));
         if (dohUrl == null || dohUrl.trim().isEmpty()) {
             dnsOverHttps = null;
             return;
         }
+        dohCache = new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024);
+        builder.cache(dohCache);
+        OkHttpClient dohClient = builder.build();
         DnsOverHttps.Builder dohBuilder = new DnsOverHttps.Builder()
                 .client(dohClient)
                 .url(HttpUrl.get(dohUrl))

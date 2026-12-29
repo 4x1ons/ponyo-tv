@@ -68,8 +68,8 @@ public class Utils {
             headers.put("Referer", " ");
             headers.put("User-Agent", " Mozilla/5.0");
         } else if (input.contains("bilibili")) {
-            headers.put("Referer", " https://www.bilibili.com/");
-            headers.put("User-Agent", " " + UaWinChrome);
+            headers.put("Referer", "https://www.bilibili.com/");
+            headers.put("User-Agent", UaWinChrome);
         }
         return headers;
     }

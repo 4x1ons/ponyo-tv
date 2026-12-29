@@ -231,7 +231,7 @@ public class UserFragment extends BaseLazyFragment {
         }
         TvRecyclerView contList = view.findViewById(R.id.rvContinueList);
         if (contList != null && contList.getLayoutManager() == null) {
-            contList.setLayoutManager(new V7LinearLayoutManager(mContext, V7LinearLayoutManager.HORIZONTAL, false));
+            contList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(mContext, V7LinearLayoutManager.HORIZONTAL, false));
         }
     }
 
@@ -477,7 +477,7 @@ public class UserFragment extends BaseLazyFragment {
             return true;
         });
         if (rvContinueList != null) {
-            rvContinueList.setLayoutManager(new V7LinearLayoutManager(mContext, V7LinearLayoutManager.HORIZONTAL, false));
+            rvContinueList.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(mContext, V7LinearLayoutManager.HORIZONTAL, false));
             rvContinueList.setOnItemListener(new TvRecyclerView.OnItemListener() {
                 @Override
                 public void onItemPreSelected(TvRecyclerView parent, View itemView, int position) {

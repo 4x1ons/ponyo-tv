@@ -149,6 +149,7 @@ source-manager/zyplayer-subscription.json
 # ── 例外：android 依赖库必须入库（否则无法构建）──
 !android/app/libs/
 !android/app/libs/*.jar
+!android/gradle/wrapper/gradle-wrapper.jar
 !android/app/libs/*.aar
 
 # ── drpys 开发工具配置（不入库）──

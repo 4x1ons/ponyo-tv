@@ -100,7 +100,7 @@ public class SplashActivity extends Activity {
         accent.animate().alpha(1f).setStartDelay(220).setDuration(300).start();
         tagline.animate().alpha(1f).setStartDelay(280).setDuration(320).start();
 
-        handler.postDelayed(openHome, 1000);
+        handler.postDelayed(openHome, 250);
     }
 
     @Override

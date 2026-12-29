@@ -299,7 +299,10 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
 
     private void applyWallpaperDrawable() {
         BitmapDrawable wp = globalWp;
-        if (wp != null) {
+        if (wp != null && wp.getConstantState() != null) {
+            android.graphics.drawable.Drawable cloned = wp.getConstantState().newDrawable(getResources());
+            getWindow().setBackgroundDrawable(cloned);
+        } else if (wp != null) {
             getWindow().setBackgroundDrawable(wp);
         } else {
             getWindow().setBackgroundDrawableResource(R.drawable.app_bg_layer);

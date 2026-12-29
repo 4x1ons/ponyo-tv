@@ -68,7 +68,7 @@ public class SearchSubtitleDialog extends BaseDialog {
         subtitleSearchBtn = findViewById(R.id.inputSubmit);
         searchAdapter = new SearchSubtitleAdapter();
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7LinearLayoutManager(getContext(), 1, false));
+        mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(getContext(), 1, false));
         mGridView.setAdapter(searchAdapter);
         searchAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override

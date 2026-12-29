@@ -132,14 +132,15 @@ public class HomeActivity extends BaseActivity {
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private long mExitTime = 0;
     private boolean eventBusRegistered = false;
+    private final SimpleDateFormat homeClockFormat = new SimpleDateFormat("HH:mm", Locale.CHINA);
     private final Runnable mRunnable = new Runnable() {
         @SuppressLint("SetTextI18n")
         @Override
         public void run() {
-            Date date = new Date();
-            SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.CHINA);
-            tvDate.setText(timeFormat.format(date));
-            mHandler.postDelayed(this, 1000);
+            if (tvDate != null) {
+                tvDate.setText(homeClockFormat.format(new Date()));
+            }
+            mHandler.postDelayed(this, 15000);
         }
     };
     private final Runnable refreshTopInfoTextSizeRunnable = new Runnable() {
@@ -168,8 +169,43 @@ public class HomeActivity extends BaseActivity {
         if (intent != null && intent.getExtras() != null) {
             Bundle bundle = intent.getExtras();
             useCacheConfig = bundle.getBoolean("useCache", false);
+            captureWatchNextIntent(intent);
         }
         initData();
+    }
+
+    private Bundle pendingWatchNextExtras = null;
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (captureWatchNextIntent(intent) && dataInitOk && jarInitOk) {
+            dispatchPendingWatchNextIfAny();
+        }
+    }
+
+    private boolean captureWatchNextIntent(Intent intent) {
+        if (intent == null) return false;
+        String src = intent.getStringExtra("watch_next_sourceKey");
+        String id = intent.getStringExtra("watch_next_id");
+        if (TextUtils.isEmpty(src) || TextUtils.isEmpty(id)) return false;
+        Bundle b = new Bundle();
+        b.putString("sourceKey", src);
+        b.putString("id", id);
+        b.putString("title", intent.getStringExtra("watch_next_title"));
+        b.putString("picture", intent.getStringExtra("watch_next_picture"));
+        pendingWatchNextExtras = b;
+        return true;
+    }
+
+    private void dispatchPendingWatchNextIfAny() {
+        Bundle b = pendingWatchNextExtras;
+        if (b == null) return;
+        pendingWatchNextExtras = null;
+        Intent detail = new Intent(this, DetailActivity.class);
+        detail.putExtras(b);
+        startActivity(detail);
     }
 
     private void initView() {
@@ -190,7 +226,7 @@ public class HomeActivity extends BaseActivity {
         }
         bindTopQuickActions();
         this.sortAdapter = new SortAdapter();
-        this.mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
+        this.mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 0, false));
         this.mGridView.setSpacingWithMargins(0, AutoSizeUtils.dp2px(this.mContext, 2.0f));
         this.mGridView.setAdapter(this.sortAdapter);
         sortAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
@@ -504,6 +540,7 @@ public class HomeActivity extends BaseActivity {
     private void initData() {
         if (dataInitOk && jarInitOk) {
             loadHomeSort(false);
+            dispatchPendingWatchNextIfAny();
             if (hasPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
                 LOG.e("有");
             } else {

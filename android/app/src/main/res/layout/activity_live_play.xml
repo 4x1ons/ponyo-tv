@@ -714,12 +714,16 @@
 					android:textSize="@dimen/ts_13" />
 			</LinearLayout>
 
-			<!-- Row 4: Short coral progress hairline -->
-			<View
-				android:id="@+id/view_line"
+			<!-- Row 4: Real EPG program progress bar -->
+			<ProgressBar
+				android:id="@+id/pb_epg_progress"
+				style="?android:attr/progressBarStyleHorizontal"
 				android:layout_width="@dimen/vs_240"
 				android:layout_height="3dp"
-				android:background="@drawable/state_rail_primary" />
+				android:max="100"
+				android:progress="0"
+				android:progressDrawable="@drawable/bg_live_epg_progress"
+				android:visibility="gone" />
 		</LinearLayout>
 
 		<!-- Bottom-right concise tips + Ponyo mascot (refined size) -->

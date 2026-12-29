@@ -79,7 +79,7 @@ public class SettingActivity extends BaseActivity {
         }
         sortAdapter = new SettingMenuAdapter();
         mGridView.setAdapter(sortAdapter);
-        mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+        mGridView.setLayoutManager(new com.github.tvbox.osc.ui.tv.widget.SafeLinearLayoutManager(this.mContext, 1, false));
         sortAdapter.setOnItemChildClickListener(new BaseQuickAdapter.OnItemChildClickListener() {
             @Override
             public void onItemChildClick(BaseQuickAdapter adapter, View view, int position) {

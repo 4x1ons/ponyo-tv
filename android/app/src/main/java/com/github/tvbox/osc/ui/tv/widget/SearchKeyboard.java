@@ -61,7 +61,7 @@ public class SearchKeyboard extends FrameLayout {
     private void initView() {
         View view = LayoutInflater.from(getContext()).inflate(R.layout.layout_keyborad, this);
         mRecyclerView = view.findViewById(R.id.mRecyclerView);
-        GridLayoutManager manager = new GridLayoutManager(getContext(), COLS);
+        com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager manager = new com.github.tvbox.osc.ui.tv.widget.SafeGridLayoutManager(getContext(), COLS);
         mRecyclerView.setLayoutManager(manager);
         mRecyclerView.setItemAnimator(null);
         mRecyclerView.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {

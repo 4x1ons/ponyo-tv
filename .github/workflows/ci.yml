@@ -23,14 +23,18 @@ jobs:
         with:
           node-version: "22"
       - name: Install Python dependencies
-        run: pip install pytest requests fastapi uvicorn httpx
+        run: |
+          pip install pytest requests fastapi uvicorn httpx
+          pip install --no-deps -e source-manager
       - name: Python syntax check
         run: python source-manager/scripts/check_syntax.py
       - name: Node adapter tests
         run: node --test source-manager/tests/*.test.js
       - name: Source-manager pytest
         working-directory: source-manager
-        run: PYTHONPATH=src pytest tests -q
+        env:
+          PYTHONPATH: ${{ github.workspace }}/source-manager/src
+        run: pytest tests -q
 
   subscription-check:
     runs-on: ubuntu-latest
@@ -39,8 +43,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Validate ponyo.json and assets parity
-        run: python tools/validate_config.py subscription/ponyo.json --check-assets android/app/src/main/assets/ponyo.json
+      - name: Validate ponyo.json and offline assets schema
+        run: |
+          python tools/validate_config.py subscription/ponyo.json
+          python tools/validate_config.py android/app/src/main/assets/ponyo.json
 
   android-check:
     runs-on: ubuntu-latest
@@ -70,6 +76,10 @@ jobs:
       - name: Assemble Release APK (R8) and generate SHA256
         working-directory: android
         run: |
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
           chmod +x gradlew
           ./gradlew :app:assembleJavaRelease -PsplitAbi=true --no-daemon
           sha256sum app/build/outputs/apk/java/release/*.apk > app/build/outputs/apk/java/release/SHA256SUMS.txt

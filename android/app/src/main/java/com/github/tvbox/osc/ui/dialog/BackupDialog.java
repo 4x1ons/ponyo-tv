@@ -87,7 +87,10 @@ public class BackupDialog extends BaseDialog {
                                 public void onDenied(List<String> permissions, boolean never) {
                                     if (never) {
                                         ToastUtil.error(getContext(), "获取存储权限失败,请在系统设置中开启");
-                                        XXPermissions.startPermissionActivity((Activity) getContext(), permissions);
+                                        Activity host = resolveActivity(getContext());
+                                        if (host != null) {
+                                            XXPermissions.startPermissionActivity(host, permissions);
+                                        }
                                     } else {
                                         ToastUtil.error(getContext(), "获取存储权限失败");
                                     }
@@ -98,12 +101,31 @@ public class BackupDialog extends BaseDialog {
         });
     }
 
+    private File getBackupRootDir() {
+        File legacy = new File(Environment.getExternalStorageDirectory(), "tvbox_backup");
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            if (legacy.exists() && legacy.canWrite()) {
+                return legacy;
+            }
+            File scoped = App.getInstance().getExternalFilesDir("tvbox_backup");
+            if (scoped != null) {
+                return scoped;
+            }
+        }
+        return legacy;
+    }
+
     List<String> allBackup() {
         ArrayList<String> result = new ArrayList<>();
         try {
-            String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-            File file = new File(root + "/tvbox_backup/");
+            File file = getBackupRootDir();
+            if (!file.exists()) {
+                return result;
+            }
             File[] list = file.listFiles();
+            if (list == null || list.length == 0) {
+                return result;
+            }
             Arrays.sort(list, new Comparator<File>() {
                 @Override
                 public int compare(File o1, File o2) {
@@ -111,15 +133,13 @@ public class BackupDialog extends BaseDialog {
                     return o1.isFile() && o2.isDirectory() ? 1 : o2.getName().compareTo(o1.getName());
                 }
             });
-            if (file.exists()) {
-                for (File f : list) {
-                    if (result.size() > 10) {
-                        FileUtils.recursiveDelete(f);
-                        continue;
-                    }
-                    if (f.isDirectory()) {
-                        result.add(f.getName());
-                    }
+            for (File f : list) {
+                if (result.size() > 10) {
+                    FileUtils.recursiveDelete(f);
+                    continue;
+                }
+                if (f.isDirectory()) {
+                    result.add(f.getName());
                 }
             }
         } catch (Throwable e) {
@@ -130,8 +150,7 @@ public class BackupDialog extends BaseDialog {
 
     void restore(String dir) {
         try {
-            String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-            File backup = new File(root + "/tvbox_backup/" + dir);
+            File backup = new File(getBackupRootDir(), dir);
             if (backup.exists()) {
                 File db = new File(backup, "sqlite");
                 if (AppDataManager.restore(db)) {
@@ -189,8 +208,7 @@ public class BackupDialog extends BaseDialog {
     }
     void backup() {
         try {
-            String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-            File file = new File(root + "/tvbox_backup/");
+            File file = getBackupRootDir();
             if (!file.exists())
                 file.mkdirs();
             Date now = new Date();
@@ -226,8 +244,7 @@ public class BackupDialog extends BaseDialog {
 
     void delete(String dir) {
         try {
-            String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-            File backup = new File(root + "/tvbox_backup/" + dir);
+            File backup = new File(getBackupRootDir(), dir);
             FileUtils.recursiveDelete(backup);
             ToastUtil.info(getContext(), "删除成功!");
         } catch (Throwable e) {

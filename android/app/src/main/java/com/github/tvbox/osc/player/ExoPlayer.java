@@ -236,7 +236,7 @@ public class ExoPlayer extends ExoMediaPlayer {
             builder.setSelectionOverride(rendererIndex, groups, override);
             trackSelector.setParameters(builder.build());
 
-            if (!playKey.isEmpty()) {
+            if (!playKey.isEmpty() && mappedInfo.getRendererType(rendererIndex) == C.TRACK_TYPE_AUDIO) {
                 memory.save(playKey, groupIndex, trackIndex);
             }
         } catch (Exception e) {
@@ -332,6 +332,17 @@ public class ExoPlayer extends ExoMediaPlayer {
         String value = text.toLowerCase();
         String mapped = LANG_MAP.get(value);
         if (mapped != null) return mapped;
+        return normalizeTrackLanguage(value);
+    }
+
+    private static final java.util.regex.Pattern THAI_LANG_RE =
+            java.util.regex.Pattern.compile("\\b(th|tha|thai)\\b");
+
+    public static String normalizeTrackLanguage(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return "";
+        }
+        String value = raw.toLowerCase(java.util.Locale.ROOT);
         if (value.contains("yue") || value.contains("cantonese") || value.contains("\u7ca4") || value.contains("\u5e7f\u4e1c")) {
             return "\u7ca4\u8bed";
         }
@@ -340,19 +351,28 @@ public class ExoPlayer extends ExoMediaPlayer {
                 || value.contains("\u56fd\u8bed") || value.contains("\u666e\u901a\u8bdd")) {
             return "\u56fd\u8bed";
         }
-        if (value.contains("en") || value.contains("eng") || value.contains("english") || value.contains("\u82f1")) {
+        if (value.contains("eng") || value.contains("english") || value.contains("\u82f1")
+                || java.util.regex.Pattern.compile("\\ben\\b").matcher(value).find()) {
             return "\u82f1\u8bed";
         }
-        if (value.contains("ja") || value.contains("jpn") || value.contains("japanese") || value.contains("\u65e5")) {
+        if (value.contains("jpn") || value.contains("japanese") || value.contains("\u65e5")
+                || java.util.regex.Pattern.compile("\\bja\\b").matcher(value).find()) {
             return "\u65e5\u8bed";
         }
-        if (value.contains("ko") || value.contains("kor") || value.contains("korean") || value.contains("\u97e9")) {
+        if (value.contains("kor") || value.contains("korean") || value.contains("\u97e9")
+                || java.util.regex.Pattern.compile("\\bko\\b").matcher(value).find()) {
             return "\u97e9\u8bed";
         }
-        if (value.contains("tha") || value.contains("thai") || value.contains("th")) {
+        if (THAI_LANG_RE.matcher(value).find() || value.contains("\u6cf0")) {
             return "\u6cf0\u8bed";
         }
         return "";
+    }
+
+    private String getFriendlyLanguage(Format fmt) {
+        String value = ((fmt.language == null ? "" : fmt.language) + " "
+                + (fmt.label == null ? "" : fmt.label));
+        return normalizeTrackLanguage(value);
     }
 
     private String getName(Format fmt) {

@@ -98,12 +98,27 @@ public class PushActivity extends BaseActivity {
                 ToastUtil.info(PushActivity.this, enabled ? "已开启远控配对码保护" : "已关闭远控配对码保护");
             }
         });
+        View pushLocalBtn = findViewById(R.id.pushLocal);
+        if (pushLocalBtn != null) {
+            pushLocalBtn.requestFocus();
+        }
     }
 
     private void refreshQRCode() {
         currentAddress = ControlManager.get().getAddress(false);
         tvAddress.setText(String.format("手机/电脑扫描上方二维码或者直接浏览器访问地址\n%s", currentAddress));
-        ivQRCode.setImageBitmap(QRCodeGen.generateBitmap(currentAddress + "push.html", AutoSizeUtils.mm2px(this, 300), AutoSizeUtils.mm2px(this, 300), 4));
+        final String targetUrl = currentAddress + "push.html";
+        final int qrSize = AutoSizeUtils.mm2px(this, 300);
+        new Thread(() -> {
+            final android.graphics.Bitmap bmp = QRCodeGen.generateBitmap(targetUrl, qrSize, qrSize, 4);
+            if (!isFinishing() && !isDestroyed()) {
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && ivQRCode != null && bmp != null) {
+                        ivQRCode.setImageBitmap(bmp);
+                    }
+                });
+            }
+        }, "ponyo-qr-gen").start();
     }
 
     private void updatePairingUi() {

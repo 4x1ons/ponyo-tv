@@ -91,6 +91,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
                 .setLoadControl(mLoadControl)
                 .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(mAppContext))
                 .setAnalyticsCollector(new DefaultAnalyticsCollector(Clock.DEFAULT))
+                .setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK)
                 .build();
         setOptions();
 
