@@ -107,9 +107,11 @@ def test_collect_routes_filters_to_target_set(monkeypatch):
     assert list(pool.keys()) == ["CCTV1"]
 
 
-def test_render_m3u_uses_reliable_logo_cdn_and_encodes_cctv5p():
+def test_render_m3u_uses_reliable_logo_cdn_and_encodes_cctv5p(monkeypatch, tmp_path):
     agg = _load_agg()
-    m3u = agg.render_m3u(
+    # 无本地镜像时回退 jsDelivr CDN
+    monkeypatch.setattr(agg, "TV_LOGO_LOCAL_DIR", tmp_path / "empty")
+    m3u_fallback = agg.render_m3u(
         [
             {"channel": "CCTV17", "group": "央视", "logo_name": "cctv17", "routes": [{"url": "https://cdn.example/17.m3u8"}]},
             {"channel": "CCTV5P", "group": "央视", "logo_name": "cctv5p", "routes": [{"url": "https://cdn.example/5p.m3u8"}]},
@@ -117,10 +119,28 @@ def test_render_m3u_uses_reliable_logo_cdn_and_encodes_cctv5p():
         ],
         epg_url="https://api.ponyo.fun/epg",
     )
-    assert "logo.wyfc.qzz.io" not in m3u
-    assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png" in m3u
-    assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" in m3u
-    assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" in m3u
+    assert "logo.wyfc.qzz.io" not in m3u_fallback
+    assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV17.png" in m3u_fallback
+    assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/CCTV5%2B.png" in m3u_fallback
+    assert "https://gcore.jsdelivr.net/gh/fanmingming/live@main/tv/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" in m3u_fallback
+
+    # 存在本地自托管镜像时优先使用 api.ponyo.fun/assets/tv-logos/
+    mirror = tmp_path / "tv-logos"
+    mirror.mkdir()
+    for name in ("CCTV17.png", "CCTV5+.png", "湖南卫视.png"):
+        (mirror / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+    monkeypatch.setattr(agg, "TV_LOGO_LOCAL_DIR", mirror)
+    m3u_local = agg.render_m3u(
+        [
+            {"channel": "CCTV17", "group": "央视", "logo_name": "cctv17", "routes": [{"url": "https://cdn.example/17.m3u8"}]},
+            {"channel": "CCTV5P", "group": "央视", "logo_name": "cctv5p", "routes": [{"url": "https://cdn.example/5p.m3u8"}]},
+            {"channel": "湖南卫视", "group": "卫视", "logo_name": "湖南卫视", "routes": [{"url": "https://cdn.example/hn.m3u8"}]},
+        ],
+        epg_url="https://api.ponyo.fun/epg",
+    )
+    assert "https://api.ponyo.fun/assets/tv-logos/CCTV17.png" in m3u_local
+    assert "https://api.ponyo.fun/assets/tv-logos/CCTV5%2B.png" in m3u_local
+    assert "https://api.ponyo.fun/assets/tv-logos/%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86.png" in m3u_local
 
 
 def test_order_channels_keeps_cctv_from_1_and_groups_cleanly():
