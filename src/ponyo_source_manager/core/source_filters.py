@@ -143,6 +143,8 @@ def is_adult_source(
     extra_tokens: Iterable[str] = (),
 ) -> bool:
     """Return True when a source name, key, or API host indicates adult content."""
+    if has_explicit_adult_marker(name, key):
+        return True
     api_lower = str(api or "").lower()
     try:
         host = (urlsplit(api_lower).hostname or "").lower()

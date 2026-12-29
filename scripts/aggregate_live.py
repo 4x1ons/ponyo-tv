@@ -1288,6 +1288,7 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
 
 def pick_diverse_routes(routes: list[dict], max_keep: int = 3) -> list[dict]:
     """按 hostname 多样性优先挑选线路，不足时按原顺序补齐。"""
+    from urllib.parse import urlsplit
     if max_keep <= 0 or not routes:
         return []
     picked: list[dict] = []
