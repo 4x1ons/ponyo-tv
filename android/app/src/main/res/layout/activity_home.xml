@@ -44,7 +44,7 @@
     <View
         android:id="@+id/topBarScrollBacking"
         android:layout_width="0dp"
-        android:layout_height="@dimen/vs_72"
+        android:layout_height="@dimen/vs_78"
         android:alpha="0"
         android:background="#F50A0A0C"
         app:layout_constraintLeft_toLeftOf="parent"
@@ -55,9 +55,9 @@
     <LinearLayout
         android:id="@+id/homeHeaderRow"
         android:layout_width="0dp"
-        android:layout_height="@dimen/vs_52"
+        android:layout_height="@dimen/vs_58"
         android:layout_marginLeft="@dimen/vs_34"
-        android:layout_marginTop="@dimen/vs_14"
+        android:layout_marginTop="@dimen/vs_12"
         android:layout_marginRight="@dimen/vs_34"
         android:clipChildren="false"
         android:clipToPadding="false"
@@ -71,7 +71,7 @@
         <ImageView
             android:id="@+id/ivBrandLogo"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_34"
+            android:layout_height="@dimen/vs_38"
             android:layout_marginRight="@dimen/vs_8"
             android:adjustViewBounds="true"
             android:clickable="false"
@@ -85,7 +85,7 @@
         <LinearLayout
             android:id="@+id/topLayout"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_36"
+            android:layout_height="@dimen/vs_42"
             android:background="@drawable/bg_home_source_focus"
             android:clickable="true"
             android:clipChildren="false"
@@ -112,22 +112,21 @@
                 android:focusableInTouchMode="false"
                 android:gravity="left|center_vertical"
                 android:includeFontPadding="false"
-                android:maxWidth="@dimen/vs_132"
+                android:maxWidth="@dimen/vs_160"
                 android:maxLines="1"
-                android:paddingBottom="1dp"
                 android:shadowColor="#80000000"
                 android:shadowDy="1"
                 android:shadowRadius="3"
                 android:singleLine="true"
                 android:text="@string/app_name"
                 android:textColor="@color/cinema_source_focus_text"
-                android:textSize="@dimen/ts_17"
+                android:textSize="@dimen/ts_20"
                 android:textStyle="bold" />
 
             <ImageView
                 android:id="@+id/ivSourceChevron"
-                android:layout_width="@dimen/vs_12"
-                android:layout_height="@dimen/vs_12"
+                android:layout_width="@dimen/vs_14"
+                android:layout_height="@dimen/vs_14"
                 android:layout_gravity="center_vertical"
                 android:layout_marginStart="@dimen/vs_3"
                 android:alpha="0.78"
@@ -142,7 +141,7 @@
 
         <View
             android:layout_width="1dp"
-            android:layout_height="@dimen/vs_16"
+            android:layout_height="@dimen/vs_18"
             android:layout_marginLeft="@dimen/vs_6"
             android:layout_marginRight="@dimen/vs_10"
             android:background="#2EFFFFFF"
@@ -154,7 +153,7 @@
         <com.github.tvbox.osc.ui.tv.widget.FadingEdgeFrameLayout
             android:id="@+id/categoryBar"
             android:layout_width="0dp"
-            android:layout_height="@dimen/vs_48"
+            android:layout_height="@dimen/vs_54"
             android:layout_marginLeft="@dimen/vs_4"
             android:layout_marginRight="@dimen/vs_8"
             android:layout_weight="1"
@@ -179,10 +178,10 @@
             <!-- Single shared coral underline that smoothly glides and morphs width across tabs -->
             <View
                 android:id="@+id/categorySlidingIndicator"
-                android:layout_width="24dp"
-                android:layout_height="3dp"
+                android:layout_width="24mm"
+                android:layout_height="3mm"
                 android:layout_gravity="start|bottom"
-                android:layout_marginBottom="9mm"
+                android:layout_marginBottom="6mm"
                 android:background="@drawable/state_rail_primary"
                 android:clickable="false"
                 android:focusable="false"
@@ -202,8 +201,8 @@
 
             <ImageView
                 android:id="@+id/btnTopSearch"
-                android:layout_width="@dimen/vs_34"
-                android:layout_height="@dimen/vs_34"
+                android:layout_width="@dimen/vs_38"
+                android:layout_height="@dimen/vs_38"
                 android:layout_marginRight="@dimen/vs_6"
                 android:background="@drawable/bg_home_top_action_frameless"
                 android:clickable="true"
@@ -213,14 +212,14 @@
                 android:nextFocusLeft="@id/mGridView"
                 android:nextFocusRight="@id/btnTopLive"
                 android:nextFocusUp="@id/btnTopSearch"
-                android:padding="@dimen/vs_7"
+                android:padding="@dimen/vs_8"
                 android:src="@drawable/ic_home_top_search"
                 app:tint="@color/cinema_topbar_frameless_tint" />
 
             <LinearLayout
                 android:id="@+id/btnTopLive"
                 android:layout_width="wrap_content"
-                android:layout_height="@dimen/vs_34"
+                android:layout_height="@dimen/vs_38"
                 android:layout_marginRight="@dimen/vs_6"
                 android:background="@drawable/bg_home_top_action_frameless"
                 android:clickable="true"
@@ -237,8 +236,8 @@
 
                 <View
                     android:id="@+id/vLiveDot"
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
+                    android:layout_width="@dimen/vs_7"
+                    android:layout_height="@dimen/vs_7"
                     android:layout_marginRight="@dimen/vs_5"
                     android:background="@drawable/bg_cinema_live_dot" />
 
@@ -252,14 +251,14 @@
                     android:shadowRadius="3"
                     android:text="直播"
                     android:textColor="@color/cinema_topbar_frameless_tint"
-                    android:textSize="@dimen/ts_14"
+                    android:textSize="@dimen/ts_17"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <ImageView
                 android:id="@+id/btnTopHistory"
-                android:layout_width="@dimen/vs_34"
-                android:layout_height="@dimen/vs_34"
+                android:layout_width="@dimen/vs_38"
+                android:layout_height="@dimen/vs_38"
                 android:layout_marginRight="@dimen/vs_6"
                 android:background="@drawable/bg_home_top_action_frameless"
                 android:clickable="true"
@@ -269,14 +268,14 @@
                 android:nextFocusLeft="@id/btnTopLive"
                 android:nextFocusRight="@id/btnTopCollect"
                 android:nextFocusUp="@id/btnTopHistory"
-                android:padding="@dimen/vs_7"
+                android:padding="@dimen/vs_8"
                 android:src="@drawable/ic_home_top_history"
                 app:tint="@color/cinema_topbar_frameless_tint" />
 
             <ImageView
                 android:id="@+id/btnTopCollect"
-                android:layout_width="@dimen/vs_34"
-                android:layout_height="@dimen/vs_34"
+                android:layout_width="@dimen/vs_38"
+                android:layout_height="@dimen/vs_38"
                 android:layout_marginRight="@dimen/vs_6"
                 android:background="@drawable/bg_home_top_action_frameless"
                 android:clickable="true"
@@ -286,7 +285,7 @@
                 android:nextFocusLeft="@id/btnTopHistory"
                 android:nextFocusRight="@id/btnTopSetting"
                 android:nextFocusUp="@id/btnTopCollect"
-                android:padding="@dimen/vs_7"
+                android:padding="@dimen/vs_8"
                 android:src="@drawable/ic_home_top_collect"
                 app:tint="@color/cinema_topbar_frameless_tint" />
 
@@ -299,8 +298,8 @@
 
             <ImageView
                 android:id="@+id/btnTopSetting"
-                android:layout_width="@dimen/vs_34"
-                android:layout_height="@dimen/vs_34"
+                android:layout_width="@dimen/vs_38"
+                android:layout_height="@dimen/vs_38"
                 android:background="@drawable/bg_home_top_action_frameless"
                 android:clickable="true"
                 android:contentDescription="设置"
@@ -309,7 +308,7 @@
                 android:nextFocusLeft="@id/btnTopCollect"
                 android:nextFocusRight="@id/btnTopSetting"
                 android:nextFocusUp="@id/btnTopSetting"
-                android:padding="@dimen/vs_7"
+                android:padding="@dimen/vs_8"
                 android:src="@drawable/ic_home_top_setting"
                 app:tint="@color/cinema_topbar_frameless_tint" />
         </LinearLayout>
@@ -328,12 +327,11 @@
             android:gravity="right|center_vertical"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:paddingTop="1.5dp"
             android:shadowColor="#A6000000"
             android:shadowDy="1"
             android:shadowRadius="4"
             android:textColor="#C4FFFFFF"
-            android:textSize="@dimen/ts_14"
+            android:textSize="@dimen/ts_17"
             tools:text="19:42" />
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

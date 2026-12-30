@@ -80,7 +80,7 @@
                 android:layout_height="@dimen/vs_348"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:paddingTop="@dimen/vs_68">
+                android:paddingTop="@dimen/vs_74">
 
                 <LinearLayout
                     android:layout_width="@dimen/vs_620"
@@ -110,7 +110,7 @@
                         android:shadowDy="2"
                         android:shadowRadius="8"
                         android:textColor="#D8D2CE"
-                        android:textSize="@dimen/ts_15"
+                        android:textSize="@dimen/ts_16"
                         tools:text="★ 8.7     2026  ·  电影" />
 
                     <!-- Tier 2: Bold Hero Title standing freely (20mm breathing gap below) -->
@@ -141,7 +141,7 @@
                         android:shadowDy="2"
                         android:shadowRadius="10"
                         android:textColor="#C8F6F3F1"
-                        android:textSize="@dimen/ts_15"
+                        android:textSize="@dimen/ts_16"
                         android:visibility="gone"
                         tools:text="导演：韩寒  ·  主演：冯绍峰 / 陈柏霖 / 钟汉良"
                         tools:visibility="visible" />
@@ -214,7 +214,7 @@
                         android:layout_marginStart="@dimen/vs_12"
                         android:fontFamily="monospace"
                         android:textColor="#99FFFFFF"
-                        android:textSize="@dimen/ts_14"
+                        android:textSize="@dimen/ts_15"
                         tools:text="01 / 25" />
 
                     <Space
@@ -226,7 +226,7 @@
                     <LinearLayout
                         android:id="@+id/btnHomeContinuePill"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/vs_36"
+                        android:layout_height="@dimen/vs_40"
                         android:background="@drawable/bg_home_continue_pill"
                         android:clickable="true"
                         android:focusable="true"
@@ -256,7 +256,7 @@
                             android:includeFontPadding="false"
                             android:text="继续观看"
                             android:textColor="#B8FFFFFF"
-                            android:textSize="@dimen/ts_14" />
+                            android:textSize="@dimen/ts_16" />
 
                         <View
                             android:id="@+id/vHomeContinueDivider"
@@ -276,7 +276,7 @@
                             android:maxWidth="@dimen/vs_220"
                             android:singleLine="true"
                             android:textColor="@color/cinema_topbar_solid_focus_text"
-                            android:textSize="@dimen/ts_14"
+                            android:textSize="@dimen/ts_16"
                             tools:text="梦响年代 · 第01集" />
 
                         <ProgressBar

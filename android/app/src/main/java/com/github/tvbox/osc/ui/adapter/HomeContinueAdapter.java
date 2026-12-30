@@ -66,6 +66,8 @@ public class HomeContinueAdapter extends BaseQuickAdapter<Movie.Video, BaseViewH
         }
 
         ImageView thumb = helper.getView(R.id.ivContinueThumb);
+        com.github.tvbox.osc.util.PosterCardLayout.applyRoundedOutline(
+                thumb, mContext.getResources().getDimension(R.dimen.cinema_mini_poster_radius));
         int w = AutoSizeUtils.mm2px(mContext, 66);
         int h = AutoSizeUtils.mm2px(mContext, 98);
         int decodeW = Math.max(1, Math.round(w * 1.5f));

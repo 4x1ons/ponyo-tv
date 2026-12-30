@@ -747,11 +747,11 @@ public class SearchActivity extends BaseActivity {
         historyWordGrid.removeAllViews();
         final int cols = 4;
         final int limit = Math.min(history.size(), 8);
-        int itemHeight = getResources().getDimensionPixelSize(R.dimen.vs_32);
+        int itemHeight = getResources().getDimensionPixelSize(R.dimen.vs_36);
         int gapHalf = getResources().getDimensionPixelSize(R.dimen.vs_10) / 2;
         int gapBottom = getResources().getDimensionPixelSize(R.dimen.vs_8);
         int paddingH = getResources().getDimensionPixelSize(R.dimen.vs_10);
-        float textSize = getResources().getDimension(R.dimen.ts_13);
+        float textSize = getResources().getDimension(R.dimen.ts_15);
         android.content.res.ColorStateList textColors = getResources().getColorStateList(R.color.cinema_secondary_btn_text);
         historyWordGrid.setColumnCount(cols);
         for (int i = 0; i < limit; i++) {

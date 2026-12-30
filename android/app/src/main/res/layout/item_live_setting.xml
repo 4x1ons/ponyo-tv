@@ -42,7 +42,7 @@
             android:duplicateParentState="true"
             android:text="当前"
             android:textColor="@color/md3_primary"
-            android:textSize="@dimen/ts_12"
+            android:textSize="@dimen/ts_14"
             android:textStyle="bold"
             android:visibility="gone"
             tools:visibility="visible" />

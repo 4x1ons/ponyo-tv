@@ -4,8 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_cinema_library_bg"
-    android:clipChildren="true"
-    android:clipToPadding="true"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="horizontal"
     android:padding="@dimen/vs_20">
 
@@ -14,8 +14,8 @@
         android:layout_width="@dimen/md3_setting_nav_width"
         android:layout_height="match_parent"
         android:background="@drawable/bg_cinema_island"
-        android:clipChildren="true"
-        android:clipToPadding="true"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="vertical"
         android:paddingStart="@dimen/vs_14"
         android:paddingTop="@dimen/vs_20"
@@ -37,10 +37,12 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:clipChildren="true"
-            android:clipToPadding="true"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:nextFocusRight="@id/mViewPager"
+            android:paddingStart="@dimen/vs_4"
             android:paddingTop="@dimen/vs_4"
+            android:paddingEnd="@dimen/vs_4"
             android:paddingBottom="@dimen/vs_4" />
 
         <!-- Bottom Ponyo brand & version card -->
@@ -82,7 +84,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="@color/md3_on_surface_variant"
-                    android:textSize="@dimen/ts_12"
+                    android:textSize="@dimen/ts_14"
                     tools:text="v3.0.0" />
             </LinearLayout>
         </LinearLayout>

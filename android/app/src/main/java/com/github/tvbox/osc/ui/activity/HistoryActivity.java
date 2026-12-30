@@ -235,6 +235,8 @@ public class HistoryActivity extends BaseActivity {
     }
 
     private void updateContentState(boolean requestFocus) {
+        View tabHistory = findViewById(R.id.tabLibraryHistory);
+        View tabCollect = findViewById(R.id.tabLibraryCollect);
         if (historyAdapter.getData().isEmpty()) {
             editMode = false;
             historyAdapter.setEditMode(false);
@@ -244,6 +246,8 @@ public class HistoryActivity extends BaseActivity {
             tvDeleteSelected.setVisibility(View.GONE);
             tvClear.setVisibility(View.GONE);
             tvDone.setVisibility(View.GONE);
+            if (tabHistory != null) tabHistory.setNextFocusDownId(R.id.emptyPrimary);
+            if (tabCollect != null) tabCollect.setNextFocusDownId(R.id.emptyPrimary);
             emptyPrimary.post(new Runnable() {
                 @Override
                 public void run() {
@@ -253,6 +257,8 @@ public class HistoryActivity extends BaseActivity {
             return;
         }
 
+        if (tabHistory != null) tabHistory.setNextFocusDownId(R.id.mGridView);
+        if (tabCollect != null) tabCollect.setNextFocusDownId(R.id.mGridView);
         mGridView.setVisibility(View.VISIBLE);
         emptyState.setVisibility(View.GONE);
         updateToolbar();

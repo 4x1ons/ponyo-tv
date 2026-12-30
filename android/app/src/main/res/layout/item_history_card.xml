@@ -25,7 +25,7 @@
             android:id="@+id/ivThumb"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/ponyo_poster_surface"
+            android:background="@drawable/ponyo_mini_poster_surface"
             android:clipToOutline="true"
             android:scaleType="centerCrop" />
 
@@ -76,7 +76,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/cinema_secondary_btn_text"
-            android:textSize="@dimen/ts_17"
+            android:textSize="@dimen/ts_18"
             tools:text="繁花" />
 
         <TextView
@@ -88,7 +88,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/cinema_subtitle_on_card"
-            android:textSize="@dimen/ts_13"
+            android:textSize="@dimen/ts_15"
             tools:text="第 8 集 · 剩余 16 分钟" />
 
         <ProgressBar

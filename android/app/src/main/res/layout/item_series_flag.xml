@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
-    android:layout_height="@dimen/vs_34"
+    android:layout_height="@dimen/vs_40"
     android:background="@drawable/shape_detail_route"
     android:clickable="true"
     android:clipChildren="false"
@@ -29,7 +29,7 @@
             android:maxLines="1"
             android:singleLine="true"
             android:textColor="@color/cinema_secondary_btn_text"
-            android:textSize="@dimen/ts_14"
+            android:textSize="@dimen/ts_16"
             tools:text="线路一" />
 
         <TextView
@@ -43,7 +43,7 @@
             android:maxLines="1"
             android:singleLine="true"
             android:textColor="@color/cinema_subtitle_on_card"
-            android:textSize="@dimen/ts_14"
+            android:textSize="@dimen/ts_16"
             android:visibility="gone" />
     </LinearLayout>
 

@@ -348,7 +348,7 @@ public class DetailActivity extends BaseActivity {
         enableDpadNavigation(tvCollect);
         enableDpadNavigation(mEmptyQuickSearch);
         enableDpadNavigation(mEmptyBack);
-        for (View cta : new View[]{tvPlay, tvQuickSearch, tvDes, tvCollect, mEmptyQuickSearch, mEmptyBack}) {
+        for (View cta : new View[]{tvPlay, tvQuickSearch, tvCollect, mEmptyQuickSearch, mEmptyBack}) {
             if (cta != null) {
                 cta.setOnFocusChangeListener((v, hasFocus) ->
                         com.github.tvbox.osc.util.MotionHelper.applyFocusScale(v, hasFocus));
@@ -684,12 +684,22 @@ public class DetailActivity extends BaseActivity {
             }
         });
 
-        if(showPreview){
-            llPlayerFragmentContainerBlock.requestFocus();
-        }else {
+        if (tvPlay != null) {
             tvPlay.requestFocus();
         }
         setLoadSir(llLayout);
+    }
+
+    private void focusPrimaryPlayAction() {
+        if (tvPlay != null && tvPlay.getVisibility() == View.VISIBLE && tvPlay.isFocusable()) {
+            tvPlay.post(() -> {
+                if (isFinishing() || isDestroyed() || fullWindows) return;
+                View cur = getCurrentFocus();
+                if (cur == null || cur == tvDes || !cur.isShown()) {
+                    tvPlay.requestFocus();
+                }
+            });
+        }
     }
 
     //解决类似海贼王的超长动漫 焦点滚动失败的问题
@@ -793,6 +803,14 @@ public class DetailActivity extends BaseActivity {
         boolean isSingleMovie = isSingleMovieSeries(list);
         seriesAdapter.setNewData(list);
         mGridView.setVisibility(isSingleMovie ? View.GONE : View.VISIBLE);
+        int downId = isSingleMovie ? R.id.mGridViewFlag : R.id.mGridView;
+        mGridViewFlag.setNextFocusDownId(downId);
+        if (mSeriesGroupView != null) {
+            mSeriesGroupView.setNextFocusDownId(isSingleMovie ? R.id.mSeriesGroupView : R.id.mGridView);
+        }
+        if (tvSeriesSort != null) {
+            tvSeriesSort.setNextFocusDownId(isSingleMovie ? R.id.mSeriesSortTv : R.id.mGridView);
+        }
 
         setSeriesGroupOptions();
 
@@ -1062,6 +1080,7 @@ public class DetailActivity extends BaseActivity {
         refreshCollectState();
         if (VodPlayData.hasValidPlayData(vodInfo)) {
             showPlaylist();
+            focusPrimaryPlayAction();
             final VodInfo targetVodInfo = vodInfo;
             final String reqSourceKey = sourceKey;
             final String reqVodId = vodId;
@@ -1233,18 +1252,14 @@ public class DetailActivity extends BaseActivity {
         }
         if (!TextUtils.isEmpty(mVideo.pic)) {
             String resolvedPic = DefaultConfig.checkReplaceProxy(mVideo.pic);
-            int detW = AutoSizeUtils.mm2px(mContext, 210);
-            int detH = AutoSizeUtils.mm2px(mContext, 315);
-            com.github.tvbox.osc.util.ImgUtil.load(resolvedPic, ivThumb,
-                    0,
-                    Math.min(720, Math.round(detW * 1.5f)),
-                    Math.min(1080, Math.round(detH * 1.5f)), mVideo.name);
-            com.github.tvbox.osc.util.AmbientBackdropHelper.loadBackdropAndAura(
-                    this, resolvedPic, ivDetailBackdrop, detailPosterAura);
+            int heroW = Math.min(1080, AutoSizeUtils.mm2px(mContext, 640));
+            int heroH = Math.min(680, AutoSizeUtils.mm2px(mContext, 400));
+            com.github.tvbox.osc.util.ImgUtil.loadHeroTopCrop(
+                    resolvedPic, ivThumb, heroW, heroH, mVideo.name, detailPosterAura);
         } else {
-            ivThumb.setImageDrawable(com.github.tvbox.osc.util.ImgUtil.createTextDrawable(mVideo.name));
+            ivThumb.setImageDrawable(null);
             com.github.tvbox.osc.util.AmbientBackdropHelper.loadBackdropAndAura(
-                    this, "", ivDetailBackdrop, detailPosterAura);
+                    this, "", null, detailPosterAura);
         }
     }
 
@@ -1323,6 +1338,7 @@ public class DetailActivity extends BaseActivity {
         refreshCollectState();
         if (VodPlayData.hasValidPlayData(vodInfo)) {
             showPlaylist();
+            focusPrimaryPlayAction();
             updateSourceSummary();
             if (vodInfo.seriesFlags != null) {
                 seriesFlagAdapter.setNewData(vodInfo.seriesFlags);
@@ -1946,9 +1962,13 @@ public class DetailActivity extends BaseActivity {
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvCollect;
             else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
         } else if (id == R.id.tvDes) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP || event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) {
+                return true;
+            }
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = tvPlay;
             else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && showPreview && llPlayerFragmentContainerBlock.getVisibility() == View.VISIBLE) next = llPlayerFragmentContainerBlock;
         } else if (id == R.id.tvPlay) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) return true;
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
             else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = tvQuickSearch;
             else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
@@ -1960,7 +1980,10 @@ public class DetailActivity extends BaseActivity {
         } else if (id == R.id.tvCollect) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP) next = tvDes.getVisibility() == View.VISIBLE ? tvDes : null;
             else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT) next = tvQuickSearch;
-            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && showPreview && llPlayerFragmentContainerBlock.getVisibility() == View.VISIBLE) next = llPlayerFragmentContainerBlock;
+            else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (showPreview && llPlayerFragmentContainerBlock.getVisibility() == View.VISIBLE) next = llPlayerFragmentContainerBlock;
+                else return true;
+            }
             else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) next = mGridViewFlag;
         } else if (id == R.id.mEmptyQuickSearch) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) next = mEmptyBack;

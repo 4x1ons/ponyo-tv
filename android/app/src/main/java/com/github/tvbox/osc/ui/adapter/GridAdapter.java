@@ -39,7 +39,10 @@ public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
         if (mShowList) {
             helper.setText(R.id.tvNote, item == null ? "" : item.note);
             helper.setText(R.id.tvName, meta.title);
-            bindImage(helper.getView(R.id.ivThumb), item == null ? "" : item.pic,
+            ImageView listThumb = helper.getView(R.id.ivThumb);
+            PosterCardLayout.applyRoundedOutline(
+                    listThumb, mContext.getResources().getDimension(R.dimen.cinema_mini_poster_radius));
+            bindImage(listThumb, item == null ? "" : item.pic,
                     AutoSizeUtils.mm2px(mContext, 240),
                     AutoSizeUtils.mm2px(mContext, 336), meta.title);
             helper.itemView.setContentDescription(meta.contentDescription);

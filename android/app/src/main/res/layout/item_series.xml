@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="@dimen/vs_156"
-    android:layout_height="@dimen/vs_68"
+    android:layout_height="@dimen/vs_74"
     android:background="@drawable/shape_detail_episode"
     android:clickable="true"
     android:clipChildren="false"
@@ -37,14 +37,14 @@
                 android:maxLines="1"
                 android:singleLine="true"
                 android:textColor="@color/text_detail_episode"
-                android:textSize="@dimen/ts_14"
+                android:textSize="@dimen/ts_16"
                 tools:text="第 08 集" />
 
             <!-- Pulsing-style coral dot indicator on currently playing / selected episode -->
             <View
                 android:id="@+id/stateRail"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
+                android:layout_width="@dimen/vs_7"
+                android:layout_height="@dimen/vs_7"
                 android:layout_marginStart="@dimen/vs_6"
                 android:background="@drawable/bg_cinema_live_dot"
                 android:visibility="invisible" />
@@ -54,14 +54,14 @@
             android:id="@+id/tvSeriesSub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="@dimen/vs_3"
             android:duplicateParentState="true"
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="点击播放"
             android:textColor="@color/cinema_subtitle_on_card"
-            android:textSize="@dimen/ts_11"
+            android:textSize="@dimen/ts_14"
             tools:text="正在播放" />
     </LinearLayout>
 
@@ -70,10 +70,10 @@
         android:id="@+id/pbSeriesProgress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="3dp"
+        android:layout_height="@dimen/vs_3"
         android:layout_gravity="bottom"
-        android:layout_marginStart="6dp"
-        android:layout_marginEnd="6dp"
+        android:layout_marginStart="@dimen/vs_6"
+        android:layout_marginEnd="@dimen/vs_6"
         android:max="100"
         android:progress="0"
         android:progressDrawable="@drawable/bg_cinema_coral_bar"

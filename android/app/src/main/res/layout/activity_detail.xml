@@ -6,19 +6,59 @@
     android:layout_height="match_parent"
     android:background="@color/md3_surface">
 
-    <!-- Full-bleed offscreen-blurred ambient backdrop (API 19+ safe, zero live RenderEffect) -->
+    <!-- Legacy backdrop ID kept hidden so left canvas stays pure obsidian with zero seam against hero feather -->
     <ImageView
         android:id="@+id/ivDetailBackdrop"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:alpha="0.62"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:contentDescription="@null"
-        android:scaleType="centerCrop" />
+        android:visibility="gone" />
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_cinema_scrim_hero" />
+    <!-- Compact Feathered Hero Backdrop Canvas (same 640x400mm style as Home UserFragment) -->
+    <FrameLayout
+        android:id="@+id/thumbContainer"
+        android:layout_width="@dimen/vs_640"
+        android:layout_height="@dimen/vs_400"
+        android:layout_gravity="top|end">
+
+        <ImageView
+            android:id="@+id/ivThumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="1.0"
+            android:contentDescription="@string/cd_poster"
+            android:scaleType="centerCrop" />
+
+        <View
+            android:id="@+id/detailPosterAura"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0.16" />
+
+        <View
+            android:layout_width="@dimen/vs_240"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:background="@drawable/bg_hero_feather_left" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/vs_130"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_hero_feather_bottom" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/vs_64"
+            android:layout_gravity="top"
+            android:background="@drawable/bg_hero_feather_top" />
+
+        <View
+            android:layout_width="@dimen/vs_56"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="@drawable/bg_hero_feather_right" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/llLayout"
@@ -48,7 +88,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/md3_on_surface_variant"
-                android:textSize="@dimen/ts_12"
+                android:textSize="@dimen/ts_14"
                 tools:text="暴风直连 · 4K HDR" />
 
             <TextView
@@ -57,7 +97,7 @@
                 android:letterSpacing="0.16"
                 android:text="PONYO TV"
                 android:textColor="@color/md3_on_surface_variant"
-                android:textSize="@dimen/ts_12" />
+                android:textSize="@dimen/ts_14" />
         </LinearLayout>
 
         <!-- Balanced Hero: Left Editorial (~58%) + Right Uncropped 2:3 Poster / Preview (~42%) -->
@@ -93,7 +133,7 @@
                     android:letterSpacing="0.06"
                     android:maxLines="1"
                     android:textColor="@color/ponyo_gold"
-                    android:textSize="@dimen/ts_13"
+                    android:textSize="@dimen/ts_15"
                     tools:text="2026 · 韩国剧" />
 
                 <TextView
@@ -125,7 +165,7 @@
                         android:ellipsize="middle"
                         android:maxLines="1"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_15" />
 
                     <TextView
                         android:id="@+id/tvYear"
@@ -134,7 +174,7 @@
                         android:layout_marginRight="@dimen/vs_10"
                         android:maxLines="1"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_15" />
 
                     <TextView
                         android:id="@+id/tvArea"
@@ -143,7 +183,7 @@
                         android:layout_marginRight="@dimen/vs_10"
                         android:maxLines="1"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_15" />
 
                     <TextView
                         android:id="@+id/tvLang"
@@ -152,7 +192,7 @@
                         android:layout_marginRight="@dimen/vs_10"
                         android:maxLines="1"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_15" />
 
                     <TextView
                         android:id="@+id/tvType"
@@ -161,7 +201,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_15" />
                 </LinearLayout>
 
                 <!-- Subtle single-line Director + Actor to keep editorial area rich and cohesive -->
@@ -181,7 +221,7 @@
                         android:maxLines="1"
                         android:singleLine="true"
                         android:textColor="#9EFFFFFF"
-                        android:textSize="@dimen/ts_13" />
+                        android:textSize="@dimen/ts_15" />
 
                     <TextView
                         android:id="@+id/tvDirActorSep"
@@ -190,7 +230,7 @@
                         android:focusable="false"
                         android:text="  ·  "
                         android:textColor="#9EFFFFFF"
-                        android:textSize="@dimen/ts_13"
+                        android:textSize="@dimen/ts_15"
                         android:visibility="gone" />
 
                     <TextView
@@ -203,7 +243,7 @@
                         android:maxLines="1"
                         android:singleLine="true"
                         android:textColor="#9EFFFFFF"
-                        android:textSize="@dimen/ts_13" />
+                        android:textSize="@dimen/ts_15" />
                 </LinearLayout>
 
                 <!-- Focusable 2-line synopsis: borderless at rest, subtle glass halo only when focused -->
@@ -211,6 +251,7 @@
                     android:id="@+id/tvDes"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/vs_10_"
                     android:background="@drawable/bg_cinema_synopsis_focus"
                     android:clickable="true"
                     android:ellipsize="end"
@@ -218,13 +259,14 @@
                     android:lineSpacingMultiplier="1.35"
                     android:maxLines="2"
                     android:nextFocusDown="@id/tvPlay"
+                    android:nextFocusLeft="@id/tvDes"
+                    android:nextFocusUp="@id/tvDes"
                     android:paddingLeft="@dimen/vs_10"
                     android:paddingTop="@dimen/vs_6"
                     android:paddingRight="@dimen/vs_10"
                     android:paddingBottom="@dimen/vs_6"
-                    android:layout_marginLeft="-10dp"
                     android:textColor="@color/cinema_secondary_btn_text"
-                    android:textSize="@dimen/ts_15"
+                    android:textSize="@dimen/ts_16"
                     tools:text="九十年代初上海黄河路上，阿宝在时代浪潮中与玲子、汪小姐、李李展开命运交织的商战传奇…" />
 
                 <!-- Sculptural 3-button row tucked tightly beneath synopsis -->
@@ -239,34 +281,35 @@
                     <TextView
                         android:id="@+id/tvPlay"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/vs_38"
+                        android:layout_height="@dimen/vs_44"
                         android:layout_marginRight="@dimen/vs_12"
                         android:background="@drawable/button_detail_play_solid"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
                         android:gravity="center"
                         android:includeFontPadding="false"
-                        android:minWidth="@dimen/vs_136"
+                        android:minWidth="@dimen/vs_144"
                         android:nextFocusDown="@id/mGridViewFlag"
+                        android:nextFocusLeft="@id/tvPlay"
                         android:nextFocusRight="@id/tvQuickSearch"
                         android:nextFocusUp="@id/tvDes"
                         android:paddingLeft="@dimen/vs_22"
                         android:paddingRight="@dimen/vs_22"
                         android:text="▶ 继续播放"
                         android:textColor="@color/md3_primary_button_text"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_17" />
 
                     <TextView
                         android:id="@+id/tvQuickSearch"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/vs_38"
+                        android:layout_height="@dimen/vs_44"
                         android:layout_marginRight="@dimen/vs_12"
                         android:background="@drawable/button_detail_secondary"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
                         android:gravity="center"
                         android:includeFontPadding="false"
-                        android:minWidth="@dimen/vs_96"
+                        android:minWidth="@dimen/vs_100"
                         android:nextFocusDown="@id/mGridViewFlag"
                         android:nextFocusLeft="@id/tvPlay"
                         android:nextFocusRight="@id/tvCollect"
@@ -275,7 +318,7 @@
                         android:paddingRight="@dimen/vs_18"
                         android:text="⇄ 换源"
                         android:textColor="@color/cinema_secondary_btn_text"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_17" />
 
                     <!-- Hidden legacy ID kept strictly to avoid NPE in external references -->
                     <TextView
@@ -289,21 +332,22 @@
                     <TextView
                         android:id="@+id/tvCollect"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/vs_38"
+                        android:layout_height="@dimen/vs_44"
                         android:background="@drawable/button_detail_secondary"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
                         android:gravity="center"
                         android:includeFontPadding="false"
-                        android:minWidth="@dimen/vs_96"
+                        android:minWidth="@dimen/vs_100"
                         android:nextFocusDown="@id/mGridViewFlag"
                         android:nextFocusLeft="@id/tvQuickSearch"
+                        android:nextFocusRight="@id/tvCollect"
                         android:nextFocusUp="@id/tvDes"
                         android:paddingLeft="@dimen/vs_18"
                         android:paddingRight="@dimen/vs_18"
                         android:text="☆ 收藏"
                         android:textColor="@color/cinema_secondary_btn_text"
-                        android:textSize="@dimen/ts_14" />
+                        android:textSize="@dimen/ts_17" />
 
                     <TextView
                         android:id="@+id/tvPlayProgressHint"
@@ -314,14 +358,14 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_14"
+                        android:textSize="@dimen/ts_15"
                         android:visibility="gone"
                         tools:text="上次看到 第 8 集"
                         tools:visibility="visible" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Right column: Ambient radial aura + uncropped 2:3 poster (or 16:9 preview spacer) -->
+            <!-- Right column: open breathing space for feathered Hero canvas (or 16:9 preview spacer) -->
             <FrameLayout
                 android:id="@+id/detailHeroLeft"
                 android:layout_width="0dp"
@@ -329,30 +373,6 @@
                 android:layout_weight="42"
                 android:clipChildren="false"
                 android:clipToPadding="false">
-
-                <View
-                    android:id="@+id/detailPosterAura"
-                    android:layout_width="@dimen/vs_340"
-                    android:layout_height="@dimen/vs_340"
-                    android:layout_gravity="center" />
-
-                <FrameLayout
-                    android:id="@+id/thumbContainer"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@android:color/transparent">
-
-                    <ImageView
-                        android:id="@+id/ivThumb"
-                        android:layout_width="@dimen/vs_226"
-                        android:layout_height="@dimen/vs_339"
-                        android:layout_gravity="center"
-                        android:background="@drawable/ponyo_poster_surface"
-                        android:clipToOutline="true"
-                        android:contentDescription="@string/cd_poster"
-                        android:elevation="14dp"
-                        android:scaleType="centerCrop" />
-                </FrameLayout>
 
                 <View
                     android:id="@+id/previewPlayerPlace"
@@ -465,7 +485,7 @@
             <!-- Unified single left-grouped row: Route Tabs + Range Groups + Sort Toggle (matches p03_detail.png) -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/vs_38"
+                android:layout_height="@dimen/vs_44"
                 android:layout_marginBottom="@dimen/vs_12"
                 android:clipChildren="false"
                 android:clipToPadding="false"
@@ -475,12 +495,13 @@
                 <com.owen.tvrecyclerview.widget.TvRecyclerView
                     android:id="@+id/mGridViewFlag"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="@dimen/vs_40"
                     android:layout_weight="1"
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:focusable="true"
                     android:nextFocusDown="@id/mGridView"
+                    android:nextFocusLeft="@id/mGridViewFlag"
                     android:nextFocusUp="@id/tvPlay"
                     app:tv_horizontalSpacingWithMargins="@dimen/vs_6"
                     app:tv_selectedItemIsCentered="false" />
@@ -508,7 +529,7 @@
                     <com.owen.tvrecyclerview.widget.TvRecyclerView
                         android:id="@+id/mSeriesGroupView"
                         android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
+                        android:layout_height="@dimen/vs_36"
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:focusable="true"
@@ -522,13 +543,13 @@
                     <TextView
                         android:id="@+id/mSeriesSortTv"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/vs_30"
+                        android:layout_height="@dimen/vs_36"
                         android:layout_marginStart="@dimen/vs_8"
                         android:background="@drawable/shape_detail_group"
                         android:focusable="true"
                         android:gravity="center"
                         android:includeFontPadding="false"
-                        android:minWidth="@dimen/vs_68"
+                        android:minWidth="@dimen/vs_72"
                         android:nextFocusDown="@id/mGridView"
                         android:nextFocusLeft="@id/mSeriesGroupView"
                         android:nextFocusUp="@id/tvPlay"
@@ -537,14 +558,14 @@
                         android:singleLine="true"
                         android:text="正序 ↑"
                         android:textColor="@color/cinema_secondary_btn_text"
-                        android:textSize="@dimen/ts_13" />
+                        android:textSize="@dimen/ts_15" />
                 </LinearLayout>
             </LinearLayout>
 
             <com.owen.tvrecyclerview.widget.TvRecyclerView
                 android:id="@+id/mGridViewQuality"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/vs_42"
+                android:layout_height="@dimen/vs_40"
                 android:layout_marginBottom="@dimen/vs_8"
                 android:clipChildren="false"
                 android:clipToPadding="false"
@@ -584,7 +605,7 @@
             <com.owen.tvrecyclerview.widget.TvRecyclerView
                 android:id="@+id/mGridView"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/vs_84"
+                android:layout_height="@dimen/vs_90"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:focusable="true"
@@ -601,7 +622,7 @@
         android:layout_width="@dimen/vs_470"
         android:layout_height="@dimen/vs_264"
         android:layout_gravity="top|end"
-        android:layout_marginTop="@dimen/vs_38"
+        android:layout_marginTop="@dimen/vs_56"
         android:layout_marginEnd="@dimen/vs_40"
         android:background="@drawable/preview_player_round"
         android:visibility="gone" />
@@ -611,7 +632,7 @@
         android:layout_width="@dimen/vs_470"
         android:layout_height="@dimen/vs_264"
         android:layout_gravity="top|end"
-        android:layout_marginTop="@dimen/vs_38"
+        android:layout_marginTop="@dimen/vs_56"
         android:layout_marginEnd="@dimen/vs_40"
         android:background="@drawable/preview_player_block"
         android:focusable="true"
@@ -643,7 +664,7 @@
         android:layout_width="@dimen/vs_470"
         android:layout_height="@dimen/vs_264"
         android:layout_gravity="top|end"
-        android:layout_marginTop="@dimen/vs_38"
+        android:layout_marginTop="@dimen/vs_56"
         android:layout_marginEnd="@dimen/vs_40"
         android:background="@android:color/transparent"
         android:clipToOutline="true"

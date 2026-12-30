@@ -33,7 +33,7 @@
         <TextView
             android:id="@+id/tvSearchCheckboxBtn"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_30"
+            android:layout_height="@dimen/vs_36"
             android:layout_marginStart="@dimen/vs_14"
             android:background="@drawable/button_detail_secondary"
             android:clickable="true"
@@ -44,7 +44,7 @@
             android:paddingRight="@dimen/vs_12"
             android:text="默认并发全部可用源"
             android:textColor="@color/cinema_secondary_btn_text"
-            android:textSize="@dimen/ts_13" />
+            android:textSize="@dimen/ts_15" />
 
         <Space
             android:layout_width="0dp"
@@ -54,7 +54,7 @@
         <TextView
             android:id="@+id/btnVoiceSearch"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_32"
+            android:layout_height="@dimen/vs_36"
             android:layout_marginEnd="@dimen/vs_10"
             android:background="@drawable/button_detail_secondary"
             android:clickable="true"
@@ -65,13 +65,13 @@
             android:paddingRight="@dimen/vs_16"
             android:text="语音搜索"
             android:textColor="@color/cinema_secondary_btn_text"
-            android:textSize="@dimen/ts_13"
+            android:textSize="@dimen/ts_15"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/btnRemoteSearch"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_32"
+            android:layout_height="@dimen/vs_36"
             android:background="@drawable/button_detail_secondary"
             android:clickable="true"
             android:focusable="true"
@@ -81,7 +81,7 @@
             android:paddingRight="@dimen/vs_16"
             android:text="手机扫码输入"
             android:textColor="@color/cinema_secondary_btn_text"
-            android:textSize="@dimen/ts_13" />
+            android:textSize="@dimen/ts_15" />
     </LinearLayout>
 
     <!-- Main 2-column area: Left 44% fills full height top-to-bottom aligned with right trending posters -->
@@ -114,7 +114,7 @@
                 android:layout_marginBottom="@dimen/vs_10"
                 android:text="拼音首字母检索 · 方向键输入"
                 android:textColor="#80FFFFFF"
-                android:textSize="@dimen/ts_12" />
+                android:textSize="@dimen/ts_14" />
 
             <EditText
                 android:id="@+id/etSearch"
@@ -132,7 +132,7 @@
                 android:paddingRight="@dimen/vs_16"
                 android:textColor="@color/md3_on_surface"
                 android:textColorHint="@color/md3_on_surface_variant"
-                android:textSize="@dimen/ts_15" />
+                android:textSize="@dimen/ts_17" />
 
             <!-- 6x6 36-key keyboard with refined ~1.42:1 horizontal rounded rectangle keys -->
             <com.github.tvbox.osc.ui.tv.widget.SearchKeyboard
@@ -166,7 +166,7 @@
                     android:nextFocusUp="@id/keyBoardRoot"
                     android:text="退格"
                     android:textColor="@color/cinema_secondary_btn_text"
-                    android:textSize="@dimen/ts_14" />
+                    android:textSize="@dimen/ts_16" />
 
                 <TextView
                     android:id="@+id/tvClear"
@@ -184,7 +184,7 @@
                     android:nextFocusUp="@id/keyBoardRoot"
                     android:text="清空"
                     android:textColor="@color/cinema_secondary_btn_text"
-                    android:textSize="@dimen/ts_14" />
+                    android:textSize="@dimen/ts_16" />
 
                 <TextView
                     android:id="@+id/tvSearch"
@@ -200,7 +200,7 @@
                     android:nextFocusUp="@id/keyBoardRoot"
                     android:text="搜索"
                     android:textColor="@color/md3_primary_button_text"
-                    android:textSize="@dimen/ts_14" />
+                    android:textSize="@dimen/ts_16" />
             </LinearLayout>
 
             <!-- Hidden legacy remote QR container kept for compatibility -->
@@ -255,7 +255,7 @@
                         android:layout_marginBottom="@dimen/vs_8"
                         android:text="大家都在搜"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_13" />
+                        android:textSize="@dimen/ts_15" />
 
                     <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
                         android:id="@+id/mGridViewWord"
@@ -292,7 +292,7 @@
                             android:layout_height="wrap_content"
                             android:text="搜索历史"
                             android:textColor="@color/md3_on_surface_variant"
-                            android:textSize="@dimen/ts_13" />
+                            android:textSize="@dimen/ts_15" />
 
                         <Space
                             android:layout_width="0dp"
@@ -340,7 +340,7 @@
                         android:layout_marginBottom="@dimen/vs_10"
                         android:text="热门影片"
                         android:textColor="@color/md3_on_surface_variant"
-                        android:textSize="@dimen/ts_13" />
+                        android:textSize="@dimen/ts_15" />
 
                     <com.github.tvbox.osc.ui.tv.widget.SafeTvRecyclerView
                         android:id="@+id/rvSearchHotPosters"

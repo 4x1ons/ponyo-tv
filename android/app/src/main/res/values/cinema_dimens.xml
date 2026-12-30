@@ -5,6 +5,7 @@
     <dimen name="vs_42">42mm</dimen>
     <dimen name="vs_46">46mm</dimen>
     <dimen name="vs_52">52mm</dimen>
+    <dimen name="vs_58">58mm</dimen>
     <dimen name="vs_62">62mm</dimen>
     <dimen name="vs_66">66mm</dimen>
     <dimen name="vs_68">68mm</dimen>
@@ -73,4 +74,12 @@
     <dimen name="cinema_history_card_h">148mm</dimen>
     <dimen name="cinema_history_thumb_w">90mm</dimen>
     <dimen name="cinema_history_thumb_h">132mm</dimen>
+
+    <!-- Unified mm corner radii, strokes, and negative margins (matches AutoSize 1280x720mm) -->
+    <dimen name="cinema_poster_radius">14mm</dimen>
+    <dimen name="cinema_mini_poster_radius">10mm</dimen>
+    <dimen name="cinema_card_radius">14mm</dimen>
+    <dimen name="cinema_focus_stroke">2.5mm</dimen>
+    <dimen name="cinema_synopsis_radius">12mm</dimen>
+    <dimen name="vs_10_">-10mm</dimen>
 </resources>

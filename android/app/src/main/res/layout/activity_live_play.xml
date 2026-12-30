@@ -328,7 +328,7 @@
         android:paddingTop="@dimen/vs_18"
         android:paddingRight="@dimen/vs_18"
         android:paddingBottom="@dimen/vs_16"
-        android:visibility="visible">
+        android:visibility="invisible">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -416,7 +416,7 @@
             android:gravity="center"
             android:text="确定/右键进入选项 · 左键返回分组 · 返回关闭"
             android:textColor="@color/md3_on_surface_variant"
-            android:textSize="@dimen/ts_12" />
+            android:textSize="@dimen/ts_14" />
     </LinearLayout>
 
     <TextView
@@ -571,7 +571,7 @@
 					android:paddingBottom="2dp"
 					android:text="● LIVE"
 					android:textColor="@color/md3_primary"
-					android:textSize="@dimen/ts_11"
+					android:textSize="@dimen/ts_13"
 					android:textStyle="bold" />
 
 				<TextView
@@ -580,7 +580,7 @@
 					android:layout_height="wrap_content"
 					android:text="聚合直播"
 					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_12" />
+					android:textSize="@dimen/ts_14" />
 			</LinearLayout>
 
 			<!-- Row 2: Gold channel number + refined Channel Name | Current Program Title (Scheme C fusion) -->
@@ -748,7 +748,7 @@
 					android:layout_height="wrap_content"
 					android:text="短按 OK 频道与切源"
 					android:textColor="@color/md3_on_surface"
-					android:textSize="@dimen/ts_12" />
+					android:textSize="@dimen/ts_14" />
 
 				<TextView
 					android:layout_width="wrap_content"
@@ -756,7 +756,7 @@
 					android:layout_marginTop="2dp"
 					android:text="长按 OK / 菜单 直播设置"
 					android:textColor="@color/md3_on_surface_variant"
-					android:textSize="@dimen/ts_11" />
+					android:textSize="@dimen/ts_14" />
 			</LinearLayout>
 
 			<com.github.tvbox.osc.ui.tv.widget.PonyoTopBarView

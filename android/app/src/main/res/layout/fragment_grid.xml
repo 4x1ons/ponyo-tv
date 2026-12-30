@@ -15,7 +15,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginLeft="@dimen/vs_40"
-        android:layout_marginTop="@dimen/vs_74"
+        android:layout_marginTop="@dimen/vs_78"
         android:layout_marginRight="@dimen/vs_40"
         android:layout_marginBottom="@dimen/vs_8"
         android:clipChildren="false"
@@ -26,7 +26,7 @@
         <LinearLayout
             android:id="@+id/btnGridFilterChip"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_34"
+            android:layout_height="@dimen/vs_38"
             android:background="@drawable/bg_cinema_filter_trigger"
             android:clickable="true"
             android:focusable="true"
@@ -55,7 +55,7 @@
                 android:includeFontPadding="false"
                 android:text="筛选"
                 android:textColor="@color/cinema_filter_trigger_text"
-                android:textSize="@dimen/ts_14"
+                android:textSize="@dimen/ts_16"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -69,7 +69,7 @@
             android:maxLines="1"
             android:maxWidth="520mm"
             android:textColor="@color/md3_primary"
-            android:textSize="@dimen/ts_14"
+            android:textSize="@dimen/ts_16"
             android:visibility="gone"
             tools:text="电视剧 · 悬疑"
             tools:visibility="visible" />
@@ -77,7 +77,7 @@
         <TextView
             android:id="@+id/btnGridFilterReset"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_28"
+            android:layout_height="@dimen/vs_34"
             android:layout_marginStart="@dimen/vs_8"
             android:background="@drawable/bg_cinema_filter_reset"
             android:clickable="true"
@@ -88,7 +88,7 @@
             android:paddingRight="@dimen/vs_10"
             android:text="重置"
             android:textColor="@color/cinema_filter_option_text"
-            android:textSize="@dimen/ts_13"
+            android:textSize="@dimen/ts_15"
             android:textStyle="bold"
             android:visibility="gone"
             tools:visibility="visible" />
@@ -103,7 +103,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#787370"
-            android:textSize="@dimen/ts_13"
+            android:textSize="@dimen/ts_15"
             android:visibility="gone"
             tools:text="共 24 部"
             tools:visibility="visible" />

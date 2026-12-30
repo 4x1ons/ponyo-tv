@@ -33,7 +33,7 @@
         <TextView
             android:id="@+id/btnModifyKeyword"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/vs_30"
+            android:layout_height="@dimen/vs_36"
             android:layout_marginStart="@dimen/vs_14"
             android:background="@drawable/button_detail_secondary"
             android:clickable="true"
@@ -44,7 +44,7 @@
             android:paddingLeft="@dimen/vs_14"
             android:paddingRight="@dimen/vs_14"
             android:textColor="@color/cinema_secondary_btn_text"
-            android:textSize="@dimen/ts_13"
+            android:textSize="@dimen/ts_15"
             tools:text="“繁花”  修改" />
 
         <!-- Hidden legacy分词 view kept strictly for compatibility -->
@@ -69,7 +69,7 @@
             android:maxLines="1"
             android:text="准备搜索 · 命中 0 条"
             android:textColor="@color/md3_on_surface_variant"
-            android:textSize="@dimen/ts_13" />
+            android:textSize="@dimen/ts_15" />
     </LinearLayout>
 
     <!-- Full-width thin Ponyo Coral progress bar (fades gently when complete) -->
@@ -89,7 +89,7 @@
     <LinearLayout
         android:id="@+id/llWord"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/vs_36"
+        android:layout_height="@dimen/vs_42"
         android:layout_marginBottom="@dimen/vs_16"
         android:clipChildren="false"
         android:clipToPadding="false"
@@ -101,7 +101,7 @@
         <com.owen.tvrecyclerview.widget.TvRecyclerView
             android:id="@+id/mGridViewWord"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="@dimen/vs_38"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:focusable="true"
@@ -178,14 +178,14 @@
             android:layout_weight="1"
             android:text="自动过滤失效源与占位条目"
             android:textColor="@color/md3_on_surface_variant"
-            android:textSize="@dimen/ts_12" />
+            android:textSize="@dimen/ts_14" />
 
         <TextView
             android:id="@+id/tvSearchFooterCount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="@color/md3_on_surface_variant"
-            android:textSize="@dimen/ts_12"
+            android:textSize="@dimen/ts_14"
             tools:text="共 16 条 · 按 ▼ 翻页" />
     </LinearLayout>
 </LinearLayout>

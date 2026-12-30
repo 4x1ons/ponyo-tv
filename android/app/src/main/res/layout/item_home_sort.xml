@@ -10,8 +10,8 @@
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:nextFocusDown="@id/mViewPager"
-    android:paddingStart="@dimen/vs_12"
-    android:paddingEnd="@dimen/vs_12">
+    android:paddingStart="@dimen/vs_14"
+    android:paddingEnd="@dimen/vs_14">
 
     <TextView
         android:id="@+id/tvTitle"
@@ -27,12 +27,11 @@
         android:shadowDy="1"
         android:shadowRadius="3"
         android:textColor="@color/md3_on_surface"
-        android:textSize="@dimen/ts_16"
+        android:textSize="@dimen/ts_20"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.47" />
+        app:layout_constraintTop_toTopOf="parent" />
 
     <!-- Adaptive-width Ponyo Coral underline: ALWAYS matches exact rendered width of tvTitle -->
     <View

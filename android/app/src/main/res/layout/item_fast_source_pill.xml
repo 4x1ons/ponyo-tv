@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/tvName"
     android:layout_width="wrap_content"
-    android:layout_height="@dimen/vs_32"
+    android:layout_height="@dimen/vs_38"
     android:layout_marginEnd="@dimen/vs_8"
     android:background="@drawable/bg_fast_search_word"
     android:clickable="true"
@@ -17,5 +17,5 @@
     android:paddingRight="@dimen/vs_14"
     android:singleLine="true"
     android:textColor="@color/cinema_secondary_btn_text"
-    android:textSize="@dimen/ts_13"
+    android:textSize="@dimen/ts_15"
     tools:text="全部 16" />
