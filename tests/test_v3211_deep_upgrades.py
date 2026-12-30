@@ -127,8 +127,8 @@ def test_http_spider_probe_marks_via_playback_when_no_duration_and_emits_chain(t
     initdb.init_db(str(db_path))
     con = sm_db.connect(db_path)
     con.execute(
-        "INSERT INTO raw_source(id, import_batch, origin, site_key, name, type, api, ext) "
-        "VALUES (1, 'b1', 'https://o.example/sub.json', 'k1', 'TestApp', 3, 'csp_AppYsV2', 'https://app.example/api.php/app/')"
+        "INSERT INTO raw_source(id, import_batch, origin, site_key, name, type, api, ext, raw_json) "
+        "VALUES (1, 'b1', 'https://o.example/sub.json', 'k1', 'TestApp', 3, 'csp_AppYsV2', 'https://app.example/api.php/app/', '{}')"
     )
     con.execute(
         "INSERT INTO norm_source(id, raw_id, fingerprint) VALUES (1, 1, 'fp_app')"
