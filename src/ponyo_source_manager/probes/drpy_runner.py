@@ -977,6 +977,7 @@ def run_batch_test(
     allow_fps: set[str] = set()
     playback_ok_fps: set[str] = set()
     last_tested_by_fp: dict[str, str] = {}
+    empty_search_runs_by_fp: dict[str, int] = {}
     try:
         with sqlite3.connect(str(db_path)) as hist_con:
             for (afp,) in hist_con.execute(
@@ -995,6 +996,14 @@ def run_batch_test(
                 if pb_ok == 1 and ff_min == 1:
                     playback_ok_fps.add(sfp)
                 last_tested_by_fp[sfp] = str(latest_at or "")
+            for efp, empty_runs in hist_con.execute(
+                "SELECT fingerprint, COUNT(DISTINCT run_id) "
+                "FROM drpy_test_result "
+                "WHERE test_type='search' AND success=0 AND run_id IS NOT NULL "
+                "AND LOWER(COALESCE(error,'')) LIKE '%empty list%' "
+                "GROUP BY fingerprint"
+            ).fetchall():
+                empty_search_runs_by_fp[str(efp)] = int(empty_runs or 0)
     except sqlite3.OperationalError:
         pass
 
@@ -1006,6 +1015,8 @@ def run_batch_test(
             return (1, last_tested_by_fp.get(sfp, ""))
         if sfp not in last_tested_by_fp:
             return (2, "")
+        if empty_search_runs_by_fp.get(sfp, 0) >= 2:
+            return (4, last_tested_by_fp.get(sfp, ""))
         return (3, last_tested_by_fp.get(sfp, ""))
 
     rows.sort(key=_drpy_priority)
@@ -1105,7 +1116,12 @@ def run_batch_test(
                 route_passes[current_route] += 1
         else:
             summary["failed"] += 1
-            if current_route:
+            has_fatal_infra_err = any(
+                cr.get("success") not in (1, True)
+                and cr.get("failure_signature") in _FATAL_SEARCH_SIGNATURES
+                for cr in all_chain_results
+            )
+            if current_route and has_fatal_infra_err:
                 route_fails[current_route] += 1
                 if (
                     route_circuit_threshold > 0

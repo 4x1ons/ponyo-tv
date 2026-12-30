@@ -255,11 +255,44 @@ def test_parser(item: tuple[str, dict], vips: list[tuple[str, str]]) -> dict:
     }
 
 
-_BAD_MEDIA_RE = re.compile(r"404|not found|error|m1907\.top/.*?/video\.mp4", re.I)
+_BAD_MEDIA_RE = re.compile(
+    r"404|not found|error|m1907\.top/.*?/video\.mp4|kjjsaas-sh\.oss-cn-shanghai\.aliyuncs\.com",
+    re.I,
+)
+_MIN_DIRECT_DURATION_S = 180.0
+_SMALL_DIRECT_MEDIA_BYTES = 5 * 1024 * 1024
+
+
+def _probe_direct_duration_s(url: str, timeout: float = 6.0) -> float | None:
+    """Probe direct media URL duration via ffprobe; return None if unavailable."""
+    import subprocess as _sp
+
+    try:
+        r = _sp.run(
+            [
+                "ffprobe",
+                "-v", "error",
+                "-protocol_whitelist", "http,https,tcp,tls,crypto",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                "-i", url,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        if r.returncode != 0:
+            return None
+        raw = (r.stdout or "").strip()
+        if not raw or raw.lower() == "n/a":
+            return None
+        return float(raw)
+    except Exception:
+        return None
 
 
 def _is_real_media_url(url: str, *, timeout: float = 6.0) -> bool:
-    """Validate an intercepted media URL (reject preview-short HLS and decoy non-HLS)."""
+    """Validate an intercepted media URL (reject preview-short HLS and decoy/short non-HLS)."""
     u = str(url or "").strip()
     if not u.startswith(("http://", "https://")) or _BAD_MEDIA_RE.search(u):
         return False
@@ -292,6 +325,11 @@ def _is_real_media_url(url: str, *, timeout: float = 6.0) -> bool:
                 clen = str(r.headers.get("Content-Length") or "")
                 total = int(clen) if clen.isdigit() else None
             if total is not None and total < 65536:
+                return False
+            dur = _probe_direct_duration_s(safe_url, timeout=min(timeout, 6.0))
+            if dur is not None and dur < _MIN_DIRECT_DURATION_S:
+                return False
+            if dur is None and total is not None and total < _SMALL_DIRECT_MEDIA_BYTES:
                 return False
             return True
     except Exception:
