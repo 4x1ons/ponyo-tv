@@ -132,6 +132,27 @@ public class SubtitleLoader {
         return null;
     }
 
+    public static String buildSafeCacheFileName(String subtitlePath, String rawFileName) {
+        String ext = "";
+        if (rawFileName != null) {
+            String base = rawFileName.replace('\\', '/');
+            int slash = base.lastIndexOf('/');
+            if (slash >= 0) {
+                base = base.substring(slash + 1);
+            }
+            int dot = base.lastIndexOf('.');
+            if (dot >= 0) {
+                String candidate = base.substring(dot).toLowerCase(java.util.Locale.US);
+                if (".srt".equals(candidate) || ".ass".equals(candidate) || ".ssa".equals(candidate)
+                        || ".vtt".equals(candidate) || ".sub".equals(candidate) || ".stl".equals(candidate)) {
+                    ext = candidate;
+                }
+            }
+        }
+        String key = (subtitlePath == null || subtitlePath.isEmpty()) ? String.valueOf(rawFileName) : subtitlePath;
+        return com.github.tvbox.osc.util.MD5.string2MD5(key) + (ext.isEmpty() ? ".srt" : ext);
+    }
+
     private static SubtitleLoadSuccessResult loadFromRemote(final String remoteSubtitlePath)
             throws IOException, FatalParsingException, Exception {
         Log.d(TAG, "parseRemote: remoteSubtitlePath = " + remoteSubtitlePath);
@@ -142,11 +163,18 @@ public class SubtitleLoader {
             referer = "https://secure.assrt.net/";
         }
         String ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.54 Safari/537.36";
-        Response response = OkGo.<String>get(remoteSubtitlePath.split("#")[0])
+        byte[] bytes;
+        String contentDispostion;
+        try (Response response = OkGo.<String>get(remoteSubtitlePath.split("#")[0])
                 .headers("Referer", referer)
                 .headers("User-Agent", ua)
-                .execute();
-        byte[] bytes = response.body().bytes();
+                .execute()) {
+            if (response == null || !response.isSuccessful() || response.body() == null) {
+                throw new IOException("Subtitle HTTP error: " + (response == null ? "null" : response.code()));
+            }
+            bytes = response.body().bytes();
+            contentDispostion = response.header("content-disposition", "");
+        }
         UniversalDetector detector = new UniversalDetector(null);
         detector.handleData(bytes, 0, bytes.length);
         detector.dataEnd();
@@ -155,8 +183,7 @@ public class SubtitleLoader {
         String content = new String(bytes, encoding);
         InputStream is = new ByteArrayInputStream(content.getBytes());
         String filename = "";
-        String contentDispostion = response.header("content-disposition", "");
-        String[] cd = contentDispostion.split(";");
+        String[] cd = (contentDispostion == null ? "" : contentDispostion).split(";");
         if (cd.length > 1) {
             String filenameInfo = cd[1];
             filenameInfo = filenameInfo.trim();
@@ -174,13 +201,16 @@ public class SubtitleLoader {
             Uri uri = Uri.parse(remoteSubtitlePath);
             filePath = uri.getPath();
         }
+        if (filePath == null) {
+            filePath = "";
+        }
         if (!filePath.contains(".") && remoteSubtitlePath.contains("#")) {
             filePath = remoteSubtitlePath.split("#")[1];
             filePath = URLDecoder.decode(filePath);
         }
         SubtitleLoadSuccessResult subtitleLoadSuccessResult = new SubtitleLoadSuccessResult();
         subtitleLoadSuccessResult.timedTextObject = loadAndParse(is, filePath);
-        subtitleLoadSuccessResult.fileName = filePath;
+        subtitleLoadSuccessResult.fileName = buildSafeCacheFileName(remoteSubtitlePath, filePath);
         subtitleLoadSuccessResult.content = content;
         subtitleLoadSuccessResult.subtitlePath = remoteSubtitlePath;
         return subtitleLoadSuccessResult;

@@ -29,6 +29,7 @@ import tv.danmaku.ijk.media.player.IjkMediaPlayer;
 public class ControlManager {
     private static ControlManager instance;
     private RemoteServer mServer = null;
+    private final java.util.Set<Integer> mServerOwners = new java.util.HashSet<>();
     public static Context mContext;
 
     private ControlManager() {
@@ -125,12 +126,32 @@ public class ControlManager {
         return mServer.getPairingPin();
     }
 
-    public void restartServer() {
+    public synchronized void acquireServer(Object owner) {
+        if (owner != null) {
+            mServerOwners.add(System.identityHashCode(owner));
+        }
+        startServer();
+    }
+
+    public synchronized void releaseServer(Object owner) {
+        if (owner != null) {
+            mServerOwners.remove(System.identityHashCode(owner));
+        }
+        if (mServerOwners.isEmpty()) {
+            stopServer();
+        }
+    }
+
+    synchronized int getServerOwnerCount() {
+        return mServerOwners.size();
+    }
+
+    public synchronized void restartServer() {
         stopServer();
         startServer();
     }
 
-    public void stopServer() {
+    public synchronized void stopServer() {
         if (mServer != null && mServer.isStarting()) {
             mServer.stop();
         }

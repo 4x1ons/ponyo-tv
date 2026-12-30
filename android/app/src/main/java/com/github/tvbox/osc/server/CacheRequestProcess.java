@@ -12,7 +12,7 @@ public class CacheRequestProcess implements RequestProcess {
 
     @Override
     public boolean isRequest(NanoHTTPD.IHTTPSession session, String fileName) {
-        return fileName != null && fileName.startsWith("/cache");
+        return "/cache".equals(fileName) || (fileName != null && fileName.startsWith("/cache/"));
     }
 
     @Override

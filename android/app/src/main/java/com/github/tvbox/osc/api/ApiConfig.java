@@ -876,6 +876,7 @@ public class ApiConfig {
         if (clearJarLoader) {
             clearSpiderCache();
         }
+        com.github.tvbox.osc.util.parser.SuperParse.resetConfigs();
         synchronized (dataLock) {
             mDefaultParse = null;
             currentPlaySourceKey = "";

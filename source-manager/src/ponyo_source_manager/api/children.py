@@ -1248,15 +1248,37 @@ async def provide_vod(
             vod_play_from, picked = _pick_line_episodes(episodes)
             vod_play_url = ""
 
+            def _encode_episode_token(line: str, play: str) -> str:
+                import base64
+                import json as _json
+
+                # If play is already a valid base64url JSON {flag, play} token, keep it as-is.
+                try:
+                    padded = play + "=" * (-len(play) % 4)
+                    decoded = _json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+                    if isinstance(decoded, dict) and decoded.get("flag") and decoded.get("play"):
+                        return play
+                except Exception:
+                    pass
+                payload = _json.dumps(
+                    {"flag": str(line or "儿童专线"), "play": str(play)},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+                return base64.urlsafe_b64encode(payload).rstrip(b"=").decode("ascii")
+
             async def _resolve_episode(ep):
                 title = ep.get("name", ep.get("title", ""))
+                line = str(ep.get("line") or vod_play_from or "儿童专线").strip() or "儿童专线"
                 flag = ep.get("url", ep.get("flag", ""))
                 if not (title and flag):
                     return None
-                if _is_media_url(str(flag)):
-                    return f"{title}${flag}"
+                flag_str = str(flag).strip()
+                if _is_media_url(flag_str):
+                    return f"{title}${flag_str}"
+                token = _encode_episode_token(line, flag_str)
                 playurl_res = await loop.run_in_executor(
-                    _DRPY_EXECUTOR, run_drpy_playurl, rule_path, flag
+                    _DRPY_EXECUTOR, run_drpy_playurl, rule_path, token
                 )
                 play_url = ""
                 if playurl_res.get("success"):

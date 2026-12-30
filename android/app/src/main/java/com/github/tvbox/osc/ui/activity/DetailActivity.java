@@ -719,14 +719,28 @@ public class DetailActivity extends BaseActivity {
     void customSeriesScrollPos(int targetPos)
     {
         if (mGridViewLayoutMgr == null || mGridView == null) return;
-        int safePos = Math.max(0, targetPos);
+        int initialCount = seriesAdapter != null ? seriesAdapter.getItemCount() : 0;
+        if (initialCount <= 0) return;
+        int safePos = Math.max(0, Math.min(targetPos, initialCount - 1));
         int offsetPos = Math.max(0, safePos - 2);
         mGridViewLayoutMgr.scrollToPositionWithOffset(offsetPos, 0);
         mGridView.postDelayed(() -> {
             if (isFinishing() || isDestroyed() || mGridView == null || mGridViewLayoutMgr == null) return;
-            this.smoothScroller.setTargetPosition(safePos);
-            mGridViewLayoutMgr.startSmoothScroll(smoothScroller);
-            mGridView.smoothScrollToPosition(safePos);
+            int itemCount = seriesAdapter != null ? seriesAdapter.getItemCount() : 0;
+            if (itemCount <= 0) return;
+            int clampedPos = Math.max(0, Math.min(targetPos, itemCount - 1));
+            LinearSmoothScroller scroller = new LinearSmoothScroller(mContext) {
+                @Override
+                protected float calculateSpeedPerPixel(DisplayMetrics displayMetrics) {
+                    return 100f / displayMetrics.densityDpi;
+                }
+                @Override
+                public PointF computeScrollVectorForPosition(int position) {
+                    return mGridViewLayoutMgr.computeScrollVectorForPosition(position);
+                }
+            };
+            scroller.setTargetPosition(clampedPos);
+            mGridViewLayoutMgr.startSmoothScroll(scroller);
         }, 50);
     }
 
@@ -2087,7 +2101,7 @@ public class DetailActivity extends BaseActivity {
             boolean singleMovie = isSingleMovieSeries(list);
             mGridView.setVisibility(singleMovie ? View.GONE : View.VISIBLE);
             mGridViewFlag.setVisibility(View.VISIBLE);
-            if (mGridViewQuality != null) mGridViewQuality.setVisibility(qualityOptions.isEmpty() ? View.GONE : View.VISIBLE);
+            if (mGridViewQuality != null) mGridViewQuality.setVisibility(showPreview && qualityOptions.size() > 1 ? View.VISIBLE : View.GONE);
             tvSeriesGroup.setVisibility(list != null && list.size() > 1 ? View.VISIBLE : View.GONE);
             seriesFlagAdapter.notifyDataSetChanged();
             if (!showPreview && playFragment != null) {

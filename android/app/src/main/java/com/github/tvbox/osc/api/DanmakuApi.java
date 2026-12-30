@@ -98,9 +98,9 @@ public class DanmakuApi {
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) {
-                    if (!isCurrentSearch(seq)) return;
-                    try {
-                        String body = response.body() == null ? "" : response.body().string();
+                    try (Response r = response) {
+                        if (!isCurrentSearch(seq)) return;
+                        String body = r.body() == null ? "" : r.body().string();
                         String url = parseUrl(body);
                         if (!TextUtils.isEmpty(url) && isCurrentSearch(seq)) {
                             handler.post(new Runnable() {
@@ -161,9 +161,9 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
-                try {
-                    String body = response.body() == null ? "" : response.body().string();
+                try (Response r = response) {
+                    if (!isCurrentSearch(seq)) return;
+                    String body = r.body() == null ? "" : r.body().string();
                     EpisodeMatch episodeMatch = findEpisodeFromSearchEpisodes(body, simpleEpisode);
                     if (episodeMatch != null && !TextUtils.isEmpty(episodeMatch.id)) {
                         loadBuiltinComment(baseUrl, simpleName, simpleEpisode, episodeMatch, callback, seq);
@@ -207,9 +207,9 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
-                try {
-                    String body = response.body() == null ? "" : response.body().string();
+                try (Response r = response) {
+                    if (!isCurrentSearch(seq)) return;
+                    String body = r.body() == null ? "" : r.body().string();
                     String animeId = findAnimeId(body);
                     if (TextUtils.isEmpty(animeId)) {
                         if (notifyOnEmpty) notifyNotFound(callback, seq);
@@ -237,9 +237,9 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
-                try {
-                    String body = response.body() == null ? "" : response.body().string();
+                try (Response r = response) {
+                    if (!isCurrentSearch(seq)) return;
+                    String body = r.body() == null ? "" : r.body().string();
                     EpisodeMatch episodeMatch = findEpisode(body, episode);
                     if (episodeMatch != null && !TextUtils.isEmpty(episodeMatch.id)) {
                         loadBuiltinComment(baseUrl, "", episode, episodeMatch, callback, seq);
@@ -273,9 +273,9 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
-                try {
-                    String body = response.body() == null ? "" : response.body().string();
+                try (Response r = response) {
+                    if (!isCurrentSearch(seq)) return;
+                    String body = r.body() == null ? "" : r.body().string();
                     final String xml = commentJsonToXml(body);
                     if (TextUtils.isEmpty(xml) || !isCurrentSearch(seq)) {
                         notifyNotFound(callback, seq);

@@ -112,17 +112,30 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
                 String subtitlePath = subtitleLoadSuccessResult.subtitlePath;
                 String cacheKey = getPlaySubtitleCacheKey();
                 if (subtitlePath.startsWith("http://") || subtitlePath.startsWith("https://")) {
-                    String subtitleFileCacheDir = App.getInstance().getCacheDir().getAbsolutePath() + "/zimu/";
-                    File cacheDir = new File(subtitleFileCacheDir);
-                    if (!cacheDir.exists()) {
-                        cacheDir.mkdirs();
-                    }
-                    String subtitleFile = subtitleFileCacheDir + subtitleLoadSuccessResult.fileName;
-                    File cacheSubtitleFile = new File(subtitleFile);
-                    boolean writeResult = FileUtils.writeSimple(subtitleLoadSuccessResult.content.getBytes(), cacheSubtitleFile);
-                    if (writeResult && !TextUtils.isEmpty(cacheKey)) {
-                        CacheManager.save(MD5.string2MD5(cacheKey), subtitleFile);
-                    }
+                    final String safeName = SubtitleLoader.buildSafeCacheFileName(subtitlePath, subtitleLoadSuccessResult.fileName);
+                    final byte[] rawContent = subtitleLoadSuccessResult.content == null
+                            ? new byte[0]
+                            : subtitleLoadSuccessResult.content.getBytes();
+                    com.github.tvbox.osc.subtitle.runtime.AppTaskExecutor.deskIO().execute(() -> {
+                        try {
+                            File cacheDir = new File(App.getInstance().getCacheDir(), "zimu");
+                            if (!cacheDir.exists()) {
+                                cacheDir.mkdirs();
+                            }
+                            File cacheSubtitleFile = new File(cacheDir, safeName);
+                            String dirCanon = cacheDir.getCanonicalPath() + File.separator;
+                            if (!cacheSubtitleFile.getCanonicalPath().startsWith(dirCanon)) {
+                                Log.w(TAG, "Refusing unsafe subtitle cache path: " + safeName);
+                                return;
+                            }
+                            boolean writeResult = FileUtils.writeSimple(rawContent, cacheSubtitleFile);
+                            if (writeResult && !TextUtils.isEmpty(cacheKey)) {
+                                CacheManager.save(MD5.string2MD5(cacheKey), cacheSubtitleFile.getAbsolutePath());
+                            }
+                        } catch (Throwable th) {
+                            Log.e(TAG, "subtitle cache write error: " + th.getMessage());
+                        }
+                    });
                 } else if (!TextUtils.isEmpty(cacheKey)) {
                     CacheManager.save(MD5.string2MD5(cacheKey), path);
                 }

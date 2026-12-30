@@ -161,7 +161,7 @@ public class HomeActivity extends BaseActivity {
     protected void init() {
         EventBus.getDefault().register(this);
         eventBusRegistered = true;
-        ControlManager.get().startServer();
+        ControlManager.get().acquireServer(this);
         initView();
         initViewModel();
         useCacheConfig = false;
@@ -1411,7 +1411,7 @@ public class HomeActivity extends BaseActivity {
         super.onDestroy();
         unregisterEventBus();
         if (isFinishing()) {
-            ControlManager.get().stopServer();
+            ControlManager.get().releaseServer(this);
         }
     }
 

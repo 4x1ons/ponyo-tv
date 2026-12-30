@@ -1234,6 +1234,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
     private void clearConfigSwitchCache() {
         try {
             SourceViewModel.clearRuntimeCache();
+            com.github.tvbox.osc.util.parser.SuperParse.resetConfigs();
 //            FileUtils.clearSpiderCacheFiles();
             LOG.i("echo-clear-config-switch-cache");
         } catch (Exception e) {
@@ -1664,6 +1665,18 @@ public class ModelSettingFragment extends BaseLazyFragment {
             updateDownloadHandle = null;
         }
         checkingUpdate = false;
+        if (apiDialog != null) {
+            try {
+                if (apiDialog.isShowing()) {
+                    apiDialog.dismiss();
+                }
+            } catch (Throwable ignored) {
+            }
+            if (EventBus.getDefault().isRegistered(apiDialog)) {
+                EventBus.getDefault().unregister(apiDialog);
+            }
+            apiDialog = null;
+        }
         if (loadingSearchRemoteTvDialog != null) {
             try {
                 if (loadingSearchRemoteTvDialog.isShowing()) {

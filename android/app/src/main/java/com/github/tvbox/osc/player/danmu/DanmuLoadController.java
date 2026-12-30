@@ -37,6 +37,7 @@ public class DanmuLoadController {
     private int startedSeq = -1;
     private boolean pendingPrepare;
     private LoadCallback loadCallback;
+    private volatile Parser activeParser;
 
     public DanmuLoadController(MyVideoView videoView, VodController controller, DanmakuView danmuView) {
         this.videoView = videoView;
@@ -112,6 +113,11 @@ public class DanmuLoadController {
 
     public void reset() {
         DanmakuApi.cancel();
+        Parser p = activeParser;
+        if (p != null) {
+            p.cancel();
+            activeParser = null;
+        }
         danmuText = "";
         danmuTitle = "";
         danmuEpisode = "";
@@ -142,8 +148,15 @@ public class DanmuLoadController {
         }
         executor.execute(() -> {
             Parser parser = new Parser(danmu, () -> seq != loadSeq.get());
-            if (seq != loadSeq.get()) return;
+            activeParser = parser;
+            if (seq != loadSeq.get()) {
+                parser.cancel();
+                return;
+            }
             int danmuCount = parser.getDanmuCount();
+            if (activeParser == parser) {
+                activeParser = null;
+            }
             LOG.i("echo-danmu parsed count: " + danmuCount);
             if (danmuView == null) return;
             danmuView.post(() -> {

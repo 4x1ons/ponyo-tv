@@ -49,12 +49,12 @@ class LiveRegistry:
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.db_path), timeout=15)
         con.row_factory = sqlite3.Row
-        con.execute("PRAGMA journal_mode=WAL")
         return con
 
     def _init_schema(self) -> None:
         con = self._connect()
         try:
+            con.execute("PRAGMA journal_mode=WAL")
             con.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS live_upstream_sources (
@@ -303,6 +303,27 @@ class LiveRegistry:
         finally:
             con.close()
 
+    def get_banned_or_dead_urls(self, channel: str) -> set[str]:
+        now = _utc_now()
+        con = self._connect()
+        try:
+            rows = con.execute(
+                "SELECT url, status, skip_until FROM live_stream_routes "
+                "WHERE channel = ? AND status IN ('banned', 'dead')",
+                (channel,),
+            ).fetchall()
+            blocked: set[str] = set()
+            for row in rows:
+                if row["status"] == "banned":
+                    blocked.add(str(row["url"]))
+                else:
+                    until = _parse_iso(row["skip_until"])
+                    if until is None or until > now:
+                        blocked.add(str(row["url"]))
+            return blocked
+        finally:
+            con.close()
+
     def is_banned_or_dead(self, channel: str, url: str) -> bool:
         now = _utc_now()
         con = self._connect()
@@ -372,6 +393,7 @@ class LiveRegistry:
         source_key: str = "",
         max_consec_fails: int = 3,
         dead_skip_days: int = 7,
+        allow_probation: bool = False,
     ) -> str:
         now = _utc_now()
         con = self._connect()
@@ -381,6 +403,18 @@ class LiveRegistry:
                 (channel, url),
             ).fetchone()
             if row is None:
+                if allow_probation and max_consec_fails > 1:
+                    con.execute(
+                        """
+                        INSERT INTO live_stream_routes
+                        (channel, url, source_key, status, consec_fail, skip_until, updated_at)
+                        VALUES (?, ?, ?, 'grace', 1, NULL, ?)
+                        ON CONFLICT(channel, url) DO NOTHING
+                        """,
+                        (channel, url, source_key or "", _iso(now)),
+                    )
+                    con.commit()
+                    return "grace"
                 skip_until = _iso(now + timedelta(days=dead_skip_days))
                 con.execute(
                     """
@@ -399,7 +433,7 @@ class LiveRegistry:
             if fails >= max_consec_fails:
                 new_status = "dead"
                 skip_until = _iso(now + timedelta(days=dead_skip_days))
-            elif row["last_ok_at"]:
+            elif row["last_ok_at"] or (allow_probation and fails == 1):
                 new_status = "grace"
                 skip_until = None
             else:

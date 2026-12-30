@@ -841,6 +841,7 @@ public class RemoteServer extends NanoHTTPD {
                 || "/proxy".equals(path)
                 || "/dns-query".equals(path)
                 || "/cache".equals(path)
+                || path.startsWith("/cache/")
                 || path.startsWith("/proxyM3u8")
                 || path.startsWith("/dash/");
     }

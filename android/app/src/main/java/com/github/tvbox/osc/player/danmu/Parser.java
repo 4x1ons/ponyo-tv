@@ -75,6 +75,7 @@ public class Parser extends BaseDanmakuParser {
     private static volatile OkHttpClient UNSAFE_HTTP_CLIENT = buildHttpClient(true);
     private final Danmu danmu;
     private final CancelChecker cancelChecker;
+    private volatile okhttp3.Call activeCall;
     private float scaleX;
     private float scaleY;
     private int index;
@@ -92,6 +93,14 @@ public class Parser extends BaseDanmakuParser {
         return danmu.getData().size();
     }
 
+    public void cancel() {
+        okhttp3.Call c = activeCall;
+        if (c != null) {
+            c.cancel();
+            activeCall = null;
+        }
+    }
+
     private String resolveContent(String input) {
         if (isCancelled()) return "";
         if (TextUtils.isEmpty(input)) return "";
@@ -100,31 +109,31 @@ public class Parser extends BaseDanmakuParser {
         if (source.startsWith("http")) {
             try {
                 if (isCancelled()) return "";
-                okhttp3.Response response = executeHttp(source);
-                if (isCancelled()) {
-                    response.close();
-                    return "";
+                try (okhttp3.Response response = executeHttp(source)) {
+                    if (isCancelled()) {
+                        return "";
+                    }
+                    String content = readBody(response);
+                    LOG.i("echo-danmu http code: " + response.code()
+                            + ", encoding: " + response.header("Content-Encoding", "")
+                            + ", length: " + content.length());
+                    return content;
                 }
-                String content = readBody(response);
-                LOG.i("echo-danmu http code: " + response.code()
-                        + ", encoding: " + response.header("Content-Encoding", "")
-                        + ", length: " + content.length());
-                return content;
             } catch (SocketTimeoutException e) {
                 if (isLocalProxy(source)) {
                     try {
                         LOG.e("echo-danmu load timeout, retry local proxy");
                         if (isCancelled()) return "";
-                        okhttp3.Response response = executeHttp(source);
-                        if (isCancelled()) {
-                            response.close();
-                            return "";
+                        try (okhttp3.Response response = executeHttp(source)) {
+                            if (isCancelled()) {
+                                return "";
+                            }
+                            String content = readBody(response);
+                            LOG.i("echo-danmu retry http code: " + response.code()
+                                    + ", encoding: " + response.header("Content-Encoding", "")
+                                    + ", length: " + content.length());
+                            return content;
                         }
-                        String content = readBody(response);
-                        LOG.i("echo-danmu retry http code: " + response.code()
-                                + ", encoding: " + response.header("Content-Encoding", "")
-                                + ", length: " + content.length());
-                        return content;
                     } catch (Throwable retryError) {
                         LOG.e("echo-danmu retry error: " + retryError.getMessage());
                     }
@@ -136,22 +145,24 @@ public class Parser extends BaseDanmakuParser {
                     try {
                         LOG.i("echo-danmu debug ssl verify failed, retry unsafe ssl");
                         if (isCancelled()) return "";
-                        okhttp3.Response response = executeUnsafeHttp(source);
-                        if (isCancelled()) {
-                            response.close();
-                            return "";
+                        try (okhttp3.Response response = executeUnsafeHttp(source)) {
+                            if (isCancelled()) {
+                                return "";
+                            }
+                            String content = readBody(response);
+                            LOG.i("echo-danmu unsafe ssl http code: " + response.code()
+                                    + ", encoding: " + response.header("Content-Encoding", "")
+                                    + ", length: " + content.length());
+                            return content;
                         }
-                        String content = readBody(response);
-                        LOG.i("echo-danmu unsafe ssl http code: " + response.code()
-                                + ", encoding: " + response.header("Content-Encoding", "")
-                                + ", length: " + content.length());
-                        return content;
                     } catch (Throwable retryError) {
                         LOG.e("echo-danmu unsafe ssl retry error: " + retryError.getMessage());
                     }
                 }
                 LOG.e("echo-danmu load error: " + th.getMessage());
                 return "";
+            } finally {
+                activeCall = null;
             }
         }
         return source;
@@ -183,12 +194,16 @@ public class Parser extends BaseDanmakuParser {
 
     private okhttp3.Response executeHttp(String source) throws IOException {
         Request request = new Request.Builder().url(source).get().build();
-        return HTTP_CLIENT.newCall(request).execute();
+        okhttp3.Call call = HTTP_CLIENT.newCall(request);
+        activeCall = call;
+        return call.execute();
     }
 
     private okhttp3.Response executeUnsafeHttp(String source) throws IOException {
         Request request = new Request.Builder().url(source).get().build();
-        return UNSAFE_HTTP_CLIENT.newCall(request).execute();
+        okhttp3.Call call = UNSAFE_HTTP_CLIENT.newCall(request);
+        activeCall = call;
+        return call.execute();
     }
 
     private boolean isSslError(Throwable th) {

@@ -372,8 +372,9 @@ def run_http_spider_probe(
                 res["quality_tier"] = tier
                 try:
                     dur_s = pb.get("hls_duration_s")
-                    ff_ok = int(bool(pb.get("ffprobe_valid") or pb.get("video_width")))
+                    ff_ok = 0 if dur_s is None else int(bool(pb.get("ffprobe_valid") or pb.get("video_width")))
                     dur_pass = 1 if (dur_s is not None and float(dur_s) >= 180.0) else 0
+                    mp_error = "via_playback_http_spider" if dur_s is None else None
                     con_mq = sqlite3.connect(str(db_path))
                     try:
                         con_mq.execute(
@@ -397,7 +398,7 @@ def run_http_spider_probe(
                                 "via_playback_http_spider",
                                 ff_ok,
                                 1,
-                                None,
+                                mp_error,
                                 now,
                             ),
                         )
@@ -413,6 +414,7 @@ def run_http_spider_probe(
             **res,
         }
         results.append(entry)
+        ev_json = json.dumps(entry, ensure_ascii=False)
         rows_to_insert.append(
             (
                 item["fingerprint"],
@@ -425,10 +427,28 @@ def run_http_spider_probe(
                 res.get("stage"),
                 run_id,
                 ADAPTER_VERSION,
-                json.dumps(entry, ensure_ascii=False),
+                ev_json,
                 now,
             )
         )
+        if test_type == "playback" and res.get("success"):
+            for chain_stage in ("search", "detail", "episode"):
+                rows_to_insert.append(
+                    (
+                        item["fingerprint"],
+                        chain_stage,
+                        res.get("keyword") or "",
+                        1,
+                        1,
+                        res.get("latency_ms"),
+                        None,
+                        None,
+                        run_id,
+                        ADAPTER_VERSION,
+                        ev_json,
+                        now,
+                    )
+                )
 
     if rows_to_insert:
         con = sqlite3.connect(str(db_path))

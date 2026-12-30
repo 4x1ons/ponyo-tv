@@ -13,6 +13,7 @@ children-api 通过 172.19.0.1:8001 反向代理到本服务。
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import os
 import re
@@ -93,16 +94,47 @@ _browser_pw = None
 _browser_lock = asyncio.Lock()
 _browser_parse_count = 0
 _active_pages = 0
+_browser_draining = False
 _BROWSER_RECYCLE_EVERY = int(os.environ.get("JX_RECYCLE_EVERY", "100"))
 _inflight: dict[str, asyncio.Task] = {}
 _inflight_lock = asyncio.Lock()
 _GLOBAL_PAGE_SEM = asyncio.Semaphore(int(os.environ.get("JX_MAX_PAGES", "3")))
-_INTERNAL_TOKEN = os.environ.get("JX_PARSE_TOKEN", "").strip()
+_INTERNAL_TOKEN = (
+    os.environ.get("JX_API_TOKEN", "").strip()
+    or os.environ.get("JX_PARSE_TOKEN", "").strip()
+)
+_bg_cleanup_tasks: set[asyncio.Task] = set()
 _ALLOWED_VIP_SUFFIXES = (
     "v.qq.com", "iqiyi.com", "youku.com", "mgtv.com", "bilibili.com",
     "sohu.com", "le.com", "pptv.com", "1905.com", "ixigua.com",
     "douyin.com", "yangshipin.cn",
 )
+
+
+def _is_private_or_local_url(url: str) -> bool:
+    """Block loopback/RFC1918/link-local/metadata destinations inside Playwright contexts."""
+    try:
+        parts = urlsplit(str(url or ""))
+        scheme = parts.scheme.lower()
+        if scheme not in ("http", "https"):
+            return scheme not in ("about", "data", "blob")
+        host = (parts.hostname or "").lower().strip("[]")
+        if not host or host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
+            return True
+        try:
+            ip = ipaddress.ip_address(host)
+            return (
+                ip.is_private
+                or ip.is_loopback
+                or ip.is_link_local
+                or ip.is_multicast
+                or ip.is_reserved
+                or ip.is_unspecified
+            )
+        except ValueError:
+            return False
+    except Exception:
+        return True
 
 
 def _is_allowed_vip_url(url: str) -> bool:
@@ -144,47 +176,65 @@ def _filter_parsers(parsers: list[dict], names: set[str] | None, flag: str | Non
 
 
 async def _close_browser() -> None:
-    global _browser, _browser_pw, _browser_parse_count
+    global _browser, _browser_pw, _browser_parse_count, _browser_draining
     async with _browser_lock:
         if _browser is not None:
             try:
-                await _browser.close()
+                await asyncio.wait_for(_browser.close(), timeout=5.0)
             except Exception:
                 pass
             _browser = None
         if _browser_pw is not None:
             try:
-                await _browser_pw.stop()
+                await asyncio.wait_for(_browser_pw.stop(), timeout=5.0)
             except Exception:
                 pass
             _browser_pw = None
         _browser_parse_count = 0
+        _browser_draining = False
 
 
 async def _acquire_browser():
-    """Lock-safe browser acquire that increments _active_pages atomically before returning."""
-    global _browser, _browser_pw, _browser_parse_count, _active_pages
-    async with _browser_lock:
-        if _browser is not None and _browser_parse_count >= _BROWSER_RECYCLE_EVERY and _active_pages == 0:
-            try:
-                await _browser.close()
-            except Exception:
-                pass
-            _browser = None
-            _browser_parse_count = 0
-        if _browser is None or not _browser.is_connected():
-            from playwright.async_api import async_playwright
-            if _browser_pw is None:
-                _browser_pw = await async_playwright().start()
-            _browser = await _browser_pw.chromium.launch(
-                executable_path=str(CHROME_BIN),
-                headless=True,
-                args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
-            )
-            _browser_parse_count = 0
-        _browser_parse_count += 1
-        _active_pages += 1
-        return _browser
+    """Lock-safe browser acquire with draining recycle to prevent starvation under steady load."""
+    global _browser, _browser_pw, _browser_parse_count, _active_pages, _browser_draining
+    deadline = time.monotonic() + 15.0
+    while True:
+        async with _browser_lock:
+            if _browser is not None and _browser_parse_count >= _BROWSER_RECYCLE_EVERY:
+                _browser_draining = True
+            if _browser_draining:
+                if _active_pages == 0:
+                    if _browser is not None:
+                        try:
+                            await asyncio.wait_for(_browser.close(), timeout=5.0)
+                        except Exception:
+                            pass
+                        _browser = None
+                    _browser_parse_count = 0
+                    _browser_draining = False
+                elif time.monotonic() < deadline:
+                    wait_for_drain = True
+                else:
+                    wait_for_drain = False
+                    # Fall through to recycle check timeout safeguard
+                    _browser_draining = False
+            else:
+                wait_for_drain = False
+            if not wait_for_drain:
+                if _browser is None or not _browser.is_connected():
+                    from playwright.async_api import async_playwright
+                    if _browser_pw is None:
+                        _browser_pw = await async_playwright().start()
+                    _browser = await _browser_pw.chromium.launch(
+                        executable_path=str(CHROME_BIN),
+                        headless=True,
+                        args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
+                    )
+                    _browser_parse_count = 0
+                _browser_parse_count += 1
+                _active_pages += 1
+                return _browser
+        await asyncio.sleep(0.05)
 
 
 async def _release_active_page() -> None:
@@ -316,9 +366,22 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
         except Exception:
             pass
 
+    async def _route_guard(route):
+        try:
+            if _is_private_or_local_url(route.request.url):
+                await route.abort()
+                return
+            await route.continue_()
+        except Exception:
+            try:
+                await route.abort()
+            except Exception:
+                pass
+
     deadline = time.monotonic() + timeout
     try:
         context = await browser.new_context()
+        await context.route("**/*", _route_guard)
         page = await context.new_page()
         page.on("response", on_resp)
         try:
@@ -342,12 +405,12 @@ async def _probe(parser_url: str, vip_url: str, timeout: float) -> str | None:
     finally:
         if page is not None:
             try:
-                await page.close()
+                await asyncio.wait_for(page.close(), timeout=3.0)
             except Exception:
                 pass
         if context is not None:
             try:
-                await context.close()
+                await asyncio.wait_for(context.close(), timeout=3.0)
             except Exception:
                 pass
         await _release_active_page()
@@ -392,7 +455,12 @@ async def _parse(vip_url: str, timeout: float = 12.0,
         for t in pending_cancel:
             t.cancel()
         if pending_cancel:
-            await asyncio.gather(*pending_cancel, return_exceptions=True)
+            async def _drain_cancelled(cancelled_tasks):
+                await asyncio.gather(*cancelled_tasks, return_exceptions=True)
+
+            cleanup = asyncio.create_task(_drain_cancelled(pending_cancel))
+            _bg_cleanup_tasks.add(cleanup)
+            cleanup.add_done_callback(_bg_cleanup_tasks.discard)
 
 
 @app.get("/health")
@@ -469,4 +537,10 @@ async def jx_parse(
 
 if __name__ == "__main__":
     bind_host = os.environ.get("JX_BIND_HOST", "127.0.0.1")
+    is_loopback = bind_host in ("127.0.0.1", "::1", "localhost")
+    if not is_loopback and not _INTERNAL_TOKEN:
+        if os.environ.get("JX_REQUIRE_TOKEN", "").strip() == "1":
+            print(f"[jx] ERROR: refusing to bind non-loopback {bind_host} without JX_API_TOKEN/JX_PARSE_TOKEN", flush=True)
+            sys.exit(1)
+        print(f"[jx] WARNING: binding non-loopback {bind_host} without JX_API_TOKEN/JX_PARSE_TOKEN", flush=True)
     uvicorn.run(app, host=bind_host, port=8001, log_level="info")

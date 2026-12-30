@@ -198,7 +198,7 @@ public class LivePlayActivity extends BaseActivity {
     private LivePlayerManager livePlayerManager = new LivePlayerManager();
     private final com.github.tvbox.osc.util.LiveRouteCooldown liveRouteCooldown = new com.github.tvbox.osc.util.LiveRouteCooldown();
     // 直播源自动降级标记：防止空源之间循环切换，成功出频道后由 initLiveState 重置
-    private boolean liveSourceFallbackTried = false;
+    private final java.util.Set<Integer> mAttemptedFallbackLiveSourceIndices = new java.util.HashSet<>();
     private ArrayList<Integer> channelGroupPasswordConfirmed = new ArrayList<>();
 
 //EPG   by 龍
@@ -3150,6 +3150,22 @@ public class LivePlayActivity extends BaseActivity {
                         break;
                     case VideoView.STATE_ERROR:
                     case VideoView.STATE_PLAYBACK_COMPLETED:
+                        // 回看/时移结束或异常时干净退出回看，不污染直播态标志
+                        if (isBack || isSHIYI) {
+                            LOG.i("echo-live-catchup-end playState:" + playState);
+                            isBack = false;
+                            isSHIYI = false;
+                            backcontroller.setVisibility(View.GONE);
+                            ll_right_top_huikan.setVisibility(View.GONE);
+                            hideSwitchChannelSnapshot();
+                            if (currentLiveChannelItem != null && mVideoView != null) {
+                                mVideoView.release();
+                                mVideoView.setUrl(wrapLivePlayUrl(currentLiveChannelItem.getUrl()), liveChannelHeader());
+                                mVideoView.start();
+                                showProgressBars(false);
+                            }
+                            break;
+                        }
                         // 错误或播放结束状态：播放器遇到错误或播放完毕时，
                         // 记录失败线路短期冷却并等待自动切换至备选源
                         if (currentLiveChannelItem != null && playState == VideoView.STATE_ERROR) {
@@ -3260,6 +3276,10 @@ public class LivePlayActivity extends BaseActivity {
                     return;
                 }
                 Integer[] groupChannelIndex = getNextChannel(Hawk.get(HawkConfig.LIVE_CHANNEL_REVERSE, false) ? -1 : 1);
+                if (groupChannelIndex[0] == currentChannelGroupIndex && groupChannelIndex[1] == currentLiveChannelIndex) {
+                    showLivePlaybackError();
+                    return;
+                }
                 playChannel(groupChannelIndex[0], groupChannelIndex[1], false);
             } else {
                 playNextSource();
@@ -3455,11 +3475,15 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private void clickLiveChannel(int position) {
+        clickLiveChannel(liveChannelGroupAdapter.getSelectedGroupIndex(), position);
+    }
+
+    private void clickLiveChannel(int groupIndex, int position) {
         if (tvLeftChannelListLayout.getVisibility() == View.VISIBLE) {
             mHandler.removeCallbacks(mHideChannelListRun);
             mHandler.post(mHideChannelListRun); // 修复: 选台后立即关闭选台菜单(原为延迟6秒)
         }
-        playChannel(liveChannelGroupAdapter.getSelectedGroupIndex(), position, false);
+        playChannel(groupIndex, position, false);
     }
 
     private void initSettingGroupView() {
@@ -3721,6 +3745,7 @@ public class LivePlayActivity extends BaseActivity {
                 int configSourceIndex = getPreferredLiveRefreshSourceIndex();
                 liveSettingItemAdapter.selectItem(position, true, true);
                 if (value.equals(oldLiveApi)) break;
+                mAttemptedFallbackLiveSourceIndices.clear();
                 Hawk.put(HawkConfig.LIVE_API_URL, value);
                 HistoryHelper.setLiveApiHistory(value);
                 ApiConfig.get().refreshLiveApiHistoryItems();
@@ -3730,6 +3755,7 @@ public class LivePlayActivity extends BaseActivity {
                         mHandler.post(new Runnable() {
                             @Override
                             public void run() {
+                                if (isFinishing() || isDestroyed()) return;
                                 refreshLiveChannelListAndPlay(configChannelName, configSourceIndex);
                             }
                         });
@@ -3740,6 +3766,7 @@ public class LivePlayActivity extends BaseActivity {
                         mHandler.post(new Runnable() {
                             @Override
                             public void run() {
+                                if (isFinishing() || isDestroyed()) return;
                                 if (mVideoView != null) mVideoView.release();
                                 ApiConfig.get().refreshLiveApiHistoryItems();
                                 setEmptyLiveChannelList(false);
@@ -3753,6 +3780,7 @@ public class LivePlayActivity extends BaseActivity {
                         mHandler.post(new Runnable() {
                             @Override
                             public void run() {
+                                if (isFinishing() || isDestroyed()) return;
                                 ToastUtil.info(LivePlayActivity.this, msg);
                             }
                         });
@@ -4053,8 +4081,8 @@ public class LivePlayActivity extends BaseActivity {
                                 }
                                 liveChannelGroupList.clear();
                                 liveChannelGroupList.addAll(list);
-                                // 成功解析出频道，重置降级标记，允许下次空源时再次自动切换
-                                liveSourceFallbackTried = false;
+                                // 成功解析出频道，重置降级记录，允许下次空源时再次自动切换
+                                mAttemptedFallbackLiveSourceIndices.clear();
                                 LivePlayActivity.this.showSuccess();
                                 initLiveState();
                             });
@@ -4377,10 +4405,18 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private void loadChannelGroupDataAndPlay(int groupIndex, int liveChannelIndex) {
+        if (isNeedInputPassword(groupIndex)) {
+            showPasswordDialog(groupIndex, liveChannelIndex);
+            return;
+        }
+        mLastChannelGroupIndex = groupIndex;
+        if (liveChannelGroupAdapter != null) {
+            liveChannelGroupAdapter.setSelectedGroupIndex(groupIndex);
+        }
         loadChannelGroupData(groupIndex);
 
         if (liveChannelIndex > -1) {
-            clickLiveChannel(liveChannelIndex);
+            clickLiveChannel(groupIndex, liveChannelIndex);
             mChannelGroupView.scrollToPosition(groupIndex);
             mLiveChannelView.scrollToPosition(liveChannelIndex);
         }
@@ -4775,30 +4811,27 @@ public class LivePlayActivity extends BaseActivity {
      *         false 表示没有可切换的线路或全部失败，调用方走原有的空列表逻辑。
      */
     private boolean tryFallbackToNextLiveSource() {
-        // 防止递归：fallback 只自动尝试一次，避免空源之间相互死循环
-        if (liveSourceFallbackTried) {
-            LOG.i("echo-live-fallback: already tried, give up");
-            return false;
-        }
         JsonArray liveGroups = Hawk.get(HawkConfig.LIVE_GROUP_LIST, new JsonArray());
         if (liveGroups == null || liveGroups.size() <= 1) {
             LOG.i("echo-live-fallback: no alternative source, size=" + (liveGroups == null ? 0 : liveGroups.size()));
             return false;
         }
         int currentIndex = ApiConfig.getLiveGroupIndex();
-        // 从当前线路的下一条开始，环形遍历所有线路
+        mAttemptedFallbackLiveSourceIndices.add(currentIndex);
+        // 从当前线路的下一条开始，环形遍历所有尚未尝试的线路
         for (int step = 1; step < liveGroups.size(); step++) {
             int next = (currentIndex + step) % liveGroups.size();
-            if (next == currentIndex) continue;
+            if (next == currentIndex || mAttemptedFallbackLiveSourceIndices.contains(next)) continue;
             try {
                 JsonObject nextObj = liveGroups.get(next).getAsJsonObject();
                 String nextName = nextObj.has("name") ? nextObj.get("name").getAsString() : ("线路" + (next + 1));
                 LOG.i("echo-live-fallback: try switch to index=" + next + " name=" + nextName);
-                liveSourceFallbackTried = true;
+                mAttemptedFallbackLiveSourceIndices.add(next);
                 final int targetIndex = next;
                 mHandler.post(new Runnable() {
                     @Override
                     public void run() {
+                        if (isFinishing() || isDestroyed()) return;
                         // 与"多源切换"菜单相同的切换路径：更新索引 -> 重新加载 -> 刷新列表
                         ApiConfig.setLiveGroupIndex(targetIndex);
                         ApiConfig.get().loadLiveApi(liveGroups.get(targetIndex).getAsJsonObject());
@@ -4815,6 +4848,7 @@ public class LivePlayActivity extends BaseActivity {
                 LOG.i("echo-live-fallback: switch error " + th.getMessage());
             }
         }
+        LOG.i("echo-live-fallback: all sources exhausted, tried=" + mAttemptedFallbackLiveSourceIndices);
         return false;
     }
 

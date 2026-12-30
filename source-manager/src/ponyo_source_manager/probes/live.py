@@ -310,6 +310,8 @@ def _normalize_channel_name(name: str) -> str:
         "广东体育频道": "广东体育",
         "上海纪实": "上海纪实人文",
         "东方纪实": "上海纪实人文",
+        "东方纪实人文": "上海纪实人文",
+        "SMG纪实": "上海纪实人文",
         "SMG纪实人文": "上海纪实人文",
         "百视通纪实人文": "上海纪实人文",
         "上海纪实频道": "上海纪实人文",
@@ -318,10 +320,12 @@ def _normalize_channel_name(name: str) -> str:
         "上视纪实人文": "上海纪实人文",
         "重庆科教": "重庆纪实",
         "CQTV科教": "重庆纪实",
+        "CQTV纪实": "重庆纪实",
         "重庆科教频道": "重庆纪实",
         "重庆纪实科教": "重庆纪实",
         "凤凰卫视香港台": "凤凰香港",
         "凤凰卫视香港": "凤凰香港",
+        "鳳凰衛視香港": "凤凰香港",
         "鳳凰衛視香港台": "凤凰香港",
         "鳳凰香港": "凤凰香港",
         "凤凰香港台": "凤凰香港",
@@ -352,7 +356,7 @@ def _normalize_channel_name(name: str) -> str:
     if cctv_match:
         suffix = "P" if cctv_match.group(2) == "P" else ""
         return f"CCTV{int(cctv_match.group(1))}{suffix}"
-    value = re.sub(r"(综合|频道|高清|超高清)$", "", value)
+    value = re.sub(r"(综合|频道|超清|高清|超高清)$", "", value)
     return alias_map.get(value, value)
 
 
