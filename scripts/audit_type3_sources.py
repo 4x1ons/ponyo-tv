@@ -38,6 +38,9 @@ BAD_PAGE_MARKERS = (
     "跑路",
     "随机图片接口",
     "跳转提示",
+    "地址发布页",
+    "永久地址发布页",
+    "正在跳转",
 )
 
 
@@ -144,6 +147,39 @@ def _dex_has_process_exit_method(dex: bytes) -> bool:
             cls_idx, _, name_idx = struct.unpack_from("<HHI", dex, off)
             if (_type(cls_idx), _str(name_idx)) in _PROCESS_EXIT_METHODS:
                 return True
+    except Exception:
+        return False
+    return False
+
+
+_NATIVE_GUARD_MARKERS = (
+    b"Lcom/github/catvod/spider/DexNative;",
+    b"Lcom/github/catvod/spider/BaseSpiderGuard;",
+)
+
+
+def _dex_has_native_guard(dex: bytes) -> bool:
+    """检测 DEX 是否包含 DexNative / BaseSpiderGuard 原生 .so 加壳类。"""
+    if not dex:
+        return False
+    return any(marker in dex for marker in _NATIVE_GUARD_MARKERS)
+
+
+def is_native_guard_jar_bytes(jar_bytes: bytes) -> bool:
+    """检测 JAR 内任一 DEX 是否包含第三方原生 .so 加壳类（易引发 ART SIGABRT）。"""
+    if not jar_bytes:
+        return False
+    buf = jar_bytes
+    if not zipfile.is_zipfile(io.BytesIO(buf)):
+        pk = buf.find(b"PK\x03\x04")
+        if pk <= 0:
+            return False
+        buf = buf[pk:]
+    try:
+        with zipfile.ZipFile(io.BytesIO(buf)) as zf:
+            for name in zf.namelist():
+                if name.endswith(".dex") and _dex_has_native_guard(zf.read(name)):
+                    return True
     except Exception:
         return False
     return False
@@ -282,7 +318,9 @@ def audit_subscription(
                     reasons.append("jar_truncated")
                 else:
                     has_init, has_kill, has_pkg = is_dangerous_jar_bytes(jb)
-                    if has_init and (has_kill or has_pkg):
+                    if is_native_guard_jar_bytes(jb):
+                        reasons.append("native_guard_dexnative")
+                    elif has_init and (has_kill or has_pkg):
                         reasons.append("dangerous_jar")
                     elif not jar_has_spider_class(jb, cls_name):
                         reasons.append(f"class_missing:{cls_name}")
@@ -348,7 +386,7 @@ def audit_subscription(
         for item in issues
         if item["key"] and (
             item["key"] not in RESCUED_KEYS
-            or "dangerous_jar" in (item.get("reasons") or [])
+            or _has_hard_block_reason(item.get("reasons") or [])
         )
     })
     return {
@@ -358,6 +396,13 @@ def audit_subscription(
         "issues": issues,
         "blocked_keys": blocked_keys,
     }
+
+
+_HARD_BLOCK_REASONS = frozenset({"dangerous_jar", "native_guard_dexnative"})
+
+
+def _has_hard_block_reason(reasons: list[str] | tuple[str, ...]) -> bool:
+    return any(r in _HARD_BLOCK_REASONS for r in (reasons or ()))
 
 
 TRANSIENT_REASON_PREFIXES = ("ext_err:", "target_down:ERR:", "jar_fetch:ERR:")
@@ -382,7 +427,7 @@ def apply_consecutive_block_policy(
         reasons = [str(x) for x in (item.get("reasons") or [])]
         if not key:
             continue
-        if key in RESCUED_KEYS and "dangerous_jar" not in reasons:
+        if key in RESCUED_KEYS and not _has_hard_block_reason(reasons):
             continue
         if any(is_hard_failure_reason(r) for r in reasons):
             blocked.add(key)
@@ -464,7 +509,7 @@ def main() -> None:
     danger_keys = {
         str(it.get("key") or "").strip()
         for it in (report.get("issues") or [])
-        if "dangerous_jar" in (it.get("reasons") or [])
+        if _has_hard_block_reason(it.get("reasons") or [])
     }
     blocked_keys, new_blocked_until = merge_blocked_with_cooldown(
         newly_blocked,

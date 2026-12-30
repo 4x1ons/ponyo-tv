@@ -141,7 +141,28 @@ HARD_ADULT_CATEGORY_TOKENS: tuple[str, ...] = (
     "18av",
     "missav",
     "hanime",
+    "里番",
+    "肉番",
+    "女友的朋友",
+    "无修版动漫",
+    "无修正动漫",
 )
+
+SPORTS_REPLAY_TITLE_RE = re.compile(
+    r"\d{1,2}月\d{1,2}日.*(?:赛季|英超|NBA|CBA|欧冠|西甲|意甲|德甲|法甲|世界杯|中超).*(?:vs|VS)",
+    re.I,
+)
+
+
+def is_filtered_vod_title(title: str = "") -> bool:
+    """Return True for known ecchi/hentai anime leaks or non-movie sports match replays."""
+    text = str(title or "").strip()
+    if not text:
+        return False
+    low = text.lower()
+    if any(tok in low for tok in ("里番", "肉番", "女友的朋友", "无修版动漫", "无修正动漫")):
+        return True
+    return bool(SPORTS_REPLAY_TITLE_RE.search(text))
 
 ADULT_VOD_CODE_RE = re.compile(
     r"(?<![A-Za-z0-9])("
