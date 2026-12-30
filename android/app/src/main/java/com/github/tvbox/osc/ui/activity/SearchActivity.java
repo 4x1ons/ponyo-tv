@@ -710,10 +710,22 @@ public class SearchActivity extends BaseActivity {
 
                         @Override
                         public String convertResponse(okhttp3.Response response) throws Throwable {
-                            return response.body().string();
+                            return readSuccessfulBody(response);
                         }
                     });
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static String readSuccessfulBody(okhttp3.Response response) throws java.io.IOException {
+        if (response == null) {
+            throw new java.io.IOException("empty response");
+        }
+        try (okhttp3.Response r = response) {
+            if (!r.isSuccessful() || r.body() == null) {
+                throw new java.io.IOException("HTTP " + r.code());
+            }
+            return r.body().string();
         }
     }
 
@@ -849,7 +861,7 @@ public class SearchActivity extends BaseActivity {
 
                     @Override
                     public String convertResponse(okhttp3.Response response) throws Throwable {
-                        return response.body().string();
+                        return readSuccessfulBody(response);
                     }
                 });
     }
@@ -975,7 +987,7 @@ public class SearchActivity extends BaseActivity {
 
                     @Override
                     public String convertResponse(okhttp3.Response response) throws Throwable {
-                        return response.body().string();
+                        return readSuccessfulBody(response);
                     }
                 });
 

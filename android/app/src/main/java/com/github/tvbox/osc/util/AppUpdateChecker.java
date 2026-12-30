@@ -502,25 +502,7 @@ public final class AppUpdateChecker {
             root.addView(bar, lp);
 
             final DownloadHandle[] handleRef = new DownloadHandle[1];
-            AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                    .setTitle("正在下载更新")
-                    .setView(root)
-                    .setCancelable(!info.force);
-            if (!info.force) {
-                builder.setNegativeButton("取消下载", (d, which) -> {
-                    if (handleRef[0] != null) handleRef[0].cancel();
-                    d.dismiss();
-                });
-                builder.setOnCancelListener(d -> {
-                    if (handleRef[0] != null) handleRef[0].cancel();
-                });
-            }
-            AlertDialog dialog = builder.create();
-            dialog.show();
-            dlgRef[0] = dialog;
-            msgRef[0] = msgView;
-            barRef[0] = bar;
-            handleRef[0] = downloadApkAsync(activity, info, new DownloadCallback() {
+            final DownloadCallback uiCallback = new DownloadCallback() {
                 @Override
                 public void onProgress(long downloadedBytes, long totalBytes, int percent) {
                     if (dlgRef[0] != null && dlgRef[0].isShowing()) {
@@ -561,49 +543,48 @@ public final class AppUpdateChecker {
                     if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
                     ToastUtil.info(activity, "更新失败：" + message);
                 }
-            });
+            };
+            AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+                    .setTitle("正在下载更新")
+                    .setView(root)
+                    .setCancelable(!info.force);
+            if (!info.force) {
+                builder.setNegativeButton("取消下载", (d, which) -> {
+                    if (handleRef[0] != null) handleRef[0].cancel();
+                    d.dismiss();
+                });
+                builder.setOnCancelListener(d -> {
+                    if (handleRef[0] != null) handleRef[0].cancel();
+                });
+            }
+            AlertDialog dialog = builder.create();
+            dialog.show();
+            dlgRef[0] = dialog;
+            msgRef[0] = msgView;
+            barRef[0] = bar;
+            handleRef[0] = downloadApkAsync(activity, info, uiCallback);
             return;
         } catch (Throwable ignored) {
         }
         downloadApkAsync(activity, info, new DownloadCallback() {
             @Override
             public void onProgress(long downloadedBytes, long totalBytes, int percent) {
-                if (dlgRef[0] != null && dlgRef[0].isShowing()) {
-                    if (barRef[0] != null) {
-                        if (percent >= 0) {
-                            barRef[0].setIndeterminate(false);
-                            barRef[0].setProgress(percent);
-                        } else {
-                            barRef[0].setIndeterminate(true);
-                        }
-                    }
-                    if (msgRef[0] != null) {
-                        msgRef[0].setText(formatProgressText(downloadedBytes, totalBytes, percent));
-                    }
-                }
             }
 
             @Override
             public void onVerifying() {
-                if (dlgRef[0] != null && dlgRef[0].isShowing()) {
-                    if (barRef[0] != null) barRef[0].setIndeterminate(true);
-                    if (msgRef[0] != null) msgRef[0].setText("正在校验安装包...");
-                }
             }
 
             @Override
             public void onCompleted(File apkFile) {
-                if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
             }
 
             @Override
             public void onCancelled() {
-                if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
             }
 
             @Override
             public void onError(String message) {
-                if (dlgRef[0] != null && dlgRef[0].isShowing()) dlgRef[0].dismiss();
                 ToastUtil.info(activity, "更新失败：" + message);
             }
         });
@@ -642,19 +623,15 @@ public final class AppUpdateChecker {
     }
 
     private static String fetchString(String url) {
-        Response resp = null;
-        try {
-            Request req = new Request.Builder()
-                    .url(url)
-                    .header("Cache-Control", "no-cache")
-                    .build();
-            resp = httpClient().newCall(req).execute();
+        Request req = new Request.Builder()
+                .url(url)
+                .header("Cache-Control", "no-cache")
+                .build();
+        try (Response resp = httpClient().newCall(req).execute()) {
             if (!resp.isSuccessful() || resp.body() == null) return "";
             return resp.body().string();
         } catch (Throwable ignored) {
             return "";
-        } finally {
-            if (resp != null) closeQuietly(resp.body());
         }
     }
 

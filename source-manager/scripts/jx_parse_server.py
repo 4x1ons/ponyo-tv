@@ -47,8 +47,13 @@ FALLBACK_PARSERS = [
 ]
 
 M3U8_RE = re.compile(r"\.(m3u8|mp4|ts)(\?|$)", re.I)
-BAD_RE = re.compile(r"404|not found|error|m1907\.top/.*?/video\.mp4", re.I)
+BAD_RE = re.compile(
+    r"404|not found|error|m1907\.top/.*?/video\.mp4|kjjsaas-sh\.oss-cn-shanghai\.aliyuncs\.com",
+    re.I,
+)
 _MIN_DIRECT_MEDIA_BYTES = 65536
+_MIN_DIRECT_DURATION_S = 180.0
+_SMALL_DIRECT_MEDIA_BYTES = 5 * 1024 * 1024
 
 def norm_flag(flag: str) -> str:
     """平台 flag 别名归一化：drpyS 返回中文站名（优酷/腾讯/芒果/爱奇艺，可能带空格/后缀），
@@ -246,9 +251,38 @@ async def _release_active_page() -> None:
 _DEFAULT_URLOPEN = urllib.request.urlopen
 
 
+def _probe_direct_duration_s(url: str, timeout: float = 5.0) -> float | None:
+    """Probe real duration of a direct media URL via ffprobe; return None if unavailable."""
+    import subprocess as _sp
+
+    try:
+        r = _sp.run(
+            [
+                "ffprobe",
+                "-v", "error",
+                "-protocol_whitelist", "http,https,tcp,tls,crypto",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                "-i", url,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        if r.returncode != 0:
+            return None
+        raw = (r.stdout or "").strip()
+        if not raw or raw.lower() == "n/a":
+            return None
+        return float(raw)
+    except Exception:
+        return None
+
+
 def _probe_direct_media(url: str, timeout: float = 5.0) -> bool:
-    """用无自定义 Referer 的 Range GET 校验非 m3u8 直链，过滤 403/JSON/HTML/极小假视频（含 SSRF 校验）。"""
+    """用无自定义 Referer 的 Range GET 校验非 m3u8 直链，过滤 403/JSON/HTML/极小假视频及短占位片（含 SSRF 校验）。"""
     use_mocked_urlopen = urllib.request.urlopen is not _DEFAULT_URLOPEN
+    safe_url = url
     if use_mocked_urlopen:
         req = urllib.request.Request(
             url,
@@ -300,6 +334,14 @@ def _probe_direct_media(url: str, timeout: float = 5.0) -> bool:
             if stripped.startswith((b"{", b"[", b"<!doctype", b"<html", b"<?xml", b"<xml")):
                 print(f"[jx] skip direct non-media body {url[:160]}", flush=True)
                 return False
+            if not use_mocked_urlopen or _probe_direct_duration_s is not _DEFAULT_PROBE_DIRECT_DURATION:
+                dur = _probe_direct_duration_s(safe_url, timeout=min(timeout, 6.0))
+                if dur is not None and dur < _MIN_DIRECT_DURATION_S:
+                    print(f"[jx] skip direct short_dur={dur:.2f}s {url[:160]}", flush=True)
+                    return False
+                if dur is None and total_size is not None and total_size < _SMALL_DIRECT_MEDIA_BYTES:
+                    print(f"[jx] skip direct small_unknown_dur={total_size} {url[:160]}", flush=True)
+                    return False
             return True
         finally:
             getattr(resp, "close", lambda: None)()
@@ -309,6 +351,9 @@ def _probe_direct_media(url: str, timeout: float = 5.0) -> bool:
     except Exception as e:
         print(f"[jx] skip direct err={type(e).__name__} {url[:160]}", flush=True)
         return False
+
+
+_DEFAULT_PROBE_DIRECT_DURATION = _probe_direct_duration_s
 
 
 def _media_usable(url: str) -> bool:

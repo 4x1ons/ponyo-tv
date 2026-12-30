@@ -607,8 +607,7 @@ public class PlayFragment extends BaseLazyFragment {
                 searchSubtitleDialog.setSubtitleLoader(new SearchSubtitleDialog.SubtitleLoader() {
                     @Override
                     public void loadSubtitle(Subtitle subtitle) {
-                        if (!isAdded()) return;
-                        requireActivity().runOnUiThread(new Runnable() {
+                        runOnUiThreadSafely(new Runnable() {
                             @Override
                             public void run() {
                                 String zimuUrl = subtitle.getUrl();
@@ -803,33 +802,47 @@ public class PlayFragment extends BaseLazyFragment {
      * 以带 300ms 延迟的方式展示缓冲 spinner；{@code msg} 作为慢网提示文案，
      * 超过 3s 未结束时才会浮现。快速完成的请求完全不闪 Loading。
      */
+    private void runOnUiThreadSafely(Runnable action) {
+        if (action == null || !isAdded()) return;
+        androidx.fragment.app.FragmentActivity act = getActivity();
+        if (act == null || act.isFinishing() || act.isDestroyed()) return;
+        act.runOnUiThread(() -> {
+            if (!isAdded() || act.isFinishing() || act.isDestroyed() || getView() == null) return;
+            action.run();
+        });
+    }
+
     void setTip(String msg, boolean loading, boolean err) {
-        if (!isAdded()) return;
-        requireActivity().runOnUiThread(new Runnable() { //影魔
+        runOnUiThreadSafely(new Runnable() { //影魔
             @Override
             public void run() {
-                // 文案立即可见（它本身就是用户可读的状态说明），spinner 走延迟调度
-                mPlayLoadTip.setText(msg);
-                mPlayLoadTip.setVisibility(View.VISIBLE);
-                if (loading) {
-                    mPlayLoadingIndicator.show();
-                } else {
-                    mPlayLoadingIndicator.hide();
+                if (mPlayLoadTip != null) {
+                    // 文案立即可见（它本身就是用户可读的状态说明），spinner 走延迟调度
+                    mPlayLoadTip.setText(msg);
+                    mPlayLoadTip.setVisibility(View.VISIBLE);
                 }
-                mPlayLoadErr.setVisibility(err ? View.VISIBLE : View.GONE);
+                if (mPlayLoadingIndicator != null) {
+                    if (loading) {
+                        mPlayLoadingIndicator.show();
+                    } else {
+                        mPlayLoadingIndicator.hide();
+                    }
+                }
+                if (mPlayLoadErr != null) {
+                    mPlayLoadErr.setVisibility(err ? View.VISIBLE : View.GONE);
+                }
             }
         });
     }
 
     void hideTip() {
-        mPlayLoadTip.setVisibility(View.GONE);
-        mPlayLoadingIndicator.hide();
-        mPlayLoadErr.setVisibility(View.GONE);
+        if (mPlayLoadTip != null) mPlayLoadTip.setVisibility(View.GONE);
+        if (mPlayLoadingIndicator != null) mPlayLoadingIndicator.hide();
+        if (mPlayLoadErr != null) mPlayLoadErr.setVisibility(View.GONE);
     }
 
     void hideTipOnUiThread() {
-        if (!isAdded()) return;
-        requireActivity().runOnUiThread(new Runnable() {
+        runOnUiThreadSafely(new Runnable() {
             @Override
             public void run() {
                 hideTip();
@@ -846,7 +859,7 @@ public class PlayFragment extends BaseLazyFragment {
         if (!autoRetry()) {
             cancelPlayTimeout();
             if (!isAdded()) return true;  // fragment 已分离，无需展示错误面板
-            requireActivity().runOnUiThread(new Runnable() {
+            runOnUiThreadSafely(new Runnable() {
                 @Override
                 public void run() {
                     if (previewMode) {
@@ -901,7 +914,7 @@ public class PlayFragment extends BaseLazyFragment {
         if (mActivity == null) return;
         if (!isAdded()) return;
         final String finalUrl = url;
-        requireActivity().runOnUiThread(new Runnable() {
+        runOnUiThreadSafely(new Runnable() {
             @Override
             public void run() {
                 stopParse();
@@ -912,12 +925,14 @@ public class PlayFragment extends BaseLazyFragment {
                         try {
                             int playerType = mVodPlayerCfg.getInt("pl");
                             if (playerType >= 10) {
+                                androidx.fragment.app.FragmentActivity act = getActivity();
+                                if (act == null || act.isFinishing() || act.isDestroyed()) return;
                                 VodInfo.VodSeries vs = getCurrentSeries(mVodInfo.playFlag, mVodInfo.playIndex);
                                 String playTitle = mVodInfo.name + (vs == null || TextUtils.isEmpty(vs.name) ? "" : " " + vs.name);
                                 setTip("调用外部播放器" + PlayerHelper.getPlayerName(playerType) + "进行播放", true, false);
                                 boolean callResult = false;
                                 long progress = getSavedProgress(progressKey);
-                                callResult = PlayerHelper.runExternalPlayer(playerType, requireActivity(), url, playTitle, playSubtitle, headers, progress);
+                                callResult = PlayerHelper.runExternalPlayer(playerType, act, url, playTitle, playSubtitle, headers, progress);
                                 setTip("调用外部播放器" + PlayerHelper.getPlayerName(playerType) + (callResult ? "成功" : "失败"), callResult, !callResult);
                                 return;
                             }
@@ -1587,8 +1602,8 @@ public class PlayFragment extends BaseLazyFragment {
                 allowSwitchPlayer = false;
                 if (!switchSkipped) {
                     autoSwitchedPlayerType = playerType;
-                    if (isAdded() && !previewMode) {
-                        requireActivity().runOnUiThread(() -> ToastUtil.info(mContext, "解码异常，已自动切换备用内核"));
+                    if (!previewMode) {
+                        runOnUiThreadSafely(() -> ToastUtil.info(mContext, "解码异常，已自动切换备用内核"));
                     }
                     stopParse();
                     initParseLoadFound();
@@ -1657,14 +1672,12 @@ public class PlayFragment extends BaseLazyFragment {
         final long preProgress = Math.max(savedProgress, mVideoView == null ? 0 : mVideoView.getCurrentPosition());
         LOG.i("echo-autoRetry switch line: " + mVodInfo.playFlag + " -> " + flagToSwitch);
         // 显示切换线路提示
-        if (isAdded()) {
-            requireActivity().runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    ToastUtil.info(mContext, "自动切换线路: " + flagToSwitch);
-                }
-            });
-        }
+        runOnUiThreadSafely(new Runnable() {
+            @Override
+            public void run() {
+                ToastUtil.info(mContext, "自动切换线路: " + flagToSwitch);
+            }
+        });
         // 切换到新线路
         mVodInfo.playFlag = flagToSwitch;
         mVodInfo.playIndex = nextIndex;
@@ -2443,8 +2456,7 @@ public class PlayFragment extends BaseLazyFragment {
                     } else {
                         HashMap<String, String> headers = getHeaders(rs);
                         if (rs.has("jxFrom")) {
-                            if(!isAdded())return;
-                            requireActivity().runOnUiThread(new Runnable() {
+                            runOnUiThreadSafely(new Runnable() {
                                 @Override
                                 public void run() {
                                     ToastUtil.info(mContext, "解析来自:" + rs.optString("jxFrom"));
@@ -2732,8 +2744,7 @@ public class PlayFragment extends BaseLazyFragment {
                             if (rs.has("ua")) {
                                 webUserAgent = rs.optString("ua").trim();
                             }
-                            if(!isAdded())return;
-                            requireActivity().runOnUiThread(new Runnable() {
+                            runOnUiThreadSafely(new Runnable() {
                                 @Override
                                 public void run() {
                                     String mixParseUrl = DefaultConfig.checkReplaceProxy(rs.optString("url", ""));
@@ -2765,8 +2776,7 @@ public class PlayFragment extends BaseLazyFragment {
             if (rs.has("ua")) {
                 webUserAgent = rs.optString("ua").trim();
             }
-            if (!isAdded()) return;
-            requireActivity().runOnUiThread(new Runnable() {
+            runOnUiThreadSafely(new Runnable() {
                 @Override
                 public void run() {
                     String mixParseUrl = DefaultConfig.checkReplaceProxy(rs.optString("url", ""));
@@ -2788,8 +2798,7 @@ public class PlayFragment extends BaseLazyFragment {
         }
         HashMap<String, String> headers = getHeaders(rs);
         if (rs.has("jxFrom")) {
-            if(!isAdded())return;
-            requireActivity().runOnUiThread(new Runnable() {
+            runOnUiThreadSafely(new Runnable() {
                 @Override
                 public void run() {
                     ToastUtil.info(mContext, "解析来自:" + rs.optString("jxFrom"));
@@ -2855,8 +2864,7 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     void loadUrl(String url) {
-        if(!isAdded())return;
-        requireActivity().runOnUiThread(new Runnable() {
+        runOnUiThreadSafely(new Runnable() {
             @Override
             public void run() {
                 if (mXwalkWebView != null) {

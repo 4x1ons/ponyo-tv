@@ -451,7 +451,9 @@ def load_dynamic_direct_sources(
 
     if target_db.is_file() and max_extra > 0:
         try:
-            con = sqlite3.connect(str(target_db))
+            from ponyo_source_manager.core.db import connect as _db_connect, utc_cutoff_iso
+            cutoff_7d = utc_cutoff_iso(days=7)
+            con = _db_connect(target_db, readonly=True)
             try:
                 rows = con.execute(
                     "SELECT r.name, r.api, COALESCE(MAX(s.total_score), 0) AS best_score "
@@ -459,7 +461,7 @@ def load_dynamic_direct_sources(
                     "JOIN norm_source n ON n.fingerprint = mp.fingerprint "
                     "JOIN raw_source r ON r.id = n.raw_id "
                     "LEFT JOIN list_state ls ON ls.fingerprint = mp.fingerprint "
-                    "LEFT JOIN score_snapshot s ON s.fingerprint = mp.fingerprint "
+                    "LEFT JOIN score_snapshot s ON s.fingerprint = mp.fingerprint AND s.scored_at >= ? "
                     "WHERE mp.success = 1 "
                     "AND mp.quality_tier IN ('fhd', 'uhd') "
                     "AND COALESCE(ls.state, 'candidate') <> 'deny' "
@@ -467,7 +469,7 @@ def load_dynamic_direct_sources(
                     "GROUP BY n.fingerprint "
                     "ORDER BY (MAX(mp.quality_tier = 'uhd')) DESC, best_score DESC "
                     "LIMIT ?",
-                    (max_extra * 6,),
+                    (cutoff_7d, max_extra * 6),
                 ).fetchall()
             finally:
                 con.close()
@@ -567,10 +569,16 @@ def _get_direct_http_client() -> httpx.AsyncClient:
 
 
 def _store_direct_cache(cache_key: str, value: dict | None, *, ttl: float | None = None) -> None:
-    if len(_DIRECT_RESOLVE_CACHE) > 256:
-        _DIRECT_RESOLVE_CACHE.clear()
+    now = time.monotonic()
+    if len(_DIRECT_RESOLVE_CACHE) >= 256:
+        expired = [k for k, (exp, _v) in _DIRECT_RESOLVE_CACHE.items() if exp <= now]
+        for k in expired:
+            _DIRECT_RESOLVE_CACHE.pop(k, None)
+        while len(_DIRECT_RESOLVE_CACHE) >= 220:
+            oldest_k = min(_DIRECT_RESOLVE_CACHE, key=lambda k: _DIRECT_RESOLVE_CACHE[k][0])
+            _DIRECT_RESOLVE_CACHE.pop(oldest_k, None)
     eff_ttl = (_DIRECT_RESOLVE_TTL if value is not None else _DIRECT_NEG_TTL) if ttl is None else ttl
-    _DIRECT_RESOLVE_CACHE[cache_key] = (time.monotonic() + eff_ttl, value)
+    _DIRECT_RESOLVE_CACHE[cache_key] = (now + eff_ttl, value)
 
 
 async def _do_direct_resolve(norm_t, lang_bucket, season, ep_index, cache_key):

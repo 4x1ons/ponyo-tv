@@ -483,15 +483,29 @@ _GENERIC_TS_PREFIXES = frozenset({
     "segment", "seg", "chunk", "index", "live", "media",
     "stream", "playlist", "video", "ts", "hls", "part", "frag",
 })
+_NUMERIC_OR_TS_PREFIX_RE = re.compile(r"^[\d_-]+$")
+
+
+def _is_generic_ts_prefix(norm_prefix: str) -> bool:
+    if not norm_prefix or norm_prefix in _GENERIC_TS_PREFIXES:
+        return True
+    if len(norm_prefix) <= 2:
+        return True
+    if _NUMERIC_OR_TS_PREFIX_RE.fullmatch(norm_prefix):
+        return True
+    # Date/epoch timestamp prefixes (e.g. 20251201225425-01) collide across distinct channels
+    if re.search(r"\d{8,}", norm_prefix):
+        return True
+    return False
 
 
 def content_fingerprint(playlist_text: str, base_url: str = "") -> str:
     """从 m3u8 播放列表提取内容指纹，用于识别"同源中转串台"。
 
     优先取腾讯云 txspiseq（同一后端流该值相同）；
-    否则取首个 ts 分片前缀；遇到 segment/index/chunk 等通用前缀时
-    保留父目录（或基于 base_url 解析 host+目录），避免把 cctv1/segment 与
-    cctv2/segment 误判为同一频道而批量丢弃。
+    否则取首个 ts 分片前缀；遇到 segment/index/chunk 或纯数字/时间戳等通用前缀时
+    保留父目录（或基于 base_url 解析 host+目录），避免把不同频道同分钟切片
+    误判为同一频道而跨台误杀。
     """
     if not playlist_text:
         return ""
@@ -514,7 +528,8 @@ def content_fingerprint(playlist_text: str, base_url: str = "") -> str:
         prefix = m2.group(1) if m2 else ""
         norm_prefix = prefix.lower().rstrip("_-")
         is_abs = raw_path.startswith(("http://", "https://"))
-        if prefix and norm_prefix not in _GENERIC_TS_PREFIXES:
+        is_generic = _is_generic_ts_prefix(norm_prefix)
+        if not is_generic:
             if parent and not is_abs:
                 return f"ts:{parent}/{prefix}"
             return f"ts:{prefix}"
@@ -527,7 +542,8 @@ def content_fingerprint(playlist_text: str, base_url: str = "") -> str:
             parsed = urlparse(full)
             if parsed.hostname:
                 dir_path = (parsed.path or "").rsplit("/", 1)[0]
-                return f"ts:{parsed.hostname.lower()}{dir_path}/{norm_prefix or 'num'}"
+                if dir_path:
+                    return f"ts:{parsed.hostname.lower()}{dir_path}/{norm_prefix or 'num'}"
         return ""
     return ""
 
@@ -1374,7 +1390,27 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                 return None
 
     if not results:
-        return None
+        if cached_good:
+            grace_after_cross = [
+                {
+                    "url": c["url"],
+                    "latency_ms": int(c.get("latency_ms") or 9999),
+                    "res_tier": int(c.get("res_tier") or RES_TIER["720"]),
+                    "res_label": c.get("res_label") or "720p",
+                    "status": "candidate",
+                    "official_cdn": bool(c.get("official_cdn")),
+                    "fingerprint": "",
+                    "source_key": c.get("source_key") or "",
+                }
+                for c in cached_good
+                if c["url"] not in blocked_urls
+                and not (registry is not None and registry.is_banned_or_dead(norm, c["url"]))
+            ]
+            if grace_after_cross:
+                print(f"    [{norm}] 跨台过滤后无剩余线路，保留 {len(grace_after_cross)} 条宽容期历史已验证线路")
+                results = grace_after_cross
+        if not results:
+            return None
 
     def sort_key(r: dict) -> tuple:
         # verified 直连最优先；官方国内 CDN 优先于裸 IP / udpxy / .php 中转；>3s 高延迟降权
@@ -1432,7 +1468,27 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
         results = fp_deduped
 
     if not results:
-        return None
+        if cached_good:
+            grace_after_cross = [
+                {
+                    "url": c["url"],
+                    "latency_ms": int(c.get("latency_ms") or 9999),
+                    "res_tier": int(c.get("res_tier") or RES_TIER["720"]),
+                    "res_label": c.get("res_label") or "720p",
+                    "status": "candidate",
+                    "official_cdn": bool(c.get("official_cdn")),
+                    "fingerprint": "",
+                    "source_key": c.get("source_key") or "",
+                }
+                for c in cached_good
+                if c["url"] not in blocked_urls
+                and not (registry is not None and registry.is_banned_or_dead(norm, c["url"]))
+            ]
+            if grace_after_cross:
+                print(f"    [{norm}] 跨台过滤后无剩余线路，保留 {len(grace_after_cross)} 条宽容期历史已验证线路")
+                results = grace_after_cross
+        if not results:
+            return None
 
     # relay(参数选台中转)兜底过滤：若该频道已没有任何 verified/candidate 真实源,
     # 剩下的全是 relay, 说明此台只能靠"丢 id 的串台中转"播出, 画面必然是错的,

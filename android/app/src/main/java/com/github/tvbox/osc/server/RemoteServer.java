@@ -498,23 +498,25 @@ public class RemoteServer extends NanoHTTPD {
                         // G10: 规范化路径校验
                         File baseDir = new File(root).getCanonicalFile();
                         File targetDir = new File(baseDir, path == null ? "" : path).getCanonicalFile();
-                        if (!targetDir.getAbsolutePath().startsWith(baseDir.getAbsolutePath() + File.separator)
-                                && !targetDir.getAbsolutePath().equals(baseDir.getAbsolutePath())) {
+                        if (!isPathWithinBase(baseDir, targetDir)) {
                             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT, "Access denied");
                         }
                         for (String k : files.keySet()) {
                             if (k.startsWith("files-")) {
                                 String fn = params.get(k);
                                 String tmpFile = files.get(k);
+                                if (TextUtils.isEmpty(fn) || TextUtils.isEmpty(tmpFile)) {
+                                    continue;
+                                }
                                 File tmp = new File(tmpFile);
                                 File file = new File(targetDir, fn).getCanonicalFile();
-                                if (!file.getAbsolutePath().startsWith(baseDir.getAbsolutePath() + File.separator)) {
+                                if (!isPathWithinBase(baseDir, file) || file.equals(baseDir)) {
                                     continue;
                                 }
                                 if (file.exists())
                                     file.delete();
                                 if (tmp.exists()) {
-                                    if (fn.toLowerCase().endsWith(".zip")) {
+                                    if (fn.toLowerCase(Locale.US).endsWith(".zip")) {
                                         unzip(tmp, targetDir.getAbsolutePath());
                                     } else {
                                         FileUtils.copyFile(tmp, file);
@@ -528,11 +530,14 @@ public class RemoteServer extends NanoHTTPD {
                     } else if (fileName.equals("/newFolder")) {
                         String path = params.get("path");
                         String name = params.get("name");
+                        if (TextUtils.isEmpty(name)) {
+                            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, NanoHTTPD.MIME_PLAINTEXT, "Missing folder name");
+                        }
                         String root = Environment.getExternalStorageDirectory().getAbsolutePath();
                         // G10: 规范化路径校验
                         File baseDir = new File(root).getCanonicalFile();
                         File file = new File(baseDir, (path == null ? "" : path) + "/" + name).getCanonicalFile();
-                        if (!file.getAbsolutePath().startsWith(baseDir.getAbsolutePath() + File.separator)) {
+                        if (!isPathWithinBase(baseDir, file) || file.equals(baseDir)) {
                             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT, "Access denied");
                         }
                         if (!file.exists()) {
@@ -544,11 +549,14 @@ public class RemoteServer extends NanoHTTPD {
                         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
                     } else if (fileName.equals("/delFolder")) {
                         String path = params.get("path");
+                        if (TextUtils.isEmpty(path)) {
+                            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, NanoHTTPD.MIME_PLAINTEXT, "Missing path");
+                        }
                         String root = Environment.getExternalStorageDirectory().getAbsolutePath();
                         // G10: 规范化路径校验
                         File baseDir = new File(root).getCanonicalFile();
-                        File file = new File(baseDir, path == null ? "" : path).getCanonicalFile();
-                        if (!file.getAbsolutePath().startsWith(baseDir.getAbsolutePath() + File.separator)) {
+                        File file = new File(baseDir, path).getCanonicalFile();
+                        if (!isPathWithinBase(baseDir, file) || file.equals(baseDir)) {
                             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT, "Access denied");
                         }
                         if (file.exists()) {
@@ -557,11 +565,14 @@ public class RemoteServer extends NanoHTTPD {
                         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
                     } else if (fileName.equals("/delFile")) {
                         String path = params.get("path");
+                        if (TextUtils.isEmpty(path)) {
+                            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, NanoHTTPD.MIME_PLAINTEXT, "Missing path");
+                        }
                         String root = Environment.getExternalStorageDirectory().getAbsolutePath();
                         // G10: 规范化路径校验
                         File baseDir = new File(root).getCanonicalFile();
-                        File file = new File(baseDir, path == null ? "" : path).getCanonicalFile();
-                        if (!file.getAbsolutePath().startsWith(baseDir.getAbsolutePath() + File.separator)) {
+                        File file = new File(baseDir, path).getCanonicalFile();
+                        if (!isPathWithinBase(baseDir, file) || file.equals(baseDir)) {
                             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.FORBIDDEN, NanoHTTPD.MIME_PLAINTEXT, "Access denied");
                         }
                         if (file.exists()) {
@@ -570,7 +581,8 @@ public class RemoteServer extends NanoHTTPD {
                         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
                     }
                 } catch (Throwable th) {
-                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
+                    LOG.e("echo-remote-server-post-error: " + th.getMessage());
+                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "Error");
                 }
             }
         }
@@ -585,8 +597,16 @@ public class RemoteServer extends NanoHTTPD {
     }
 
     private Response handleProxy(IHTTPSession session) {
-        Map<String, String> params = session.getParms();
-        params.putAll(session.getHeaders());
+        Map<String, String> params = new HashMap<>();
+        Map<String, String> hdrs = session.getHeaders();
+        if (hdrs != null) {
+            params.putAll(hdrs);
+        }
+        Map<String, String> query = session.getParms();
+        if (query != null) {
+            // Query parameters always take precedence over HTTP headers
+            params.putAll(query);
+        }
         if (params.containsKey("do")) {
             boolean isDanmuProxy = "danmu".equals(params.get("do"));
             if (isDanmuProxy) normalizeDanmuParams(params);

@@ -118,21 +118,30 @@ def prune_old_history(
         deleted[table] = total
 
     if _table_exists(con, "score_snapshot"):
+        cand_cutoff = (
+            datetime.now(timezone.utc) - timedelta(days=min(int(retention_days), 7))
+        ).isoformat()
         has_list_state_ss = _table_exists(con, "list_state")
-        deny_ss_clause = (
-            " OR EXISTS (SELECT 1 FROM list_state ls "
-            "   WHERE ls.fingerprint = score_snapshot.fingerprint AND ls.state = 'deny')"
-            if has_list_state_ss
-            else ""
-        )
-        where_sql = (
-            "scored_at < ? AND ("
-            "  id NOT IN (SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint)"
-            f"{deny_ss_clause})"
-        )
+        if has_list_state_ss:
+            where_sql = (
+                "id NOT IN (SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint) AND ("
+                "  EXISTS (SELECT 1 FROM list_state ls "
+                "    WHERE ls.fingerprint = score_snapshot.fingerprint AND ls.state = 'deny') "
+                "  OR (scored_at < ? AND NOT EXISTS (SELECT 1 FROM list_state ls "
+                "    WHERE ls.fingerprint = score_snapshot.fingerprint AND ls.state = 'allow')) "
+                "  OR scored_at < ?"
+                ")"
+            )
+            params: tuple = (cand_cutoff, cutoff)
+        else:
+            where_sql = (
+                "scored_at < ? AND "
+                "id NOT IN (SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint)"
+            )
+            params = (cutoff,)
         if dry_run:
             cnt = con.execute(
-                f"SELECT COUNT(*) FROM score_snapshot WHERE {where_sql}", (cutoff,)
+                f"SELECT COUNT(*) FROM score_snapshot WHERE {where_sql}", params
             ).fetchone()[0]
             deleted["score_snapshot"] = int(cnt)
         else:
@@ -143,7 +152,7 @@ def prune_old_history(
                     "  SELECT id FROM score_snapshot "
                     f"  WHERE {where_sql} LIMIT ?"
                     ")",
-                    (cutoff, batch_size),
+                    (*params, batch_size),
                 )
                 con.commit()
                 n = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
@@ -227,17 +236,19 @@ def prune_old_history(
 
     if _table_exists(con, "security_finding"):
         has_list_state = _table_exists(con, "list_state")
-        deny_clause = (
-            " OR EXISTS (SELECT 1 FROM list_state ls "
-            "   WHERE ls.fingerprint = security_finding.fingerprint AND ls.state = 'deny')"
-            if has_list_state
-            else ""
-        )
-        where_sql = (
-            "scanned_at < ? AND ("
-            "  id NOT IN (SELECT MAX(id) FROM security_finding GROUP BY fingerprint, target_url)"
-            f"{deny_clause})"
-        )
+        if has_list_state:
+            where_sql = (
+                "id NOT IN (SELECT MAX(id) FROM security_finding GROUP BY fingerprint, target_url) AND ("
+                "  scanned_at < ? "
+                "  OR EXISTS (SELECT 1 FROM list_state ls "
+                "    WHERE ls.fingerprint = security_finding.fingerprint AND ls.state = 'deny')"
+                ")"
+            )
+        else:
+            where_sql = (
+                "scanned_at < ? AND "
+                "id NOT IN (SELECT MAX(id) FROM security_finding GROUP BY fingerprint, target_url)"
+            )
         if dry_run:
             cnt = con.execute(
                 f"SELECT COUNT(*) FROM security_finding WHERE {where_sql}", (sec_cutoff,)
@@ -259,6 +270,29 @@ def prune_old_history(
                 if n < batch_size:
                     break
             deleted["security_finding"] = total
+
+    if _table_exists(con, "dependency_edge") and _table_exists(con, "upstream_resource"):
+        where_sql = "parent_resource_id NOT IN (SELECT id FROM upstream_resource)"
+        if dry_run:
+            cnt = con.execute(
+                f"SELECT COUNT(*) FROM dependency_edge WHERE {where_sql}"
+            ).fetchone()[0]
+            deleted["dependency_edge"] = int(cnt)
+        else:
+            total = 0
+            while True:
+                cur = con.execute(
+                    "DELETE FROM dependency_edge WHERE id IN ("
+                    f"  SELECT id FROM dependency_edge WHERE {where_sql} LIMIT ?"
+                    ")",
+                    (batch_size,),
+                )
+                con.commit()
+                n = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+                total += n
+                if n < batch_size:
+                    break
+            deleted["dependency_edge"] = total
 
     if _table_exists(con, "dependency_asset_evidence"):
         has_list_state = _table_exists(con, "list_state")

@@ -20,11 +20,52 @@ import okhttp3.Response;
 
 public class Proxy {
     private static final Pattern URI_ATTR = Pattern.compile("URI=\"([^\"]+)\"");
+    private static volatile OkHttpClient noRedirectClient;
+
+    public static synchronized void resetNoRedirectClient() {
+        noRedirectClient = null;
+    }
+
+    private static OkHttpClient getNoRedirectClient() {
+        OkHttpClient cached = noRedirectClient;
+        if (cached != null) return cached;
+        synchronized (Proxy.class) {
+            if (noRedirectClient == null) {
+                OkHttpClient base = OkGoHelper.getDefaultClient();
+                noRedirectClient = (base != null ? base.newBuilder() : new OkHttpClient.Builder().proxySelector(OkGoHelper.proxySelector()).proxyAuthenticator(OkGoHelper.proxyAuthenticator()))
+                        .followRedirects(false)
+                        .build();
+            }
+            return noRedirectClient;
+        }
+    }
+
+    public static String resolveRedirectUrl(String requestUrl, String location) {
+        if (location == null || location.trim().isEmpty()) {
+            return requestUrl;
+        }
+        String loc = location.trim();
+        try {
+            okhttp3.HttpUrl base = okhttp3.HttpUrl.parse(requestUrl);
+            if (base != null) {
+                okhttp3.HttpUrl resolved = base.resolve(loc);
+                if (resolved != null) {
+                    return resolved.toString();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (loc.startsWith("http://") || loc.startsWith("https://")) {
+            return loc;
+        }
+        return requestUrl;
+    }
 
     public static Object[] proxy(Map<String, String> params) {
         try {
+            if (params == null) return null;
             String what = params.get("go");
-            assert what != null;
+            if (what == null || what.isEmpty()) return null;
             if (what.equals("live")) {
                 return itv(params);
             }
@@ -46,18 +87,20 @@ public class Proxy {
     }
     public static Object[] itv(Map<String, String> params) throws Exception {
         try {
+            if (params == null) return null;
             Object[] result = new Object[4];
             String url = params.get("url");
             String type = params.get("type");
+            if (url == null || type == null || url.isEmpty() || type.isEmpty()) return null;
             url = URLDecoder.decode(url,"UTF-8");
 
             OkHttpClient client = OkGoHelper.ItvClient;
-            assert type != null;
+            if (client == null) return null;
             if (type.equals("m3u8")) {
                 Request request = buildRequest(url, params);
                 try (Response response = executeRequest(client, request)) {
                     if (response.isSuccessful()) {
-                        assert response.body() != null;
+                        if (response.body() == null) throw new IOException("M3U8 response body is null");
                         String respContent = response.body().string();
                         String finalUrl = response.request().url().toString();
                         String m3u8Content = processM3u8Content(respContent, finalUrl, params);
@@ -72,7 +115,10 @@ public class Proxy {
                 Request request = buildRequest(url, params);
                 Response response = executeRequest(client, request);
                 if (response.isSuccessful()) {
-                    assert response.body() != null;
+                    if (response.body() == null) {
+                        response.close();
+                        throw new IOException("Media response body is null");
+                    }
                     result[0] = response.code();
                     result[1] = getMime(type, url, response);
                     result[2] = new ResponseInputStream(response);
@@ -94,18 +140,24 @@ public class Proxy {
 
     public static Object[] removeBOMFromM3U8(Map<String, String> params) throws Exception {
         try {
+            if (params == null) return null;
             Object[] result = new Object[3];
             String url = params.get("url");
+            if (url == null || url.isEmpty()) return null;
             url = URLDecoder.decode(url,"UTF-8");
 
             OkHttpClient client = OkGoHelper.ItvClient;
+            if (client == null) return null;
             String redirectUrl = getRedirectedUrl(url);
+            if (redirectUrl == null || redirectUrl.isEmpty()) {
+                redirectUrl = url;
+            }
 //                LOG.i("echo-url"+redirectUrl);
 
             Request request = new Request.Builder().url(redirectUrl).build();
             try (Response response = executeRequest(client, request)) {
                 if (response.isSuccessful()) {
-                    assert response.body() != null;
+                    if (response.body() == null) throw new IOException("BOM M3U8 response body is null");
                     String m3u8Content = response.body().string();
                     // 检查并去除 UTF-8 BOM 头（BOM 为 \uFEFF）
                     if (m3u8Content.startsWith("\ufeff")) {
@@ -304,10 +356,7 @@ public class Proxy {
     }
 
     public static String getRedirectedUrl(String url) throws IOException {
-        OkHttpClient base = OkGoHelper.getDefaultClient();
-        OkHttpClient client = (base != null ? base.newBuilder() : new OkHttpClient.Builder().proxySelector(OkGoHelper.proxySelector()).proxyAuthenticator(OkGoHelper.proxyAuthenticator()))
-                .followRedirects(false) // 不自动跟随重定向
-                .build();
+        OkHttpClient client = getNoRedirectClient();
 
         Request request = new Request.Builder()
                 .url(url)
@@ -315,7 +364,7 @@ public class Proxy {
 
         try (Response response = client.newCall(request).execute()) {
             if (response.isRedirect()) { // 判断是否为重定向
-                return response.header("Location"); // 获取重定向后的地址
+                return resolveRedirectUrl(response.request().url().toString(), response.header("Location"));
             }
             return url; // 如果没有重定向，返回原 URL
         }

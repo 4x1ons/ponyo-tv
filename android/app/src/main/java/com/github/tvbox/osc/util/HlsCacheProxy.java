@@ -153,9 +153,53 @@ public class HlsCacheProxy {
         return true;
     }
 
+    private static void pruneTransientMapsIfNeeded() {
+        long now = System.currentTimeMillis();
+        if (BLACKLIST.size() > 512) {
+            java.util.Iterator<Map.Entry<String, Long>> it = BLACKLIST.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<String, Long> e = it.next();
+                if (e.getValue() == null || e.getValue() <= now) {
+                    it.remove();
+                    FAIL_COUNTS.remove(e.getKey());
+                }
+            }
+            if (BLACKLIST.size() > 1500) {
+                int toDrop = BLACKLIST.size() - 1000;
+                it = BLACKLIST.entrySet().iterator();
+                while (it.hasNext() && toDrop > 0) {
+                    it.next();
+                    it.remove();
+                    toDrop--;
+                }
+            }
+        }
+        if (FAIL_COUNTS.size() > 1500) {
+            int toDrop = FAIL_COUNTS.size() - 1000;
+            java.util.Iterator<String> it = FAIL_COUNTS.keySet().iterator();
+            while (it.hasNext() && toDrop > 0) {
+                String k = it.next();
+                if (!BLACKLIST.containsKey(k)) {
+                    it.remove();
+                    toDrop--;
+                }
+            }
+        }
+        if (LIVE_DL_LOCKS.size() > 512) {
+            int toDrop = LIVE_DL_LOCKS.size() - 256;
+            java.util.Iterator<String> it = LIVE_DL_LOCKS.keySet().iterator();
+            while (it.hasNext() && toDrop > 0) {
+                String k = it.next();
+                if (!downloading.contains(k)) {
+                    it.remove();
+                    toDrop--;
+                }
+            }
+        }
+    }
+
     private static void addFailCount(String url) {
-        if (FAIL_COUNTS.size() > 2000) FAIL_COUNTS.clear();
-        if (BLACKLIST.size() > 2000) BLACKLIST.clear();
+        pruneTransientMapsIfNeeded();
         Integer prev = FAIL_COUNTS.get(url);
         int count = (prev == null ? 0 : prev) + 1;
         FAIL_COUNTS.put(url, count);
@@ -960,7 +1004,7 @@ public class HlsCacheProxy {
         }
         downloading.add(url);
         try {
-            if (LIVE_DL_LOCKS.size() > 1000) LIVE_DL_LOCKS.clear();
+            pruneTransientMapsIfNeeded();
             Object lock = LIVE_DL_LOCKS.get(url);
             if (lock == null) {
                 Object created = new Object();
