@@ -1116,12 +1116,13 @@ def run_batch_test(
                 route_passes[current_route] += 1
         else:
             summary["failed"] += 1
-            has_fatal_infra_err = any(
+            has_infra_err = any(
                 cr.get("success") not in (1, True)
-                and cr.get("failure_signature") in _FATAL_SEARCH_SIGNATURES
+                and cr.get("failure_signature") not in ("search_empty", "t4_search_empty")
+                and cr.get("failure_disposition") != "empty_result"
                 for cr in all_chain_results
             )
-            if current_route and has_fatal_infra_err:
+            if current_route and has_infra_err:
                 route_fails[current_route] += 1
                 if (
                     route_circuit_threshold > 0
