@@ -124,15 +124,16 @@ def prune_old_history(
         has_list_state_ss = _table_exists(con, "list_state")
         if has_list_state_ss:
             where_sql = (
-                "id NOT IN (SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint) AND ("
-                "  EXISTS (SELECT 1 FROM list_state ls "
+                "(EXISTS (SELECT 1 FROM list_state ls "
                 "    WHERE ls.fingerprint = score_snapshot.fingerprint AND ls.state = 'deny') "
-                "  OR (scored_at < ? AND NOT EXISTS (SELECT 1 FROM list_state ls "
+                "  AND (scored_at < ? OR id NOT IN (SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint))) "
+                "OR (id NOT IN (SELECT MAX(id) FROM score_snapshot GROUP BY fingerprint) AND ("
+                "  (scored_at < ? AND NOT EXISTS (SELECT 1 FROM list_state ls "
                 "    WHERE ls.fingerprint = score_snapshot.fingerprint AND ls.state = 'allow')) "
                 "  OR scored_at < ?"
-                ")"
+                "))"
             )
-            params: tuple = (cand_cutoff, cutoff)
+            params: tuple = (cutoff, cand_cutoff, cutoff)
         else:
             where_sql = (
                 "scored_at < ? AND "
@@ -238,20 +239,21 @@ def prune_old_history(
         has_list_state = _table_exists(con, "list_state")
         if has_list_state:
             where_sql = (
-                "id NOT IN (SELECT MAX(id) FROM security_finding GROUP BY fingerprint, target_url) AND ("
-                "  scanned_at < ? "
-                "  OR EXISTS (SELECT 1 FROM list_state ls "
-                "    WHERE ls.fingerprint = security_finding.fingerprint AND ls.state = 'deny')"
-                ")"
+                "(EXISTS (SELECT 1 FROM list_state ls "
+                "    WHERE ls.fingerprint = security_finding.fingerprint AND ls.state = 'deny') "
+                "  AND (scanned_at < ? OR id NOT IN (SELECT MAX(id) FROM security_finding GROUP BY fingerprint, target_url))) "
+                "OR (scanned_at < ? AND id NOT IN (SELECT MAX(id) FROM security_finding GROUP BY fingerprint, target_url))"
             )
+            sec_params: tuple = (sec_cutoff, sec_cutoff)
         else:
             where_sql = (
                 "scanned_at < ? AND "
                 "id NOT IN (SELECT MAX(id) FROM security_finding GROUP BY fingerprint, target_url)"
             )
+            sec_params = (sec_cutoff,)
         if dry_run:
             cnt = con.execute(
-                f"SELECT COUNT(*) FROM security_finding WHERE {where_sql}", (sec_cutoff,)
+                f"SELECT COUNT(*) FROM security_finding WHERE {where_sql}", sec_params
             ).fetchone()[0]
             deleted["security_finding"] = int(cnt)
         else:
@@ -262,7 +264,7 @@ def prune_old_history(
                     "  SELECT id FROM security_finding "
                     f"  WHERE {where_sql} LIMIT ?"
                     ")",
-                    (sec_cutoff, batch_size),
+                    (*sec_params, batch_size),
                 )
                 con.commit()
                 n = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
