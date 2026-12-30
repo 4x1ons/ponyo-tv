@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 
 from ponyo_source_manager.core.common import CODE_DIR, DATA_DIR
-from ponyo_source_manager.core.db import connect
+from ponyo_source_manager.core.db import connect, ensure_hot_indexes
 
 MIGRATIONS_DIR = CODE_DIR / "db" / "migrations"
 
@@ -144,6 +144,7 @@ def init_db(db_path: str, reset: bool = False) -> None:
                 "ON media_probe(fingerprint, duration_pass, probed_at)"
             )
             con.commit()
+        ensure_hot_indexes(con)
     finally:
         con.close()
 

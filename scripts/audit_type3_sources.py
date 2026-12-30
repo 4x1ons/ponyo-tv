@@ -502,6 +502,7 @@ def main() -> None:
             {
                 "generated_at": report["generated_at"],
                 "blocked_keys": blocked_keys,
+                "force_blocked_keys": sorted(danger_keys),
             },
             ensure_ascii=False,
             indent=2,

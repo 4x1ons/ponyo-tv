@@ -324,15 +324,15 @@ def _fetch_hls_manifest(url: str, headers: dict, timeout: float = 8.0, retries: 
         except TypeError:
             return fetch_text_with_final_url(url, headers, timeout=timeout)
     return str(fetch_with_headers(url, headers)), url
-    return fetch_with_headers(url, headers, is_bytes=False), url
 
 
 def fetch_direct_sample(url: str, headers: dict, timeout: float = 8.0,
-                        max_bytes: int = 65536) -> dict:
+                        max_bytes: int = 65536, retries: int = 2) -> dict:
     """Fetch a bounded sample together with non-secret response metadata."""
     safe_url = net.check_public_url(url, timeout)
     last_error = None
-    for attempt in range(2):
+    max_attempts = max(1, int(retries))
+    for attempt in range(max_attempts):
         try:
             req = urllib.request.Request(safe_url, headers=headers)
             resp = net._ssrf_opener.open(req, timeout=timeout)
@@ -349,7 +349,7 @@ def fetch_direct_sample(url: str, headers: dict, timeout: float = 8.0,
             raise
         except (URLError, TimeoutError, OSError) as exc:
             last_error = exc
-            if attempt == 1:
+            if attempt >= max_attempts - 1:
                 raise
     raise last_error  # pragma: no cover
 
@@ -476,7 +476,10 @@ def verify_playback(play_url: str, mode: str = "fast", ext_str: str = "", _sniff
     preloaded_m3u8 = None
     if not is_hls:
         try:
-            sample = fetch_direct_sample(play_url, headers)
+            try:
+                sample = fetch_direct_sample(play_url, headers, timeout=timeout, retries=retries)
+            except TypeError:
+                sample = fetch_direct_sample(play_url, headers)
             data = sample["data"]
             sample_type = classify_direct_sample(data, sample.get("content_type", ""))
             result["latency_ms"] = int((time.monotonic() - t0) * 1000)

@@ -50,10 +50,12 @@ def get_allow_count(con: sqlite3.Connection) -> int:
 
 
 def get_daily_change_count(con: sqlite3.Connection, today: str) -> int:
-    """今天已经执行的晋级/淘汰/替换次数（swap 按 1 次变更计）。"""
+    """今天已经执行的 allow 池晋级/淘汰/替换次数（swap 按 1 次变更计，排除 candidate->deny 清理）。"""
     row = con.execute(
         "SELECT COUNT(*) FROM promotion_log "
-        "WHERE action IN ('promote','demote','swap') AND acted_at >= ?",
+        "WHERE action IN ('promote','demote','swap') "
+        "AND (old_state = 'allow' OR new_state = 'allow') "
+        "AND acted_at >= ?",
         (today,)).fetchone()
     return row[0] if row else 0
 

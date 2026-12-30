@@ -296,6 +296,61 @@ def prune_old_history(
                     break
             deleted["dependency_asset_evidence"] = total
 
+    # Extra historical tables (minimum 30 days retention to preserve audit/observability)
+    audit_cutoff = (
+        datetime.now(timezone.utc) - timedelta(days=max(int(retention_days), 30))
+    ).isoformat()
+    extra_prune_specs = (
+        ("audit_log", "acted_at"),
+        ("discovery_batch", "COALESCE(finished_at, started_at)"),
+        ("drpy_run", "COALESCE(finished_at, started_at)"),
+        ("promotion_log", "acted_at"),
+        ("health_snapshot", "captured_at"),
+        ("url_fetch_state", "last_attempt_at"),
+        ("url_fetch_backoff", "last_attempt_at"),
+    )
+    for tbl, time_expr in extra_prune_specs:
+        if not _table_exists(con, tbl):
+            continue
+        tbl_cols = {
+            r[1] for r in con.execute(f"PRAGMA table_info({tbl})").fetchall()
+        }
+        # Only prune if all referenced columns exist on this schema version
+        req_cols = [c.strip() for c in time_expr.replace("COALESCE(", "").replace(")", "").split(",")]
+        if not all(c in tbl_cols for c in req_cols):
+            continue
+        where_sql = f"{time_expr} IS NOT NULL AND {time_expr} < ?"
+        if dry_run:
+            cnt = con.execute(
+                f"SELECT COUNT(*) FROM {tbl} WHERE {where_sql}",
+                (audit_cutoff,),
+            ).fetchone()[0]
+            deleted[tbl] = int(cnt)
+        else:
+            total = 0
+            has_id = "id" in tbl_cols
+            while True:
+                if has_id:
+                    cur = con.execute(
+                        f"DELETE FROM {tbl} WHERE id IN ("
+                        f"  SELECT id FROM {tbl} WHERE {where_sql} LIMIT ?"
+                        ")",
+                        (audit_cutoff, batch_size),
+                    )
+                else:
+                    cur = con.execute(
+                        f"DELETE FROM {tbl} WHERE rowid IN ("
+                        f"  SELECT rowid FROM {tbl} WHERE {where_sql} LIMIT ?"
+                        ")",
+                        (audit_cutoff, batch_size),
+                    )
+                con.commit()
+                n = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+                total += n
+                if n < batch_size:
+                    break
+            deleted[tbl] = total
+
     total_deleted = sum(deleted.values())
     if vacuum and not dry_run and total_deleted > 0:
         try:
@@ -432,14 +487,27 @@ if __name__ == "__main__":
     parser.add_argument("--vacuum", action="store_true")
     args = parser.parse_args()
     if args.prune:
+        from ponyo_source_manager.core.common import DATA_DIR
+
         con = connect(args.db)
         try:
+            indexes = ensure_hot_indexes(con)
             res = prune_old_history(
                 con,
                 retention_days=args.retention_days,
                 dry_run=args.dry_run,
                 vacuum=args.vacuum,
             )
-            print(json.dumps({"pruned": res}, ensure_ascii=False))
+            jar_cleanup = cleanup_expired_jar_files(
+                con,
+                DATA_DIR / "approved-assets" / "jar",
+                dry_run=args.dry_run,
+            )
+            print(
+                json.dumps(
+                    {"pruned": res, "indexes": indexes, "jar_cleanup": jar_cleanup},
+                    ensure_ascii=False,
+                )
+            )
         finally:
             con.close()

@@ -703,6 +703,32 @@ def run_full(db_path: str) -> dict:
     return {"phase": "full", "timeslot": timeslot, "run_id": run_id, "results": phases}
 
 
+def run_maintenance(
+    db_path: str,
+    *,
+    retention_days: int = 14,
+    recorder: PipelineRecorder | None = None,
+) -> dict:
+    """带锁执行每周 DB 历史裁剪、VACUUM、热索引与过期 JAR 清理。"""
+    results = {}
+    results["db_maintenance"] = _run_subprocess(
+        [
+            sys.executable,
+            "-m",
+            "ponyo_source_manager.core.db",
+            "--db",
+            db_path,
+            "--prune",
+            "--retention-days",
+            str(retention_days),
+            "--vacuum",
+        ],
+        "db_maintenance",
+        recorder=recorder,
+    )
+    return {"phase": "maintenance", "results": results}
+
+
 def generate_crontab(db_path: str, python: str = None) -> str:
     """生成 crontab 条目（拆分 quick / deep / scoring / publish 阶段，避免单轮超长锁死 morning 时段）。"""
     python_exe = python or sys.executable
@@ -748,8 +774,8 @@ def generate_crontab(db_path: str, python: str = None) -> str:
         f"15 10 * * * cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} scripts/sync_spider_jar.py --update-subscription --subscription {PONYO_ROOT}/subscription/ponyo.json >> {LOG_DIR}/spider-jar-sync.log 2>&1",
         f"20 10 * * * cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} -u scripts/audit_type3_sources.py >> {LOG_DIR}/type3-audit.log 2>&1",
         f"30 10 * * * cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} CHILDREN_API_URL=https://api.ponyo.fun {python_exe} scripts/daily_publish.py --push >> /var/log/ponyo-sub-publish.log 2>&1",
-        "# 6. Weekly Sunday DB prune & VACUUM (05:00 CST, staggered off 03:30 live discovery)",
-        f"0 5 * * 0 find {PONYO_ROOT}/reports -type f -mtime +7 -delete && docker builder prune -f --filter until=168h >/dev/null 2>&1 && cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} -m ponyo_source_manager.core.db --db {db_path} --prune --retention-days 14 --vacuum >> {LOG_DIR}/maintenance.log 2>&1",
+        "# 6. Weekly Sunday locked maintenance: DB prune, VACUUM, hot indexes & expired JAR cleanup (05:00 CST)",
+        f"0 5 * * 0 find {PONYO_ROOT}/reports -type f -mtime +7 -delete && docker builder prune -f --filter until=168h >/dev/null 2>&1 && {base} --phase maintenance --db {db_path} >> {LOG_DIR}/maintenance.log 2>&1",
         "# 7. 解析器测速刷新（每周三/周日 05:30 CST）",
         f"30 5 * * 0,3 cd {PONYO_ROOT} && PONYO_ROOT={PONYO_ROOT} {python_exe} -u scripts/refresh_parsers.py >> {LOG_DIR}/refresh-parsers.log 2>&1",
         "# END PONYO MANAGED",
@@ -802,7 +828,7 @@ def main() -> None:
     p.add_argument("--db", default=str(DATA_DIR / "sources.db"))
     p.add_argument(
         "--phase",
-        choices=["quick", "deep", "scoring", "publish", "full", "crontab"],
+        choices=["quick", "deep", "scoring", "publish", "maintenance", "full", "crontab"],
         required=True,
     )
     p.add_argument(
@@ -832,6 +858,7 @@ def main() -> None:
         "deep": run_deep,
         "scoring": run_scoring,
         "publish": run_publish,
+        "maintenance": run_maintenance,
     }
     if args.no_discovery and args.phase in ("quick", "deep"):
         result = dispatch[args.phase](args.db, run_discovery=False, recorder=recorder)

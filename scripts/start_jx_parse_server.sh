@@ -7,8 +7,8 @@ if pgrep -f jx_parse_server.py > /dev/null; then
     echo "jx_parse_server already running (pid $(pgrep -f jx_parse_server.py))"
     exit 0
 fi
-export JX_BIND_HOST="${JX_BIND_HOST:-0.0.0.0}"
+export JX_BIND_HOST="${JX_BIND_HOST:-172.19.0.1}"
 nohup setsid .venv/bin/python scripts/jx_parse_server.py > /tmp/jx.log 2>&1 < /dev/null &
 echo "started pid=$!"
 sleep 2
-curl -s -m 3 http://127.0.0.1:8001/healthz && echo
+curl -s -m 3 "http://${JX_BIND_HOST}:8001/healthz" && echo

@@ -33,7 +33,10 @@ from ponyo_source_manager.publishing.generate_subscription import (
     _detect_top_categories as _detect_top_categories,
     _is_pure_adult_categories as _is_pure_adult_categories,
 )
+from ponyo_source_manager.core import net
 from ponyo_source_manager.publishing import generate_subscription as _gs
+
+_DEFAULT_URLOPEN = urllib.request.urlopen
 
 
 # 分类检测结果缓存：接口临时故障时回退到上次成功结果，避免分类栏退回“接口全显示”
@@ -62,11 +65,20 @@ def _save_cache(cache: dict[str, list[str]]) -> None:
 
 
 # 成人分类名黑名单：无配置源净化分类时过滤（避免接口返回的成人分类出现在分类栏）
+def _open_public_url(url: str, headers: dict[str, str], timeout: int = 6):
+    """SSRF-guarded URL open that still honors monkeypatched urllib.request.urlopen in unit tests."""
+    if urllib.request.urlopen is not _DEFAULT_URLOPEN:
+        req = urllib.request.Request(url, headers=headers)
+        return urllib.request.urlopen(req, timeout=timeout)
+    safe_url = net.check_public_url(url, timeout=float(timeout))
+    req = urllib.request.Request(safe_url, headers=headers)
+    return net._ssrf_opener.open(req, timeout=timeout)
+
+
 def _probe_live_url_has_channels(url: str, timeout: int = 6, min_channels: int = 5) -> bool:
     """实测直播列表 URL 是否返回足够的有效频道/流地址，拦截 0 频道空 M3U 头。"""
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "okhttp/3.8.1"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _open_public_url(url, {"User-Agent": "okhttp/3.8.1"}, timeout=timeout) as resp:
             if getattr(resp, "status", 200) >= 400:
                 return False
             body = resp.read(200_000).decode("utf-8", "replace")
@@ -87,8 +99,7 @@ def _probe_cms_status_and_format(api: str, timeout: int = 6) -> tuple[bool, bool
     """
     base = api.rstrip("/") + ("&" if "?" in api else "?")
     try:
-        req = urllib.request.Request(base + "ac=list", headers={"User-Agent": "okhttp/3.15"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _open_public_url(base + "ac=list", {"User-Agent": "okhttp/3.15"}, timeout=timeout) as resp:
             status = int(getattr(resp, "status", 200))
             if status in (403, 404, 410) or status >= 500:
                 return True, False, f"HTTP {status} (okhttp/3.15)"
@@ -150,8 +161,7 @@ def _detect_cms_site(api: str, cache_entry: Any = None, max_cache_age_s: float =
 
 def _fetch_json(url: str, timeout: int = 5) -> dict[str, Any] | None:
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _open_public_url(url, {"User-Agent": "Mozilla/5.0"}, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8", "replace"))
     except Exception:
         return None
@@ -1170,8 +1180,14 @@ def _load_auto_blocked_keys(sm_root: Path, max_age_days: int = 7) -> set[str]:
             if (datetime.now(timezone.utc) - dt).total_seconds() > max_age_days * 86400:
                 return set()
         raw_keys = payload.get("blocked_keys") or []
+        force_keys = {str(k).strip() for k in (payload.get("force_blocked_keys") or []) if str(k).strip()}
         protected = {"快映", "虎斑", "指南"}
-        return {str(k).strip() for k in raw_keys if str(k).strip() and str(k).strip() not in protected}
+        normal_blocked = {
+            str(k).strip()
+            for k in raw_keys
+            if str(k).strip() and str(k).strip() not in protected
+        }
+        return normal_blocked | force_keys
     except Exception:
         return set()
 

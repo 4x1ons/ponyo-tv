@@ -105,6 +105,12 @@ TRUSTED_HOSTS = {
     # 百视通 CDN（东方卫视等官方源）
     "bestv.cn",
     "bp-resource-dfl.bestv.cn",
+    # 稳定官方国内 CDN（与 OFFICIAL_CDN_HOSTS 合并）
+    "fengshows.cn",
+    "hebtv.com",
+    "hljtv.com",
+    "cctv.cn",
+    "voc.com.cn",
     # 大陆个人/自建转发（少儿/体育/新闻/CHC 频道线路，境外服务器不可达，客户端可播）
     "itv.iptv1688.top",
     "tvbox6.icu",
@@ -273,7 +279,7 @@ def fetch_source_content(url: str) -> str | None:
         ]
     for u in fallbacks:
         try:
-            content = net.fetch_text(u, timeout=15, limiter=None)
+            content = net.fetch_text(u, timeout=8, limiter=None)
             if content and len(content) > 200:
                 return content
         except Exception:
@@ -1231,13 +1237,14 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                   global_fp_lock: threading.Lock | None = None) -> dict | None:
     """测一个频道的采样线路（支持历史好线路优先 + 凑够快线早停 + 宽容期防雪崩 + 共享线程池）。"""
     # 1. 过滤 dead/banned 与跨省错配 URL，把历史已验证好线路放在最前实现秒测早停
+    blocked_urls = registry.get_banned_or_dead_urls(norm) if registry is not None else set()
     source_by_url: dict[str, str] = {}
     filtered_routes: list[tuple[str, str, str]] = []
     for u, k, e in routes:
         if _is_mismatched_channel_url(norm, u):
             continue
         source_by_url.setdefault(u, k)
-        if registry is not None and registry.is_banned_or_dead(norm, u):
+        if u in blocked_urls:
             continue
         filtered_routes.append((u, k, e))
 
@@ -1333,6 +1340,7 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                     source_key=source_by_url.get(u, ""),
                     max_consec_fails=route_max_consec_fails,
                     dead_skip_days=eff_skip_days,
+                    allow_probation=not cached_good,
                 )
 
     verified = [r for r in results if r["status"] in ("verified", "sniffed")]
@@ -1350,7 +1358,8 @@ def build_channel(norm: str, routes: list[tuple[str, str, str]],
                 "source_key": c.get("source_key") or "",
             }
             for c in cached_good
-            if c["url"] in tested_urls and not (registry is not None and registry.is_banned_or_dead(norm, c["url"]))
+            if c["url"] in tested_urls and c["url"] not in blocked_urls
+            and not (registry is not None and registry.is_banned_or_dead(norm, c["url"]))
         ]
         if grace_fallbacks:
             print(f"    [{norm}] 本轮无实测可播线路，保留 {len(grace_fallbacks)} 条宽容期历史已验证线路")
@@ -1736,49 +1745,50 @@ def main() -> None:
 
     route_pool_workers = max(16, args.workers * 2)
     channel_workers = min(4, max(1, len(channel_tasks)))
-    with (
-        concurrent.futures.ThreadPoolExecutor(max_workers=route_pool_workers) as shared_route_pool,
-        concurrent.futures.ThreadPoolExecutor(max_workers=channel_workers) as ch_pool,
-    ):
-        future_map = {
-            ch_pool.submit(
-                build_channel,
-                norm, routes, ch_max_keep, args.workers,
-                max_probe=ch_max_probe, per_source=args.per_source,
-                global_fp=global_fp, prev_included=prev_included,
-                max_latency_ms=args.max_latency_ms,
-                host_tracker=host_tracker,
-                registry=registry,
-                early_stop_latency_ms=int(gates["early_stop_latency_ms"]),
-                grace_hours=int(gates["grace_hours"]),
-                route_max_consec_fails=int(gates["route_max_consec_fails"]),
-                dead_skip_days=int(gates["dead_skip_days"]),
-                executor=shared_route_pool,
-                global_fp_lock=global_fp_lock,
-            ): (i, norm)
-            for i, norm, routes, ch_max_keep, ch_max_probe in channel_tasks
-        }
-        for fut in concurrent.futures.as_completed(future_map):
-            i, norm = future_map[fut]
-            try:
-                ch = fut.result()
-            except Exception as exc:
-                print(f"  [{i}/{len(target_set)}] {norm}: 异常 ({exc})")
-                continue
-            if ch:
-                built.append(ch)
-                for rt in ch.get("routes") or []:
-                    sk = str(rt.get("source_key") or "")
-                    if sk and rt.get("status") in ("verified", "sniffed"):
-                        source_yield[sk] = source_yield.get(sk, 0) + 1
-                status_mark = "V" if ch["best_status"] == "verified" else "~"
-                print(
-                    f"  [{i}/{len(target_set)}] {norm}: {ch['playable']}/{ch['tested']} 可用 "
-                    f"(verified={ch['verified']} candidate={ch['candidate']}), "
-                    f"首选 {status_mark}{ch['best_res']} {ch['best_latency_ms']}ms"
-                )
-            else:
-                print(f"  [{i}/{len(target_set)}] {norm}: 全部不可用")
+    shared_route_pool = concurrent.futures.ThreadPoolExecutor(max_workers=route_pool_workers)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=channel_workers) as ch_pool:
+            future_map = {
+                ch_pool.submit(
+                    build_channel,
+                    norm, routes, ch_max_keep, args.workers,
+                    max_probe=ch_max_probe, per_source=args.per_source,
+                    global_fp=global_fp, prev_included=prev_included,
+                    max_latency_ms=args.max_latency_ms,
+                    host_tracker=host_tracker,
+                    registry=registry,
+                    early_stop_latency_ms=int(gates["early_stop_latency_ms"]),
+                    grace_hours=int(gates["grace_hours"]),
+                    route_max_consec_fails=int(gates["route_max_consec_fails"]),
+                    dead_skip_days=int(gates["dead_skip_days"]),
+                    executor=shared_route_pool,
+                    global_fp_lock=global_fp_lock,
+                ): (i, norm)
+                for i, norm, routes, ch_max_keep, ch_max_probe in channel_tasks
+            }
+            for fut in concurrent.futures.as_completed(future_map):
+                i, norm = future_map[fut]
+                try:
+                    ch = fut.result()
+                except Exception as exc:
+                    print(f"  [{i}/{len(target_set)}] {norm}: 异常 ({exc})")
+                    continue
+                if ch:
+                    built.append(ch)
+                    for rt in ch.get("routes") or []:
+                        sk = str(rt.get("source_key") or "")
+                        if sk and rt.get("status") in ("verified", "sniffed"):
+                            source_yield[sk] = source_yield.get(sk, 0) + 1
+                    status_mark = "V" if ch["best_status"] == "verified" else "~"
+                    print(
+                        f"  [{i}/{len(target_set)}] {norm}: {ch['playable']}/{ch['tested']} 可用 "
+                        f"(verified={ch['verified']} candidate={ch['candidate']}), "
+                        f"首选 {status_mark}{ch['best_res']} {ch['best_latency_ms']}ms"
+                    )
+                else:
+                    print(f"  [{i}/{len(target_set)}] {norm}: 全部不可用")
+    finally:
+        shared_route_pool.shutdown(wait=False, cancel_futures=True)
 
     # 回写上游源产出统计：仅对真正参与本轮探测的源更新产出/零产出计数
     if registry is not None:
