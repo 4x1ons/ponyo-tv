@@ -706,7 +706,7 @@ def run_full(db_path: str) -> dict:
 def run_maintenance(
     db_path: str,
     *,
-    retention_days: int = 14,
+    retention_days: int = 7,
     recorder: PipelineRecorder | None = None,
 ) -> dict:
     """带锁执行每周 DB 历史裁剪、VACUUM、热索引与过期 JAR 清理。"""

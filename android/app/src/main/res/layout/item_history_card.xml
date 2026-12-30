@@ -49,7 +49,7 @@
                 android:layout_gravity="center"
                 android:text="已选"
                 android:textColor="#FFFBF8"
-                android:textSize="@dimen/ts_12"
+                android:textSize="@dimen/ts_14"
                 android:textStyle="bold" />
         </FrameLayout>
     </FrameLayout>

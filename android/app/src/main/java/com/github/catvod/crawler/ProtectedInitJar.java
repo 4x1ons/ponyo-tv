@@ -90,6 +90,7 @@ class ProtectedInitJar {
             boolean hasInit = false;
             boolean hasKillProcess = false;
             boolean hasPackageGuard = false;
+            boolean hasNativeGuard = false;
             boolean whitelisted = false;
             for (byte[] dexData : dexList) {
                 try {
@@ -97,10 +98,14 @@ class ProtectedInitJar {
                     hasInit = hasInit || dex.hasInitClass();
                     hasKillProcess = hasKillProcess || dex.hasKillProcess();
                     hasPackageGuard = hasPackageGuard || dex.hasPackageGuard();
+                    hasNativeGuard = hasNativeGuard || dex.hasNativeGuard();
                     whitelisted = whitelisted || dex.initWhitelisted();
                 } catch (Throwable ignored) {
                 }
             }
+            // 原生 .so 加壳爬虫（DexNative / BaseSpiderGuard）无论是否伪造包名白名单一律拦截，
+            // 避免并发初始化时 JNI CallObjectMethod(null) 触发 ART SIGABRT 秒杀进程。
+            if (hasNativeGuard) return true;
             if (whitelisted) return false;
             if (hasInit && hasKillProcess) return true;
             return hasInit && hasPackageGuard;
@@ -128,6 +133,16 @@ class ProtectedInitJar {
         if (!startsWith(dexBytes, DEX_MAGIC)) return false;
         try {
             return new Dex(dexBytes, "").hasKillProcess();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    static boolean hasNativeGuardDex(byte[] dexBytes) {
+        if (dexBytes == null || dexBytes.length < 0x70) return false;
+        if (!startsWith(dexBytes, DEX_MAGIC)) return false;
+        try {
+            return new Dex(dexBytes, "").hasNativeGuard();
         } catch (Throwable ignored) {
             return false;
         }
@@ -230,6 +245,18 @@ class ProtectedInitJar {
 
         boolean hasPackageGuard() {
             return containsString("包名不匹配");
+        }
+
+        boolean hasNativeGuard() {
+            for (int i = 0; i < stringIdsSize; i++) {
+                String value = string(i);
+                if (TextUtils.isEmpty(value)) continue;
+                if (value.contains("com/github/catvod/spider/DexNative")
+                        || value.contains("com/github/catvod/spider/BaseSpiderGuard")) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private boolean containsString(String expected) {

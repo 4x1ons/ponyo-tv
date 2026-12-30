@@ -418,7 +418,22 @@ public class ImgUtil {
         return options;
     }
 
+    static String resolveProxyUrl(@Nullable String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return rawUrl;
+        String trimmed = rawUrl.trim();
+        if (trimmed.isEmpty()) return rawUrl;
+        if (trimmed.contains("proxy://") || trimmed.startsWith("http://127.0.0.1") || trimmed.startsWith("http://localhost")) {
+            try {
+                String resolved = DefaultConfig.checkReplaceProxy(trimmed);
+                if (resolved != null && !resolved.isEmpty()) return resolved;
+            } catch (Throwable ignored) {
+            }
+        }
+        return rawUrl;
+    }
+
     public static void load(String url, ImageView view, int roundingRadius, int newWidth, int newHeight, String label, ImageView.ScaleType scaleType) {
+        url = resolveProxyUrl(url);
         view.setScaleType(scaleType);
         Drawable placeholder = createImagePlaceholderDrawable(newWidth, newHeight, Math.max(0, roundingRadius));
         Drawable fallback = placeholder;
@@ -518,6 +533,7 @@ public class ImgUtil {
     public static void loadHeroTopCrop(String url, ImageView view, int newWidth, int newHeight,
                                        @Nullable String title, @Nullable android.view.View auraTarget) {
         if (view == null) return;
+        url = resolveProxyUrl(url);
         view.setScaleType(ImageView.ScaleType.CENTER_CROP);
         boolean invalidUrl = isInvalidImageUrl(url);
         if (invalidUrl && !shouldLookupHdPoster(url, title)) {

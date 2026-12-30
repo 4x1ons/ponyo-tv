@@ -71,13 +71,14 @@
         android:focusable="false"
         android:focusableInTouchMode="false"
         android:orientation="vertical"
-        android:paddingBottom="@dimen/vs_20">
+        android:paddingBottom="@dimen/vs_22">
 
-            <!-- Upper 1B Hero Editorial Stage (348mm tall; spacious 3-tier vertical rhythm clearing 56mm top bar) -->
+            <!-- Upper 1B Hero Editorial Stage (flex height keeps featured shelf anchored to bottom safe area) -->
             <FrameLayout
                 android:id="@+id/heroSection"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/vs_348"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:paddingTop="@dimen/vs_74">
@@ -247,7 +248,7 @@
                             android:includeFontPadding="false"
                             android:text="▶"
                             android:textColor="@color/md3_primary"
-                            android:textSize="@dimen/ts_12" />
+                            android:textSize="@dimen/ts_14" />
 
                         <TextView
                             android:id="@+id/tvHomeContinueLabel"

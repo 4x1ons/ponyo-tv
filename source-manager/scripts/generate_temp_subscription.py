@@ -193,6 +193,8 @@ BLOCKED_KEYS = {
     "csp_酒吧影视",
     "xhz_短视频",
     "XBPQ_星辰",
+    "奇优",
+    "csp_Qiyou",
     "gao_drpy_js_蛋蛋剧",
     "csp_红狐狸影视",
     "永乐",
@@ -1247,6 +1249,9 @@ def _sanitize_and_filter_sites(
                 dropped_notes.append(f"{label}(blocked_ext_host)")
                 continue
 
+        if jar and site_type == 3 and api.endswith("Guard") and "spider.jar" not in low_jar:
+            dropped_notes.append(f"{label}(native_guard_jar)")
+            continue
         if jar and any(pat in low_jar for pat in DANGEROUS_EXTERNAL_JAR_PATTERNS):
             if api.startswith("csp_") and (not spider_classes or api[4:] in spider_classes):
                 s.pop("jar", None)
@@ -1662,6 +1667,11 @@ def main() -> None:
         ):
             continue
         _normalize_site_type(_s)
+        if _s.get("type") == 1:
+            _cats = _s.get("categories")
+            if not isinstance(_cats, list) or not [c for c in _cats if str(c).strip()]:
+                print(f"[cms-nocat-gate] 剔除无分类 type=1 源: {_s.get('name')} ({_s.get('key')})")
+                continue
         if _s.get("type") in (0, 1) and _s.get("searchable") is None:
             _s["searchable"] = 1
         final_sites.append(_s)

@@ -150,13 +150,26 @@ public class RemoteServer extends NanoHTTPD {
         return status != null ? status : Response.Status.INTERNAL_ERROR;
     }
 
+    static Response sanitizeProxyResponse(Response resp) {
+        if (resp == null || resp.getStatus() == null) {
+            if (resp != null) {
+                try {
+                    resp.close();
+                } catch (Throwable ignored) {
+                }
+            }
+            return NanoHTTPD.newFixedLengthResponse(Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "500");
+        }
+        return resp;
+    }
+
     private Response getProxy(Object[] rs){
         try {
             if (rs == null || rs.length < 3) {
                 LOG.e("echo-proxy error: empty proxy result");
                 return NanoHTTPD.newFixedLengthResponse(Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "500");
             }
-            if (rs[0] instanceof NanoHTTPD.Response) return (NanoHTTPD.Response) rs[0];
+            if (rs[0] instanceof NanoHTTPD.Response) return sanitizeProxyResponse((NanoHTTPD.Response) rs[0]);
             int code = (int) rs[0];
             String mime = (String) rs[1];
             InputStream stream = rs[2] != null ? (InputStream) rs[2] : null;

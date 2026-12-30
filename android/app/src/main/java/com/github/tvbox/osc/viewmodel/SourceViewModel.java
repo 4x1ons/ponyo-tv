@@ -114,6 +114,40 @@ public class SourceViewModel extends ViewModel {
 
     public static final ExecutorService spThreadPool = Executors.newFixedThreadPool(4);
     private static final ExecutorService httpPrepareThreadPool = Executors.newFixedThreadPool(3);
+    private static final java.util.concurrent.ThreadPoolExecutor SPIDER_TIMEOUT_EXECUTOR;
+
+    static {
+        java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger(1);
+        SPIDER_TIMEOUT_EXECUTOR = new java.util.concurrent.ThreadPoolExecutor(
+                2,
+                16,
+                30L,
+                TimeUnit.SECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>(64),
+                r -> {
+                    Thread t = new Thread(r, "ponyo-spider-call-" + seq.getAndIncrement());
+                    t.setDaemon(true);
+                    return t;
+                },
+                new java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy()
+        );
+        SPIDER_TIMEOUT_EXECUTOR.allowCoreThreadTimeOut(true);
+    }
+
+    private static final java.util.regex.Pattern BLOCKED_ADULT_TITLE_RE = java.util.regex.Pattern.compile(
+            "(女友的朋友|里番|肉番|无修版动漫|无修正动漫|表番里番)",
+            java.util.regex.Pattern.CASE_INSENSITIVE
+    );
+    private static final java.util.regex.Pattern SPORTS_REPLAY_TITLE_RE = java.util.regex.Pattern.compile(
+            "\\d{1,2}月\\d{1,2}日.*(赛季|英超|NBA|CBA|欧冠|西甲|意甲|德甲|法甲|世界杯|中超).*(vs|VS)",
+            java.util.regex.Pattern.CASE_INSENSITIVE
+    );
+
+    public static boolean isFilteredHomeOrListTitle(String name) {
+        if (name == null || name.isEmpty()) return false;
+        return BLOCKED_ADULT_TITLE_RE.matcher(name).find()
+                || SPORTS_REPLAY_TITLE_RE.matcher(name).find();
+    }
 
     // 豆瓣源缓存时间戳: 1小时内复用, 超时重新拉取
     private static final long DOUBAN_CACHE_TTL_MS = 60L * 60L * 1000L;
@@ -287,8 +321,7 @@ public class SourceViewModel extends ViewModel {
             Runnable waitResponse = new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = SPIDER_TIMEOUT_EXECUTOR.submit(new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(sourceBean);
@@ -309,6 +342,7 @@ public class SourceViewModel extends ViewModel {
                         LOG.i("echo--getSort-error--" + sourceBean.getKey() + "--" + e.getClass().getSimpleName() + "--" + (cause != null ? cause.getClass().getSimpleName() + ":" + cause.getMessage() : e.getMessage()));
                         e.printStackTrace();
                     } finally {
+                        future.cancel(true);
                         if (sortJson != null) {
                             final AbsSortXml sortXml = sortJson(sortResult, sortJson);
                             attachSortSource(sourceKey, sortXml);
@@ -334,11 +368,6 @@ public class SourceViewModel extends ViewModel {
                             }
                         } else {
                             postSortResult(sourceKey, null, requestSeq);
-                        }
-                        try {
-                            executor.shutdown();
-                        } catch (Throwable th) {
-                            th.printStackTrace();
                         }
                     }
                 }
@@ -548,8 +577,7 @@ public class SourceViewModel extends ViewModel {
             spThreadPool.execute(new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = SPIDER_TIMEOUT_EXECUTOR.submit(new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(homeSourceBean);
@@ -569,7 +597,7 @@ public class SourceViewModel extends ViewModel {
                         LOG.i("echo--getList-error--" + homeSourceBean.getKey() + "--" + e.getClass().getSimpleName() + "--" + (cause != null ? cause.getClass().getSimpleName() + ":" + cause.getMessage() : e.getMessage()));
                         e.printStackTrace();
                     } finally {
-                        executor.shutdown();
+                        future.cancel(true);
                         if (json != null) {
                             json(listResult, json, homeSourceBean.getKey(), "", requestSeq);
                         } else {
@@ -821,8 +849,7 @@ public class SourceViewModel extends ViewModel {
             Runnable waitResponse = new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = SPIDER_TIMEOUT_EXECUTOR.submit(new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(sourceBean);
@@ -840,6 +867,7 @@ public class SourceViewModel extends ViewModel {
                     } catch (InterruptedException | ExecutionException e) {
                         e.printStackTrace();
                     } finally {
+                        future.cancel(true);
                         if (sortJson != null) {
                             AbsXml absXml = json(null, sortJson, sourceBean.getKey());
                             if (absXml != null && absXml.movie != null && absXml.movie.videoList != null) {
@@ -849,11 +877,6 @@ public class SourceViewModel extends ViewModel {
                             }
                         } else {
                             callback.done(null);
-                        }
-                        try {
-                            executor.shutdown();
-                        } catch (Throwable th) {
-                            th.printStackTrace();
                         }
                     }
                 }
@@ -942,8 +965,7 @@ public class SourceViewModel extends ViewModel {
             spThreadPool.execute(new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = SPIDER_TIMEOUT_EXECUTOR.submit(new Callable<String>() {
                         @Override
                         public String call() {
                             try {
@@ -968,12 +990,12 @@ public class SourceViewModel extends ViewModel {
                     } catch (Throwable e) {
                         LOG.i("echo--getDetail--error: " + e.getMessage());
                     } finally {
+                        future.cancel(true);
                         if (!TextUtils.isEmpty(json)) {
                             json(detailResult, json, sourceBean.getKey(), "", requestSeq);
                         } else {
                             detailResult.postValue(createFailedXml(sourceBean.getKey(), requestSeq));
                         }
-                        executor.shutdownNow();
                     }
                 }
             });
@@ -1277,8 +1299,7 @@ public class SourceViewModel extends ViewModel {
             spThreadPool.execute(new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = SPIDER_TIMEOUT_EXECUTOR.submit(new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             try {
@@ -1322,7 +1343,7 @@ public class SourceViewModel extends ViewModel {
                         LOG.i("echo--getPlay--error: " + e.getMessage());
                         postPlayResult(requestSeq, null);
                     } finally {
-                        executor.shutdownNow();
+                        future.cancel(true);
                     }
                 }
             });
@@ -1855,9 +1876,8 @@ public class SourceViewModel extends ViewModel {
                                 final AbsXml[] resData = {null};
 
                                 final CountDownLatch countDownLatch = new CountDownLatch(1);
-                                ExecutorService threadPool = Executors.newSingleThreadExecutor();
                                 String finalPushUrl = pushUrl;
-                                threadPool.execute(new Runnable() {
+                                Future<?> pushFuture = SPIDER_TIMEOUT_EXECUTOR.submit(new Runnable() {
                                     @Override
                                     public void run() {
                                         SourceBean sb = ApiConfig.get().getSource("push_agent");
@@ -1915,7 +1935,7 @@ public class SourceViewModel extends ViewModel {
                                 } catch (InterruptedException e) {
                                     e.printStackTrace();
                                 } finally {
-                                    threadPool.shutdownNow();
+                                    pushFuture.cancel(true);
                                 }
                                 if (resData[0] != null) {
                                     AbsXml res = resData[0];
@@ -2099,6 +2119,15 @@ public class SourceViewModel extends ViewModel {
             }.getType());
             AbsXml data = absJson.toAbsXml();
             absXml(data, sourceKey, searchToken);
+            if (result != detailResult && data != null && data.movie != null && data.movie.videoList != null) {
+                Iterator<Movie.Video> it = data.movie.videoList.iterator();
+                while (it.hasNext()) {
+                    Movie.Video v = it.next();
+                    if (v != null && isFilteredHomeOrListTitle(v.name)) {
+                        it.remove();
+                    }
+                }
+            }
             data.requestSeq = requestSeq;
             data.failed = false;
             if (searchResult == result) {

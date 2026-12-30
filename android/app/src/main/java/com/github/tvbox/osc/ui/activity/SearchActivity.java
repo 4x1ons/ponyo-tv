@@ -251,7 +251,6 @@ public class SearchActivity extends BaseActivity {
         mGridViewWord = findViewById(R.id.mGridViewWord);
         historyWordGrid = findViewById(R.id.historyWordGrid);
         tvHistoryClear = findViewById(R.id.tvHistoryClear);
-        mGridViewWord.setHasFixedSize(true);
         wordAdapter = new PinyinAdapter();
         hotWordAdapter = new PinyinAdapter();
         wordsSwitch = findViewById(R.id.wordSwitch);
@@ -740,6 +739,9 @@ public class SearchActivity extends BaseActivity {
         } else {
             wordAdapter.setNewData(data);
         }
+        if (mGridViewWord != null) {
+            mGridViewWord.requestLayout();
+        }
     }
 
     private void refreshSearchHistoryWords() {
@@ -776,12 +778,12 @@ public class SearchActivity extends BaseActivity {
                 }
             });
             GridLayout.LayoutParams params = new GridLayout.LayoutParams(
-                    GridLayout.spec(row),
+                    GridLayout.spec(row, Gravity.TOP),
                     GridLayout.spec(col, 1f)
             );
             params.width = 0;
             params.height = itemHeight;
-            params.setGravity(Gravity.FILL_HORIZONTAL);
+            params.setGravity(Gravity.FILL_HORIZONTAL | Gravity.TOP);
             int leftMargin = col == 0 ? 0 : gapHalf;
             int rightMargin = col == cols - 1 ? 0 : gapHalf;
             params.setMargins(leftMargin, 0, rightMargin, gapBottom);
@@ -792,12 +794,12 @@ public class SearchActivity extends BaseActivity {
             for (int col = limit; col < cols; col++) {
                 View spacer = new android.widget.Space(this);
                 GridLayout.LayoutParams params = new GridLayout.LayoutParams(
-                        GridLayout.spec(0),
+                        GridLayout.spec(0, Gravity.TOP),
                         GridLayout.spec(col, 1f)
                 );
                 params.width = 0;
                 params.height = itemHeight;
-                params.setGravity(Gravity.FILL_HORIZONTAL);
+                params.setGravity(Gravity.FILL_HORIZONTAL | Gravity.TOP);
                 int leftMargin = col == 0 ? 0 : gapHalf;
                 int rightMargin = col == cols - 1 ? 0 : gapHalf;
                 params.setMargins(leftMargin, 0, rightMargin, gapBottom);
@@ -954,7 +956,7 @@ public class SearchActivity extends BaseActivity {
                 .tag("search_hot")
 //        OkGo.<String>get("https://api.web.360kan.com/v1/rank")
 //                .params("cat", "1")
-                .headers("User-Agent", "Mozilla/5.0")
+                .headers("User-Agent", com.github.tvbox.osc.util.UA.randomOne())
                 .execute(new AbsCallback<String>() {
                     @Override
                     public void onSuccess(Response<String> response) {

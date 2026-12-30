@@ -72,7 +72,7 @@ def _table_exists(con: sqlite3.Connection, table_name: str) -> bool:
 def prune_old_history(
     con: sqlite3.Connection,
     *,
-    retention_days: int = 14,
+    retention_days: int = 7,
     batch_size: int = 50_000,
     dry_run: bool = False,
     vacuum: bool = False,
@@ -81,10 +81,10 @@ def prune_old_history(
 
     score_snapshot 始终保留每个 fingerprint 的最新一条记录；
     candidate_version 始终保留每个 (upstream_id, fingerprint) 的最新一条记录；
-    security_finding 仅清理超过 max(retention_days, 30) 天且已被更新扫描替代或属于 deny 源的旧记录。
+    security_finding 仅清理超过 max(retention_days, 14) 天且已被更新扫描替代或属于 deny 源的旧记录。
     """
     cutoff = utc_cutoff_iso(days=retention_days)
-    sec_cutoff = utc_cutoff_iso(days=max(retention_days, 30))
+    sec_cutoff = utc_cutoff_iso(days=max(retention_days, 14))
     deleted: dict[str, int] = {}
 
     time_tables = [
@@ -445,6 +445,36 @@ def ensure_hot_indexes(con: sqlite3.Connection) -> list[str]:
             continue
     con.commit()
     return created
+
+
+def cleanup_old_reports(
+    report_dir: str | Path,
+    *,
+    keep_days: int = 14,
+    keep_latest: int = 30,
+    dry_run: bool = False,
+) -> int:
+    """删除超过 keep_days 天且超出最近 keep_latest 份的历史报告文件。"""
+    import time as _time
+
+    target = Path(report_dir)
+    if not target.is_dir():
+        return 0
+    files = [p for p in target.iterdir() if p.is_file()]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    cutoff_ts = _time.time() - max(1, int(keep_days)) * 86400
+    removed = 0
+    for idx, path in enumerate(files):
+        if idx < keep_latest:
+            continue
+        try:
+            if path.stat().st_mtime < cutoff_ts:
+                if not dry_run:
+                    path.unlink(missing_ok=True)
+                removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 def cleanup_expired_jar_files(

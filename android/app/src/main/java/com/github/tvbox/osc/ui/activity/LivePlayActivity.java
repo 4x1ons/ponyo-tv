@@ -1961,6 +1961,7 @@ public class LivePlayActivity extends BaseActivity {
         mHandler.removeCallbacksAndMessages(null);
         mmHandler.removeCallbacksAndMessages(null);
         snapshotExecutor.shutdownNow();
+        liveScriptExecutor.shutdownNow();
         if (countDownTimer != null) {
             countDownTimer.cancel();
             countDownTimer = null;
@@ -2346,6 +2347,11 @@ public class LivePlayActivity extends BaseActivity {
 
     private final java.util.concurrent.ExecutorService snapshotExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "ponyo-live-snapshot");
+        t.setDaemon(true);
+        return t;
+    });
+    private final java.util.concurrent.ExecutorService liveScriptExecutor = java.util.concurrent.Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "ponyo-live-script");
         t.setDaemon(true);
         return t;
     });
@@ -3984,16 +3990,20 @@ public class LivePlayActivity extends BaseActivity {
             Runnable waitResponse = new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
-                        @Override
-                        public String call() {
-                            Spider sp = ApiConfig.get().getLiveCSP(finalUrl);
-                            String json=sp.liveContent(finalUrl);
-//                            LOG.i("echo--loadProxyLives-json--"+json);
-                            return json;
-                        }
-                    });
+                    if (liveScriptExecutor.isShutdown()) return;
+                    Future<String> future;
+                    try {
+                        future = liveScriptExecutor.submit(new Callable<String>() {
+                            @Override
+                            public String call() {
+                                Spider sp = ApiConfig.get().getLiveCSP(finalUrl);
+                                String json = sp.liveContent(finalUrl);
+                                return json;
+                            }
+                        });
+                    } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                        return;
+                    }
                     String sortJson = null;
                     try {
                         sortJson = future.get(ApiConfig.get().getLiveConnectTimeoutSeconds(), TimeUnit.SECONDS);
@@ -4003,11 +4013,7 @@ public class LivePlayActivity extends BaseActivity {
                     } catch (InterruptedException | ExecutionException e) {
                         e.printStackTrace();
                     } finally {
-                        try {
-                            executor.shutdownNow();
-                        } catch (Throwable th) {
-                            th.printStackTrace();
-                        }
+                        future.cancel(true);
                     }
                     if (sortJson == null || sortJson.isEmpty()) {
                         mHandler.post(new Runnable() {
