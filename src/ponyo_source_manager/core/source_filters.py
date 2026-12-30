@@ -141,11 +141,6 @@ HARD_ADULT_CATEGORY_TOKENS: tuple[str, ...] = (
     "18av",
     "missav",
     "hanime",
-    "里番",
-    "肉番",
-    "女友的朋友",
-    "无修版动漫",
-    "无修正动漫",
 )
 
 SPORTS_REPLAY_TITLE_RE = re.compile(
